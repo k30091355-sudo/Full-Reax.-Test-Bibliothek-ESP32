@@ -32,14 +32,25 @@ lcdlib.buttons(up=32, down=33, left=25, right=26, ok=27)
 lcdlib.print_at(0, 0, "LCD FUNKTIONIERT")
 ```
 
-Installation, Verkabelung und Einschränkungen: **[docs/HARDWARE.md](docs/HARDWARE.md)**
-Alle Befehle: **[docs/BEFEHLE.md](docs/BEFEHLE.md)**
+### Dokumentation
 
+| Datei | Inhalt |
+|---|---|
+| **[docs/ANLEITUNG.md](docs/ANLEITUNG.md)** | Schritt für Schritt: Python, MicroPython flashen, CMD-Befehle, mpremote, **alle Import-Befehle**, Fehlersuche |
+| **[docs/BEFEHLE.md](docs/BEFEHLE.md)** | Vollständige Befehlsliste |
+| **[docs/HARDWARE.md](docs/HARDWARE.md)** | Verkabelung, Einschränkungen, Hardware-Checkliste |
+| **[docs/CODE.md](docs/CODE.md)** | Wie der gesamte Code aufgebaut ist und funktioniert |
+| **[docs/VERGLEICH.md](docs/VERGLEICH.md)** | Vergleich mit LiquidCrystal_I2C, python_lcd, RPLCD + Umstieg |
+
+### In 3 Befehlen auf den ESP32 (Windows-CMD)
+
+```bat
+python -m pip install esptool mpremote
+tools\install_windows.bat COM3
+python -m mpremote connect COM3 run examples\01_hallo_welt.py
 ```
-pip install mpremote
-mpremote cp -r lcdlib :
-mpremote run examples/01_hallo_welt.py
-```
+Linux/macOS: `sh tools/install.sh /dev/ttyUSB0`. MicroPython muss bereits
+auf dem ESP32 sein – wie das geht, steht in der [Anleitung](docs/ANLEITUNG.md#6-micropython-auf-den-esp32-flashen).
 
 Ohne ESP32 am PC ausprobieren (Bedienung mit w/a/s/d und Enter):
 ```
@@ -72,6 +83,9 @@ lcdlib.command(0x01)                      # direktes LCD-Kommando (Low-Level)
 
 - **Kein Flackern:** Es werden nur Zeichen übertragen, die sich geändert haben.
 - **Deutsche Zeichen:** Ä Ö Ü ä ö ü ß ° funktionieren direkt.
+- **Robust:** I²C-Störungen werden automatisch wiederholt, `reinit()` stellt
+  das LCD nach einem Spannungseinbruch wieder her, andere Adapter-Belegungen
+  über `pin_map`.
 - **Verständliche Fehler** statt Absturz, z. B.:
   ```
   LCD ERROR:
@@ -204,6 +218,28 @@ print(sd.info())                                 # Speicherplatz
 
 ---
 
+## Umstieg von anderen LCD-Bibliotheken
+
+Vorhandener Code läuft weiter – nur der Import ändert sich:
+
+```python
+from lcdlib.compat import I2cLcd             # python_lcd (MicroPython)
+from lcdlib.compat import LiquidCrystal_I2C  # Arduino
+from lcdlib.compat import CharLCD            # RPLCD (Raspberry Pi)
+```
+
+Gemessen mit `python tools/benchmark.py` (20×4, I²C 100 kHz):
+
+| Szenario | klassisch (jedes Zeichen einzeln + `clear()`) | lcdlib |
+|---|---:|---:|
+| Messwert-Anzeige, 60 Updates | ≈ 3,7 s Busbelegung | ≈ 0,1 s (≈ 38× schneller) |
+| Menü scrollen, 20 Schritte | ≈ 1,0 s | ≈ 0,1 s (≈ 11×) |
+| Uhr, 60 Sekunden | ≈ 0,6 s | ≈ 0,1 s (≈ 6×) |
+
+Details: [docs/VERGLEICH.md](docs/VERGLEICH.md)
+
+---
+
 ## Beispiele
 
 | Datei | Inhalt |
@@ -222,6 +258,7 @@ print(sd.info())                                 # Speicherplatz
 | `11_wlan_transfer.py` | Messwerte per WLAN zum PC |
 | `12_sd_karte.py` | SD-Karte, CSV, Dateiauswahl |
 | `13_komplett_app.py` | Komplette Messstation |
+| `14_umstieg_andere_bibliotheken.py` | python_lcd-, Arduino- und RPLCD-Befehle |
 
 ## Aufbau des Repositorys
 
@@ -229,6 +266,7 @@ print(sd.info())                                 # Speicherplatz
 lcdlib/
 ├── __init__.py        öffentliche API (alle Befehle)
 ├── state.py           gemeinsames LCD / Tasten / Navigator
+├── compat.py          I2cLcd, LiquidCrystal_I2C, CharLCD (Umstieg)
 ├── core/              config, i2c, driver (HD44780), charset, glyphs, renderer, lcd, errors
 ├── input/             buttons (5 Tasten), cursor (Raster-Cursor)
 ├── menus/             screen (Navigator), menu, keyboard, form, pages
@@ -238,18 +276,20 @@ lcdlib/
 └── sd/                manager, files, csv, ui, config
 pc/                    receiver.py, receiver_config.json, send_test.py
 examples/              Beispielprogramme
-docs/                  BEFEHLE.md, HARDWARE.md
+docs/                  ANLEITUNG, BEFEHLE, HARDWARE, CODE, VERGLEICH
 tests/                 automatische Tests (pytest) mit LCD-Emulator
-tools/                 simulator.py, fake_machine.py (Emulator), build_mpy.py
+tools/                 simulator, fake_machine (Emulator), fake_network, benchmark,
+                       build_mpy, install_windows.bat, install.sh
 ```
 
 ## Entwicklung und Tests
 
 ```
-pip install pytest
-python -m pytest tests          # 120+ Tests mit HD44780-Emulator
-pip install mpy-cross
-python tools/build_mpy.py       # MicroPython-Kompilierung prüfen
+pip install pytest pytest-cov mpy-cross
+python -m pytest tests                       # 144 Tests mit HD44780-Emulator
+python -m pytest tests --cov=lcdlib          # Testabdeckung (ca. 88 %)
+python tools/build_mpy.py                    # MicroPython-Kompilierung prüfen
+python tools/benchmark.py                    # Geschwindigkeitsvergleich
 ```
 
 **Teststand:** Alles ist am PC mit einem Emulator getestet, der die echten

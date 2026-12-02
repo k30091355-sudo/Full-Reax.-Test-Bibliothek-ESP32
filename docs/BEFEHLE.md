@@ -39,6 +39,9 @@ Tasten heißen immer `"up"`, `"down"`, `"left"`, `"right"`, `"ok"`.
 | `overflow` | `"cut"` | Zu langer Text: `"cut"` abschneiden, `"wrap"` umbrechen, `"error"` Fehler |
 | `errors` | `"print"` | Fehler: `"print"` melden und weiterlaufen, `"raise"` Ausnahme |
 | `check_address` | `True` | Beim Start prüfen, ob das LCD antwortet |
+| `pin_map` | `None` | Andere Adapter-Verdrahtung: `"STANDARD"`, `"ALT"` oder Dict `{"rs":0,"rw":1,"en":2,"bl":3,"d4":4,"d5":5,"d6":6,"d7":7}` |
+| `backlight_active_low` | `False` | Beleuchtung leuchtet bei 0 statt 1 (manche Adapter) |
+| `i2c_retries` | 2 | Wiederholungen bei I²C-Störung, danach klare Fehlermeldung |
 
 ---
 
@@ -339,3 +342,16 @@ Am PC: `python pc/receiver.py` (siehe README).
 | `sd.show_file(datei)` | Datei am LCD anzeigen |
 | `sd.show_info()` | Speicherplatz am LCD |
 | `sd.input_filename(titel)` | Dateiname mit der Tastatur eingeben |
+
+---
+
+## 12. Umstieg von anderen Bibliotheken – `from lcdlib.compat import …`
+
+| Klasse | Wie | Beispiel |
+|---|---|---|
+| `I2cLcd(i2c, adresse, zeilen, spalten)` | python_lcd (MicroPython) | `lcd.putstr("Hallo\nWelt")`, `lcd.move_to(x, y)` |
+| `LiquidCrystal_I2C(adresse, spalten, zeilen, sda=21, scl=22)` | Arduino | `lcd.init()`, `lcd.setCursor(0, 0)`, `lcd.print("Hallo")` |
+| `CharLCD("PCF8574", adresse, cols=20, rows=4)` | RPLCD (Raspberry Pi) | `lcd.cursor_pos = (zeile, spalte)`, `lcd.write_string("Hallo")` |
+
+Alle Befehle und Übersetzungstabellen: [VERGLEICH.md](VERGLEICH.md).
+Danach funktionieren zusätzlich alle lcdlib-Befehle.

@@ -18,6 +18,12 @@ Hinweise:
 - **Kein Text sichtbar?** Am blauen Poti auf dem Adapter den Kontrast drehen.
 - Adresse unbekannt? `examples/00_i2c_scanner.py` ausführen. Üblich sind
   `0x27` (PCF8574) und `0x3F` (PCF8574A).
+- **Wirre Zeichen oder Licht verkehrt?** Manche Adapter sind anders
+  verdrahtet: `lcdlib.init(..., pin_map="ALT")`, eigene Belegung als Dict
+  `pin_map={"rs": 0, "rw": 1, "en": 2, "bl": 3, "d4": 4, "d5": 5, "d6": 6, "d7": 7}`
+  oder `backlight_active_low=True`.
+- **Lange Kabel / Störungen:** `i2c_freq=100000` (Standard) beibehalten;
+  lcdlib wiederholt gestörte Übertragungen automatisch (`i2c_retries`).
 
 ### Fünf Tasten
 
@@ -52,6 +58,8 @@ Karte mit **FAT32** formatieren (max. 32 GB empfohlen).
 ---
 
 ## Installation auf dem ESP32
+
+Ausführlich mit allen CMD-Befehlen: **[ANLEITUNG.md](ANLEITUNG.md)**. Kurzfassung:
 
 1. MicroPython auf den ESP32 flashen (https://micropython.org/download/ESP32_GENERIC/).
 2. `mpremote` am PC installieren: `pip install mpremote`
@@ -128,7 +136,9 @@ Bedienung mit w/a/s/d (oder Pfeiltasten) und Enter.
   getestet, der die echten I²C-Bytes dekodiert (`tools/fake_machine.py`,
   `tests/`). Getestet sind u. a. 16×2, 20×4 und 16×4, Menüs, Tastaturen,
   Formulare, Seiten, Widgets, WLAN-Übertragung (mit echtem `receiver.py`)
-  und die SD-Funktionen (im Ordner-Modus).
+  und die SD-Funktionen (im Ordner-Modus und mit simulierter Karte),
+  Kompatibilitätsklassen, andere Adapter-Belegungen, I²C-Störungen und
+  das WLAN (mit simuliertem `network`-Modul). Abdeckung ca. 88 %.
 - Alle Dateien werden mit `mpy-cross` (MicroPython-Compiler) geprüft.
 - **Noch nicht auf echter Hardware getestet:** echtes LCD am ESP32,
   echte Tasten, SD-Karte über SPI, WLAN des ESP32. Bitte die

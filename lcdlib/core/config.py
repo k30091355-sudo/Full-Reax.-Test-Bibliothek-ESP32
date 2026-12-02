@@ -20,6 +20,9 @@ DEFAULTS = {
     "overflow": "cut",      # zu langer Text: "cut", "wrap" oder "error"
     "errors": "print",      # Fehlermodus: "print" oder "raise"
     "check_address": True,  # bei init() prüfen, ob das LCD antwortet
+    "pin_map": None,        # PCF8574-Belegung: None/"STANDARD", "ALT" oder dict
+    "backlight_active_low": False,  # Adapter, bei denen LOW = Licht an
+    "i2c_retries": 2,       # Wiederholungen bei kurzen I²C-Störungen
 }
 
 SIZES = ((16, 2), (20, 4), (16, 4), (20, 2), (8, 2), (16, 1), (40, 2))

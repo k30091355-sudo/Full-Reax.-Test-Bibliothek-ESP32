@@ -18,7 +18,13 @@ ROM_TO_TEXT = {0xE1: "ä", 0xEF: "ö", 0xF5: "ü", 0xE2: "ß", 0xDF: "°", 0xE4:
 
 
 class HD44780Emu:
-    def __init__(self, cols=20, rows=4):
+    def __init__(self, cols=20, rows=4, pin_map=None, backlight_active_low=False):
+        m = {"rs": 0, "rw": 1, "en": 2, "bl": 3, "d4": 4, "d5": 5, "d6": 6, "d7": 7}
+        if pin_map:
+            m.update(pin_map)
+        self.pin_map = m
+        self.bl_low = backlight_active_low
+        self.fail_next = 0          # Anzahl folgender writeto()-Aufrufe, die scheitern
         self.cols = cols
         self.rows = rows
         self.offsets = ROW_OFFSETS_16x4 if (cols, rows) == (16, 4) else ROW_OFFSETS_20
@@ -40,11 +46,18 @@ class HD44780Emu:
         self.data_writes = 0
 
     # PCF8574-Byte empfangen
+    def _bit(self, value, name):
+        return bool(value & (1 << self.pin_map[name]))
+
     def port_write(self, value):
-        self.backlight = bool(value & 0x08)
-        # fallende Flanke an E (Bit 2) übernimmt die Daten
-        if (self.last & 0x04) and not (value & 0x04):
-            self._latch(self.last & 0xF0, bool(self.last & 0x01))
+        self.backlight = self._bit(value, "bl") != self.bl_low
+        # fallende Flanke an E übernimmt die Daten
+        if self._bit(self.last, "en") and not self._bit(value, "en"):
+            nib = 0
+            for i, name in enumerate(("d4", "d5", "d6", "d7")):
+                if self._bit(self.last, name):
+                    nib |= 1 << (4 + i)
+            self._latch(nib, self._bit(self.last, "rs"))
         self.last = value
 
     def _latch(self, nibble, rs):
@@ -171,19 +184,25 @@ class Pin:
         cls._levels[num] = level
 
 
-class I2C:
+class _I2CBase:
     devices = {}        # Adresse -> HD44780Emu (vom Test gesetzt)
+
+
+class I2C(_I2CBase):
 
     def __init__(self, bus=0, sda=None, scl=None, freq=100000):
         self.freq = freq
 
     def scan(self):
-        return sorted(I2C.devices.keys())
+        return sorted(_I2CBase.devices.keys())
 
     def writeto(self, addr, data):
-        dev = I2C.devices.get(addr)
+        dev = _I2CBase.devices.get(addr)
         if dev is None:
             raise OSError(19)   # ENODEV
+        if dev.fail_next:
+            dev.fail_next -= 1
+            raise OSError(5)    # EIO: Störung simulieren
         for b in bytes(data):
             dev.port_write(b)
         return len(data)
@@ -192,15 +211,15 @@ class I2C:
 SoftI2C = I2C
 
 
-def attach_lcd(cols=20, rows=4, address=0x27):
+def attach_lcd(cols=20, rows=4, address=0x27, pin_map=None, backlight_active_low=False):
     """Neues emuliertes LCD am Bus anmelden und zurückgeben."""
-    emu = HD44780Emu(cols, rows)
-    I2C.devices = {address: emu}
+    emu = HD44780Emu(cols, rows, pin_map, backlight_active_low)
+    _I2CBase.devices = {address: emu}
     return emu
 
 
 def reset():
-    I2C.devices = {}
+    _I2CBase.devices = {}
     Pin._levels = {}
 
 

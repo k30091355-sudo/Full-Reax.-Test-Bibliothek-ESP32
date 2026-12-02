@@ -37,6 +37,7 @@ SCRIPTS = {
     "09_widgets.py": [("wait", 1600), "ok", ("wait", 3000), "right", "ok", "right", "ok",
                       "up", "ok", "ok"],
     "10_eigene_zeichen.py": [],
+    "14_umstieg_andere_bibliotheken.py": [],
 }
 
 

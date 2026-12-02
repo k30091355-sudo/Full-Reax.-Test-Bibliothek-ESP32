@@ -42,7 +42,8 @@ class LCD:
         self.cols = c.cols
         self.rows = c.rows
         self.charset = Charset(c.charset, c.rom)
-        self.driver = HD44780(self.i2c, address, self.cols, self.rows, c.backlight)
+        self.driver = HD44780(self.i2c, address, self.cols, self.rows, c.backlight,
+                              c.pin_map, c.backlight_active_low, c.i2c_retries)
         self.renderer = Renderer(self.driver, self.cols, self.rows, self.charset)
         self.auto_flush = True
         self._hold = 0
