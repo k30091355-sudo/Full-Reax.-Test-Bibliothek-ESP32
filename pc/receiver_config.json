@@ -1,0 +1,8 @@
+{
+  "port": 5000,
+  "file": "messdaten.csv",
+  "columns": ["Datum", "Uhrzeit", "Temperatur", "Luftfeuchtigkeit", "Spannung"],
+  "delimiter": ";",
+  "decimal": ",",
+  "add_new_columns": false
+}
