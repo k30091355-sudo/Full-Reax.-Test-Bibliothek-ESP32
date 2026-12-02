@@ -391,6 +391,7 @@ funktionieren danach auch alle lcdlib-Befehle. Details und
 | `tools/simulator.py` | lcdlib-Programme im Terminal ausprobieren |
 | `tools/benchmark.py` | Vergleich mit der klassischen Methode |
 | `tools/skizzen.py` | erzeugt `docs/SKIZZEN.md`: führt jedes Code-Beispiel im Emulator aus und zeichnet den echten LCD-Inhalt |
+| `tools/anleitung_bilder.py` | zeichnet die Windows-Bilder für `docs/ANLEITUNG.md` (SVG in `docs/bilder/`) |
 | `tests/test_timing.py` | prüft alle Wartezeiten gegen das HD44780-Datenblatt (bei 100 und 400 kHz) |
 | `tests/test_keyboard_reach.py` | jede Taste jeder Tastatur nur mit Pfeilen erreichbar, sichtbar markiert, korrekt eingegeben |
 | `tests/test_buttons_mixed.py` | keine alten Tastendrücke zwischen eigenen Schleifen und Menüs |

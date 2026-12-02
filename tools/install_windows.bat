@@ -6,8 +6,11 @@ REM  Aufruf im Hauptordner des Repositorys:
 REM     tools\install_windows.bat            (automatischer Port)
 REM     tools\install_windows.bat COM3       (fester Port)
 REM     tools\install_windows.bat COM3 mpy   (kompiliert, spart RAM)
+REM  oder im Explorer per Doppelklick (Fenster bleibt am Ende offen)
 REM ---------------------------------------------------------------
 setlocal
+set DOPPELKLICK=
+echo %cmdcmdline% | find /i "/c" >nul && set DOPPELKLICK=1
 cd /d "%~dp0\.."
 
 set CONN=
@@ -32,10 +35,12 @@ python -m mpremote %CONN% exec "import lcdlib; print('lcdlib', lcdlib.__version_
 
 echo.
 echo Fertig! Test:  python -m mpremote %CONN% run examples\01_hallo_welt.py
+if defined DOPPELKLICK pause
 exit /b 0
 
 :fehler
 echo.
 echo FEHLER. Ist der ESP32 angeschlossen und der Port frei (Thonny schliessen)?
 echo Ports anzeigen:  python -m mpremote connect list
+if defined DOPPELKLICK pause
 exit /b 1
