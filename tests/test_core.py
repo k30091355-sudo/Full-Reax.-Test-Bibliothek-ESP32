@@ -224,3 +224,16 @@ def test_not_initialized_error():
     state.lcd = None
     with pytest.raises(LCDError):
         lcdlib.print("x")
+
+
+def test_newline_in_error_overflow_mode(rig):
+    lcdlib.config(overflow="error", errors="raise")
+    lcdlib.clear()
+    lcdlib.print("AB\nCD")
+    s = rig.screen()
+    assert s[0].startswith("AB ") and s[1].startswith("CD ")
+    with pytest.raises(lcdlib.LCDError):
+        lcdlib.print_at(0, 3, "X\nY")
+    with pytest.raises(lcdlib.LCDError):
+        lcdlib.print_at(0, 0, "A" * 10 + "\n" + "B" * 30)
+    lcdlib.config(overflow="cut", errors="print")

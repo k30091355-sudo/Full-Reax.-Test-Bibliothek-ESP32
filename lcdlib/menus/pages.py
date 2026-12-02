@@ -19,7 +19,10 @@ from .. import state
 
 
 class Page(Screen):
+    # Ohne set_pages(): next_page() blättert durch die zuletzt erzeugten
+    # Seiten. Begrenzt, damit dynamisch erzeugte Seiten keinen RAM fressen.
     _all = []
+    MAX_AUTO = 16
 
     def __init__(self, title="", draw=None, refresh_ms=0, show_title=True,
                  lines=None, on_open=None, on_close=None, back_on_left=True):
@@ -37,6 +40,8 @@ class Page(Screen):
             for i in range(len(lines)):
                 self.add_text(0, i + (1 if (show_title and title) else 0), lines[i])
         Page._all.append(self)
+        if len(Page._all) > Page.MAX_AUTO:
+            Page._all.pop(0)
 
     def add_text(self, x, y, text):
         """Feste oder veränderliche Anzeige hinzufügen.

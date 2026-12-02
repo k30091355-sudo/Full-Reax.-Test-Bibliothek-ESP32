@@ -351,3 +351,23 @@ def test_doc_menu_test_example(rig):
     rig.keys("ok")
     m.run()
     assert rig.screen()[0].strip() == ""
+
+
+def test_wifi_wrong_password_detected_fast(rig):
+    from lcdlib import transfer
+    fake_network.reset()
+    fake_network.WLAN.fail_status = fake_network.STAT_WRONG_PASSWORD
+    t0 = rig.clock.t
+    assert transfer.connect("NETZ", "falsch", timeout_s=15) is None
+    assert rig.clock.t - t0 < 1000                     # nicht 15 s gewartet
+    assert "FALSCHES PASSWORT" in rig.screen()[2]
+    fake_network.reset()
+
+
+def test_wifi_internal_error_is_retried(rig):
+    from lcdlib import transfer
+    fake_network.reset()
+    fake_network.WLAN.busy = True
+    assert transfer.connect("NETZ", "x") == fake_network.WLAN.ip
+    transfer.disconnect()
+    fake_network.reset()

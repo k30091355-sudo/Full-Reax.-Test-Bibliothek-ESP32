@@ -26,14 +26,31 @@ def connect(ssid, password, timeout_s=15, show=True):
         lcd.clear()
         lcd.print_at(0, 0, "WLAN...")
         lcd.print_at(0, 1, ssid[: lcd.cols])
-    w.connect(ssid, password)
+    try:
+        w.connect(ssid, password)
+    except OSError:
+        # ESP32: "Wifi Internal Error", wenn noch ein alter Versuch läuft
+        try:
+            w.disconnect()
+        except Exception:
+            pass
+        timing.sleep_ms(200)
+        w.connect(ssid, password)
     start = timing.ticks_ms()
     dots = 0
     while not w.isconnected():
-        if timing.ticks_diff(timing.ticks_ms(), start) > timeout_s * 1000:
+        why = _failed(w)
+        if why or timing.ticks_diff(timing.ticks_ms(), start) > timeout_s * 1000:
             if lcd:
                 lcd.print_line(0, "WLAN FEHLER")
-            print("WLAN: Verbindung zu '{}' fehlgeschlagen.".format(ssid))
+                if why and lcd.rows > 2:
+                    lcd.print_line(2, why)
+            print("WLAN: Verbindung zu '{}' fehlgeschlagen{}.".format(
+                ssid, (": " + why) if why else " (Zeitüberschreitung)"))
+            try:
+                w.disconnect()
+            except Exception:
+                pass
             return None
         timing.sleep_ms(250)
         dots = (dots + 1) % 4
@@ -45,6 +62,25 @@ def connect(ssid, password, timeout_s=15, show=True):
         lcd.print_line(1, ip)
     print("WLAN verbunden, IP:", ip)
     return ip
+
+
+def _failed(w):
+    """Endgültigen Fehler erkennen (falsches Passwort, Netz nicht gefunden),
+    statt bis zum Timeout zu warten. None = noch kein endgültiger Fehler."""
+    if not hasattr(w, "status"):
+        return None
+    try:
+        import network
+        st = w.status()
+    except Exception:
+        return None
+    for name, text in (("STAT_WRONG_PASSWORD", "FALSCHES PASSWORT"),
+                       ("STAT_NO_AP_FOUND", "WLAN NICHT GEFUNDEN"),
+                       ("STAT_CONNECT_FAIL", "VERBINDUNG ABGELEHNT")):
+        code = getattr(network, name, None)
+        if code is not None and st == code:
+            return text
+    return None
 
 
 def is_connected():

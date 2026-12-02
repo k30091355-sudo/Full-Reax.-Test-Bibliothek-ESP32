@@ -9,6 +9,25 @@ from .manager import path
 from .config import CHUNK
 from ..core.errors import report
 
+_ERRNO = {
+    2: "nicht gefunden (Ordner vorhanden?)",
+    5: "Lese-/Schreibfehler – Karte und Verkabelung prüfen",
+    13: "Zugriff verweigert",
+    17: "existiert schon",
+    19: "keine SD-Karte erreichbar",
+    21: "ist ein Ordner",
+    28: "SD-Karte ist voll",
+    30: "Karte ist schreibgeschützt",
+    39: "Ordner ist nicht leer",
+}
+
+
+def _fail(action, name, e):
+    """OSError in eine verständliche Meldung übersetzen."""
+    code = e.args[0] if e.args else None
+    why = _ERRNO.get(code, "Fehler {}".format(e))
+    return report("{} '{}' fehlgeschlagen: {}.".format(action, name, why))
+
 
 def exists(name):
     try:
@@ -37,26 +56,35 @@ def create(name, overwrite=False):
     (außer overwrite=True)."""
     if exists(name) and not overwrite:
         return False
-    with open(path(name), "w"):
-        pass
+    try:
+        with open(path(name), "w"):
+            pass
+    except OSError as e:
+        return _fail("Anlegen von", name, e)
     return True
 
 
 def write(name, data):
     """Datei (neu) schreiben. data: Text oder Bytes."""
     mode = "wb" if isinstance(data, (bytes, bytearray)) else "w"
-    with open(path(name), mode) as f:
-        f.write(data)
+    try:
+        with open(path(name), mode) as f:
+            f.write(data if mode == "wb" else str(data))
+    except OSError as e:
+        return _fail("Schreiben von", name, e)
     return True
 
 
 def append(name, data, newline=False):
     """Daten an eine Datei anhängen (Datei wird angelegt, falls nötig)."""
     mode = "ab" if isinstance(data, (bytes, bytearray)) else "a"
-    with open(path(name), mode) as f:
-        f.write(data)
-        if newline:
-            f.write(b"\n" if mode == "ab" else "\n")
+    try:
+        with open(path(name), mode) as f:
+            f.write(data if mode == "ab" else str(data))
+            if newline:
+                f.write(b"\n" if mode == "ab" else "\n")
+    except OSError as e:
+        return _fail("Anhängen an", name, e)
     return True
 
 
@@ -65,10 +93,18 @@ def read(name, size=None, offset=0, binary=False):
     if not exists(name):
         report("Datei '{}' nicht gefunden.".format(name))
         return None
-    with open(path(name), "rb" if binary else "r") as f:
-        if offset:
-            f.seek(offset)
-        return f.read() if size is None else f.read(size)
+    try:
+        with open(path(name), "rb" if binary else "r") as f:
+            if offset:
+                f.seek(offset)
+            return f.read() if size is None else f.read(size)
+    except OSError as e:
+        _fail("Lesen von", name, e)
+        return None
+    except MemoryError:
+        report("Datei '{}' ist zu groß für den RAM.\n"
+               "sd.read_lines() oder sd.read(name, size=...) verwenden.".format(name))
+        return None
 
 
 def read_lines(name, start=0, count=None):
@@ -91,12 +127,16 @@ def read_lines(name, start=0, count=None):
 
 def count_lines(name):
     n = 0
-    with open(path(name), "rb") as f:
-        while True:
-            chunk = f.read(CHUNK)
-            if not chunk:
-                break
-            n += chunk.count(b"\n")
+    try:
+        with open(path(name), "rb") as f:
+            while True:
+                chunk = f.read(CHUNK)
+                if not chunk:
+                    break
+                n += chunk.count(b"\n")
+    except OSError as e:
+        _fail("Lesen von", name, e)
+        return 0
     return n
 
 
@@ -111,12 +151,18 @@ def tail(name, count=5):
 
 
 def copy(src, dst):
-    with open(path(src), "rb") as a, open(path(dst), "wb") as b:
-        while True:
-            chunk = a.read(CHUNK)
-            if not chunk:
-                break
-            b.write(chunk)
+    if not exists(src):
+        return report("Datei '{}' nicht gefunden.".format(src))
+    try:
+        with open(path(src), "rb") as a:
+            with open(path(dst), "wb") as b:
+                while True:
+                    chunk = a.read(CHUNK)
+                    if not chunk:
+                        break
+                    b.write(chunk)
+    except OSError as e:
+        return _fail("Kopieren nach", dst, e)
     return True
 
 
@@ -125,24 +171,30 @@ def delete(name):
     try:
         os.remove(path(name))
         return True
-    except OSError:
-        report("Datei '{}' konnte nicht gelöscht werden.".format(name))
-        return False
+    except OSError as e:
+        return _fail("Löschen von", name, e)
 
 
 def rename(old, new):
+    if not exists(old):
+        return report("'{}' nicht gefunden.".format(old))
+    if exists(new):
+        return report("'{}' existiert schon.".format(new))
     try:
         os.rename(path(old), path(new))
         return True
-    except OSError:
-        report("'{}' konnte nicht umbenannt werden.".format(old))
-        return False
+    except OSError as e:
+        return _fail("Umbenennen von", old, e)
 
 
 def listdir(folder="", details=False):
     """Inhalt eines Ordners. details=True: Liste von (name, ist_ordner, größe)."""
     p = path(folder)
-    names = sorted(os.listdir(p))
+    try:
+        names = sorted(os.listdir(p))
+    except OSError as e:
+        _fail("Lesen des Ordners", folder or "/", e)
+        return []
     if not details:
         return names
     out = []
@@ -160,7 +212,10 @@ def mkdir(folder):
     for part in parts:
         cur = cur + "/" + part if cur else part
         if not exists(cur):
-            os.mkdir(path(cur))
+            try:
+                os.mkdir(path(cur))
+            except OSError as e:
+                return _fail("Anlegen des Ordners", cur, e)
     return True
 
 

@@ -22,6 +22,7 @@ from ..input.cursor import (GridCursor, parse_layout, CHAR, SPACE, DELETE,
 from ..utils.text import truncate, pad_left
 from ..utils import timing
 from .. import state
+from ..core.errors import LCDError
 
 LETTERS_20 = [
     "ABCDEFGHIJKLMNOPQRST",
@@ -33,6 +34,13 @@ LETTERS_16 = [
     "QRSTUVWXYZÄÖÜß-{SP}",
     "{<}  {DEL}      {>}",
 ]
+LETTERS_8 = [            # für 8-spaltige LCDs (z. B. 8x2)
+    "ABCDEFGH",
+    "IJKLMNOP",
+    "QRSTUVWX",
+    "YZÄÖÜß-{SP}",
+    "{<}{DEL}{>}",
+]
 NUMBERS_20 = [
     "0 1 2 3 4 5 6 7 8 9",
     "{-} {.}               {DEL}",
@@ -42,6 +50,19 @@ NUMBERS_16 = [
     "0123456789  {-}{.}{DEL}",
     "{<}          {>}",
 ]
+NUMBERS_8 = [
+    "01234567",
+    "89 {-}{.}{DEL}",
+    "{<}  {>}",
+]
+
+
+def _pick(cols, l20, l16, l8):
+    if cols >= 20:
+        return l20
+    if cols >= 16:
+        return l16
+    return l8
 
 
 class _GridInput(Screen):
@@ -74,8 +95,22 @@ class _GridInput(Screen):
 
     def build(self):
         lcd = state.require_lcd()
+        if lcd.rows < 2:
+            raise LCDError("Tastaturen brauchen ein LCD mit mindestens 2 Zeilen.")
         rows = self.layout_rows or self.default_layout(lcd.cols)
-        self.grid = parse_layout(rows, self.removed_keys())
+        try:
+            self.grid = parse_layout(rows, self.removed_keys())
+        except ValueError as e:
+            raise LCDError("Tastatur-Layout fehlerhaft: {}".format(e))
+        for line in self.grid:
+            for k in line:
+                if k.x + k.w > lcd.cols:
+                    raise LCDError("Tastatur-Layout ist breiter als das LCD ({} Spalten).\n"
+                                   "Zeile: {}".format(lcd.cols, "".join(
+                                       "".join(c if len(c) == 1 else "#" for c in kk.cells)
+                                       for kk in line)))
+        if not any(self.grid):
+            raise LCDError("Tastatur-Layout enthält keine Tasten.")
         self.cursor = GridCursor(self.grid, self.wrap)
         if self._start_select is not None:
             v = self._start_select
@@ -266,7 +301,7 @@ class Keyboard(_GridInput):
             self.mask = "*"
 
     def default_layout(self, cols):
-        return LETTERS_20 if cols >= 20 else LETTERS_16
+        return _pick(cols, LETTERS_20, LETTERS_16, LETTERS_8)
 
     def removed_keys(self):
         out = []
@@ -297,7 +332,7 @@ class Keyboard(_GridInput):
         n = len(self.value.strip())
         if n == 0 and not self.allow_empty:
             return "EINGABE FEHLT"
-        if n and len(self.value) < self.min_length:
+        if n and n < self.min_length:
             return "MIN {} ZEICHEN".format(self.min_length)
         if not n and self.min_length:
             return "MIN {} ZEICHEN".format(self.min_length)
@@ -328,7 +363,7 @@ class NumberKeyboard(_GridInput):
             self.mask = "*"
 
     def default_layout(self, cols):
-        return NUMBERS_20 if cols >= 20 else NUMBERS_16
+        return _pick(cols, NUMBERS_20, NUMBERS_16, NUMBERS_8)
 
     def removed_keys(self):
         out = []

@@ -135,8 +135,9 @@ class Buttons:
         elif kind == HOLD:
             b.f_hold = True
         self.last = (b.name, kind)
-        if len(self.queue) < self.max_queue:
-            self.queue.append((b.name, kind))
+        if len(self.queue) >= self.max_queue:
+            self.queue.pop(0)           # ältestes Ereignis verwerfen
+        self.queue.append((b.name, kind))
 
     def update(self):
         """Alle Tasten einlesen und Ereignisse erzeugen."""
@@ -237,6 +238,8 @@ class Buttons:
         """Warten, bis eine Taste gedrückt wird. Gibt den Namen zurück
         (oder None nach timeout_ms)."""
         start = timing.ticks_ms()
+        self.update()
+        self.clear()                    # nur NEUE Tastendrücke zählen
         self.waiting = True
         try:
             return self._wait(names, timeout_ms, start)

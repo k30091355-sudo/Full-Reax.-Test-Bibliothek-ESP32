@@ -175,6 +175,7 @@ class Form:
                 return self.get_values()
             f = self.fields[i]
             if f.skip_if is not None and f.skip_if(self.values):
+                self.values.pop(f.name, None)     # kein veralteter Wert
                 i += direction
                 continue
             res = nav.run(self._screen(f), clear_after=False)

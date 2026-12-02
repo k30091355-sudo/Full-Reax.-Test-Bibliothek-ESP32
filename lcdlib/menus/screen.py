@@ -271,9 +271,15 @@ class Navigator:
         base = len(self.stack)
         r = self.lcd.renderer
         saved = (r.cursor_visible, r.cursor_blink)
-        self.open(screen)
+        outer = self.running == 0
+        if outer:
+            # alte Tastendrücke (z. B. aus einer eigenen Schleife mit
+            # button_pressed()) dürfen nicht in die Ansicht gelangen
+            self.buttons.update()
+            self.buttons.clear()
         self.running += 1
         try:
+            self.open(screen)
             if self.dirty:
                 self.draw()
             # läuft, bis alles oberhalb von 'base' geschlossen ist
@@ -285,6 +291,9 @@ class Navigator:
                 timing.sleep_ms(self.loop_delay_ms)
         finally:
             self.running -= 1
+            if outer:
+                # in der Ansicht benutzte Tasten nicht erneut melden
+                self.buttons.clear()
             # Falls die Ansicht noch offen ist (z. B. Ausnahme): schließen
             while len(self.stack) > base:
                 self._pop()

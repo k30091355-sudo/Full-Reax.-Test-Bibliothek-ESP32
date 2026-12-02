@@ -202,3 +202,24 @@ def test_custom_screen_class(rig):
             return False
     rig.keys("up", "up", "up", "ok")
     assert lcdlib.run(Counter()) == 3
+
+
+def test_page_registry_is_bounded(rig):
+    from lcdlib.menus.pages import Page
+    for i in range(100):
+        lcdlib.Page("P{}".format(i))
+    assert len(Page._all) <= Page.MAX_AUTO
+
+
+def test_form_skipped_field_has_no_stale_value(rig):
+    from lcdlib.input.cursor import CHAR, NEXT
+
+    def sel(v, kind=CHAR):
+        return lambda: lcdlib.state.nav.current().cursor.select(v, kind)
+    f = lcdlib.Form()
+    f.add_yes_no("FIRMA", default=True)
+    f.add_text("FIRMENNAME", max_length=5, skip_if=lambda v: not v.get("FIRMA"))
+    rig.keys("ok", sel("X"), "ok", sel(None, NEXT), "ok")
+    assert f.run() == {"FIRMA": True, "FIRMENNAME": "X"}
+    rig.keys("down", "ok")                       # jetzt NEIN -> Feld übersprungen
+    assert f.run() == {"FIRMA": False}

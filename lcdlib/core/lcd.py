@@ -135,18 +135,22 @@ class LCD:
         if self._raw_mode:
             return self._print_raw(text)
         mode = self.config.overflow
-        if "\n" in text and mode != "error":
+        if "\n" in text:
             parts = text.split("\n")
+            ok = True
             for i, p in enumerate(parts):
                 if i:
                     self.x = 0
                     self.y += 1
                     if self.y >= self.rows:
                         self.y = self.rows - 1
+                        if mode == "error" and "".join(parts[i:]):
+                            ok = report("Text hat mehr Zeilen, als das Display hat ({}).".format(
+                                self.rows))
                         break
-                self._print_part(p, mode)
+                ok = self._print_part(p, mode) and ok
             self._flush()
-            return True
+            return ok
         ok = self._print_part(text, mode)
         self._flush()
         return ok

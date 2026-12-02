@@ -44,6 +44,25 @@ def _normalize(data):
     return keys, d
 
 
+def _clean(v):
+    """Werte JSON-tauglich machen: nan/inf (z. B. Sensorfehler) -> None,
+    Bytes -> Text, alles Unbekannte -> Text."""
+    if v is None or isinstance(v, (bool, int, str)):
+        return v
+    if isinstance(v, float):
+        if v != v or v in (float("inf"), float("-inf")):
+            return None
+        return v
+    if isinstance(v, (bytes, bytearray)):
+        try:
+            return bytes(v).decode()
+        except Exception:
+            return repr(v)
+    if isinstance(v, (list, tuple)):
+        return [_clean(x) for x in v]
+    return str(v)
+
+
 def send(ip=None, port=None, data=None, device=None, timeout=None, **values):
     """Datensatz an den Computer senden. Gibt True/False zurück.
 
@@ -60,14 +79,21 @@ def send(ip=None, port=None, data=None, device=None, timeout=None, **values):
         return False
     if data is None:
         data = {}
-    keys, d = _normalize(data)
+    try:
+        keys, d = _normalize(data)
+    except (TypeError, ValueError):
+        last_error[0] = "data muss ein dict oder eine Liste von (Name, Wert) sein"
+        print("Transfer:", last_error[0])
+        return False
     for k in values:
         keys.append(k)
         d[k] = values[k]
-    msg = {"device": device or _cfg["device"], "keys": keys, "data": d}
-    line = (json.dumps(msg) + "\n").encode()
     s = None
     try:
+        keys = [str(k) for k in keys]
+        d = dict((str(k), _clean(d[k])) for k in d)
+        msg = {"device": device or _cfg["device"], "keys": keys, "data": d}
+        line = (json.dumps(msg) + "\n").encode()
         addr = socket.getaddrinfo(ip, port)[0][-1]
         s = socket.socket()
         s.settimeout(timeout or _cfg["timeout"])

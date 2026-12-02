@@ -57,10 +57,13 @@ def parse_layout(rows, remove=()):
             ch = line[i]
             if ch == "{":
                 j = line.find("}", i)
+                if j < 0:
+                    raise ValueError("fehlende Klammer } in '{}'".format(line))
                 tok = line[i:j + 1]
                 kind = TOKENS.get(tok)
                 if kind is None:
-                    raise ValueError("Unbekanntes Layout-Zeichen " + tok)
+                    raise ValueError("unbekanntes Zeichen {} (erlaubt: {})".format(
+                        tok, " ".join(sorted(TOKENS))))
                 k = Key(x, kind)
                 if kind not in remove:
                     keys.append(k)
@@ -115,6 +118,8 @@ class GridCursor:
 
     def left(self):
         self.pref_x = None
+        if self.current() is None:
+            return False
         if self.col > 0:
             self.col -= 1
             return True
@@ -128,6 +133,8 @@ class GridCursor:
 
     def right(self):
         self.pref_x = None
+        if self.current() is None:
+            return False
         if self.col < len(self.grid[self.row]) - 1:
             self.col += 1
             return True
@@ -141,6 +148,8 @@ class GridCursor:
 
     def _vertical(self, step):
         rows = self._rows_with_keys()
+        if not rows:
+            return False
         i = rows.index(self.row)
         j = i + step
         if j < 0 or j >= len(rows):

@@ -184,3 +184,37 @@ def test_sd_not_started_error():
     sd.deinit()
     with pytest.raises(LCDError):
         sd.exists("x")
+
+
+def test_sd_friendly_errors(tmp_path, capsys, monkeypatch):
+    from lcdlib import sd
+    from lcdlib.sd import files
+    sd.deinit()
+    sd.init(folder=str(tmp_path / "karte"))
+    assert sd.write("fehlt/x.txt", "a") is False
+    assert "nicht gefunden" in capsys.readouterr().out
+    assert sd.copy("gibtsnicht.txt", "b.txt") is False
+    assert sd.write("a.txt", "1") and sd.write("b.txt", "2")
+    assert sd.rename("a.txt", "b.txt") is False
+    assert "existiert schon" in capsys.readouterr().out
+    assert sd.listdir("keinordner") == []
+
+    def full(*a, **k):
+        raise OSError(28)
+    monkeypatch.setattr(files, "open", full, raising=False)
+    assert sd.append("c.txt", "x") is False
+    assert "voll" in capsys.readouterr().out
+    monkeypatch.undo()
+    sd.deinit()
+
+
+def test_send_nan_and_odd_values(server):
+    from lcdlib import transfer
+    ok = transfer.send(ip="127.0.0.1", port=server["port"],
+                       data=[("Temperatur", float("nan")), ("Luftfeuchtigkeit", b"48"),
+                             ("Spannung", float("inf"))])
+    assert ok, transfer.get_last_error()
+    row = read_csv(server["file"])[-1]
+    assert row[2:] == ["", "48", ""]
+    assert transfer.send(ip="127.0.0.1", port=server["port"], data=42) is False
+    assert "dict" in transfer.get_last_error()
