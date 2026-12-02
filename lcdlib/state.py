@@ -8,6 +8,7 @@ from .input.buttons import Buttons
 lcd = None
 buttons = Buttons()
 nav = None
+_warned = [False]
 
 
 def require_lcd():
@@ -18,7 +19,8 @@ def require_lcd():
 
 def require_nav():
     require_lcd()
-    if not buttons.is_configured():
+    if not buttons.is_configured() and not _warned[0]:
+        _warned[0] = True
         print("LCD-Hinweis: Noch keine Tasten definiert (lcdlib.buttons(...)).\n"
               "Bedienung ist nur über lcdlib.press(...) möglich.")
     return nav

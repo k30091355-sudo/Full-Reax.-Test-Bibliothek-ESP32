@@ -1,0 +1,148 @@
+# Hardware, Installation und Einschränkungen
+
+## Verkabelung
+
+### LCD mit I²C-Adapter (PCF8574)
+
+| LCD-Adapter | ESP32 |
+|---|---|
+| GND | GND |
+| VCC | 5V (VIN) – die meisten LCDs brauchen 5 V für einen guten Kontrast |
+| SDA | GPIO 21 (frei wählbar) |
+| SCL | GPIO 22 (frei wählbar) |
+
+Hinweise:
+- Der PCF8574-Adapter hat meist eigene Pull-up-Widerstände nach 5 V. Der
+  ESP32 verträgt das in der Praxis fast immer; sicherer ist ein
+  I²C-Pegelwandler.
+- **Kein Text sichtbar?** Am blauen Poti auf dem Adapter den Kontrast drehen.
+- Adresse unbekannt? `examples/00_i2c_scanner.py` ausführen. Üblich sind
+  `0x27` (PCF8574) und `0x3F` (PCF8574A).
+
+### Fünf Tasten
+
+Jede Taste zwischen GPIO und **GND** (der interne Pull-up wird eingeschaltet):
+
+| Taste | Beispiel-GPIO |
+|---|---|
+| ↑ HOCH | 32 |
+| ↓ RUNTER | 33 |
+| ← LINKS | 25 |
+| → RECHTS | 26 |
+| OK | 27 |
+
+- **GPIO 34–39** sind nur Eingänge **ohne** internen Pull-up → externen
+  10-kΩ-Widerstand nach 3,3 V verwenden.
+- Tasten gegen 3,3 V: `lcdlib.buttons(..., pull="down")`.
+- Nicht verwenden: GPIO 6–11 (Flash), vorsichtig mit 0, 2, 12, 15 (Boot-Pins).
+
+### SD-Kartenmodul (SPI)
+
+| SD-Modul | ESP32 |
+|---|---|
+| CS | GPIO 5 |
+| SCK | GPIO 18 |
+| MOSI | GPIO 23 |
+| MISO | GPIO 19 |
+| VCC | 5V (Module mit Regler) oder 3V3 |
+| GND | GND |
+
+Karte mit **FAT32** formatieren (max. 32 GB empfohlen).
+
+---
+
+## Installation auf dem ESP32
+
+1. MicroPython auf den ESP32 flashen (https://micropython.org/download/ESP32_GENERIC/).
+2. `mpremote` am PC installieren: `pip install mpremote`
+3. Bibliothek kopieren (im Hauptordner dieses Repositorys):
+   ```
+   mpremote cp -r lcdlib :
+   ```
+4. Ein Beispiel starten:
+   ```
+   mpremote run examples/01_hallo_welt.py
+   ```
+   oder als Autostart kopieren: `mpremote cp examples/04_menue.py :main.py`
+
+Alternativ direkt von GitHub (benötigt WLAN am ESP32 oder mpremote):
+```
+mpremote mip install github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32
+```
+
+### Weniger RAM verbrauchen (empfohlen für große Programme)
+
+Die Bibliothek lädt Menüs/Tastaturen erst bei Bedarf. Noch sparsamer ist es,
+die Dateien vorher zu kompilieren (`.mpy`):
+```
+pip install mpy-cross
+python tools/build_mpy.py          # erzeugt build/lcdlib/*.mpy
+mpremote cp -r build/lcdlib :
+```
+
+### Ohne ESP32 ausprobieren
+
+```
+python tools/simulator.py examples/04_menue.py
+python tools/simulator.py examples/05_tastatur.py --size 16x2
+```
+Bedienung mit w/a/s/d (oder Pfeiltasten) und Enter.
+
+---
+
+## Technische Einschränkungen (wichtig!)
+
+1. **Markierung / heller Hintergrund:** Ein HD44780-Zeichen-LCD kann keine
+   Hintergrundfarbe. Die Bibliothek erzeugt deshalb für die gewählte Taste
+   ein **invertiertes eigenes Zeichen** (helle Pixel statt dunkler). Das
+   sieht wie ein heller Hintergrund aus. Alternativ: `cursor="blink"`
+   (blinkender Block) oder `cursor="underline"`.
+2. **Nur 8 eigene Zeichen gleichzeitig:** Ä, Ö, Ü, Rücktaste, Symbole und
+   Markierung teilen sich 8 Speicherplätze. Die Bibliothek verteilt sie
+   automatisch. Werden mehr gebraucht, erscheinen Ersatzzeichen (z. B. ä
+   statt Ä). Mit `create_char()` reservierte Plätze werden nie überschrieben.
+3. **Zeichensatz:** Die meisten LCDs haben das ROM **A00**: ä ö ü ß ° sind
+   eingebaut, Ä Ö Ü nicht (werden als eigene Zeichen erzeugt). LCDs mit ROM
+   **A02**: `init(..., rom="A02")`. Welches ROM verbaut ist, lässt sich
+   technisch nicht automatisch auslesen.
+4. **Direkte Befehle** (`command()`, `write()`, `autoscroll`,
+   `right_to_left`) umgehen den Bildpuffer. Danach `redraw()` aufrufen, um
+   wieder zur normalen Anzeige zurückzukehren.
+5. **scroll_left/right** verschiebt den Inhalt hardwareseitig. Bei 20×4
+   laufen dabei Zeile 1→3 und 2→4 ineinander (Eigenschaft des Controllers).
+6. **Tasten** werden abgefragt (Polling), nicht per Interrupt. In eigenen
+   Schleifen regelmäßig `lcdlib.update()` oder `lcdlib.button_pressed(...)`
+   aufrufen.
+7. **Reihenfolge von dict-Werten:** In MicroPython ist die Reihenfolge eines
+   `dict` nicht garantiert. Für feste Reihenfolgen (z. B. `status()` oder
+   `transfer.send()`) eine Liste von Paaren verwenden:
+   `[("Temperatur", 22.5), ("Feuchte", 48)]`.
+8. **SD-Karte:** `sd.format()` benötigt eine echte Karte (nicht im
+   Ordner-Modus). Vor dem Herausziehen `sd.deinit()` aufrufen.
+
+---
+
+## Teststand
+
+- Alle Module werden automatisch am PC mit einem **HD44780-Emulator**
+  getestet, der die echten I²C-Bytes dekodiert (`tools/fake_machine.py`,
+  `tests/`). Getestet sind u. a. 16×2, 20×4 und 16×4, Menüs, Tastaturen,
+  Formulare, Seiten, Widgets, WLAN-Übertragung (mit echtem `receiver.py`)
+  und die SD-Funktionen (im Ordner-Modus).
+- Alle Dateien werden mit `mpy-cross` (MicroPython-Compiler) geprüft.
+- **Noch nicht auf echter Hardware getestet:** echtes LCD am ESP32,
+  echte Tasten, SD-Karte über SPI, WLAN des ESP32. Bitte die
+  Hardwaretests unten durchführen und Probleme melden.
+
+### Hardware-Checkliste
+
+- [ ] `00_i2c_scanner.py` findet das LCD
+- [ ] `01_hallo_welt.py`: Text und ÄÖÜ sichtbar (16×2 und 20×4)
+- [ ] `02_lcd_befehle.py`: Cursor, Beleuchtung, Scrollen
+- [ ] `03_tasten.py`: jede Taste genau einmal, Halten wiederholt
+- [ ] `04_menue.py`: Scrollen, Untermenü, ZURÜCK, Seitenmodus
+- [ ] `05_tastatur.py`: alle Buchstaben erreichbar, Markierung sichtbar
+- [ ] `06_zahlen.py`: Bereichsprüfung, Löschen
+- [ ] `07_formular.py`: <-- und --> zwischen den Schritten
+- [ ] `11_wlan_transfer.py` + `pc/receiver.py`: CSV öffnet sich in Excel
+- [ ] `12_sd_karte.py`: Dateien und CSV auf der Karte

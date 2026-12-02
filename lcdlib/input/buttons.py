@@ -86,6 +86,7 @@ class Buttons:
         self.repeat_rate_ms = 140
         self.repeat_enabled = True
         self.last = None            # letztes Ereignis (name, art)
+        self.waiting = False        # True während wait() läuft
 
     # ------------------------------------------------------ Einrichtung
     def setup(self, up=None, down=None, left=None, right=None, ok=None,
@@ -236,6 +237,13 @@ class Buttons:
         """Warten, bis eine Taste gedrückt wird. Gibt den Namen zurück
         (oder None nach timeout_ms)."""
         start = timing.ticks_ms()
+        self.waiting = True
+        try:
+            return self._wait(names, timeout_ms, start)
+        finally:
+            self.waiting = False
+
+    def _wait(self, names, timeout_ms, start):
         while True:
             self.update()
             while self.queue:

@@ -71,24 +71,29 @@ class Rig:
 
     def fake_sleep(self, ms):
         self.clock.t += max(1, int(ms))
+        self.steps += 1
+        if self.steps > self.max_steps:
+            raise RuntimeError("Endlosschleife? Skript: {}\n{}".format(self.script[:3], self.show()))
         nav = state.nav
-        if nav is not None and nav.running:
-            self.steps += 1
-            if self.steps > self.max_steps:
-                raise RuntimeError("Endlosschleife? Skript leer:\n" + self.show())
-            if self.script:
-                item = self.script[0]
-                if isinstance(item, tuple) and item[0] == "wait":
-                    if item[1] <= 0:
-                        self.script.pop(0)
-                    else:
-                        self.script[0] = ("wait", item[1] - ms)
-                    return
+        active = (nav is not None and nav.running) or state.buttons.waiting
+        if not active or not self.script:
+            return
+        item = self.script[0]
+        if isinstance(item, tuple) and item[0] == "wait":
+            if item[1] <= 0:
                 self.script.pop(0)
-                if callable(item):
-                    item()
-                else:
-                    state.buttons.inject(item)
+            else:
+                self.script[0] = ("wait", item[1] - ms)
+            return
+        if callable(item):
+            try:
+                item()
+            except AttributeError:
+                return          # Ansicht noch nicht offen -> später erneut
+            self.script.pop(0)
+            return
+        self.script.pop(0)
+        state.buttons.inject(item)
 
 
 @pytest.fixture

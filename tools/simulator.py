@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""
+simulator.py – lcdlib-Programme am PC ausprobieren, ganz ohne ESP32.
+
+Ein emuliertes LCD wird im Terminal angezeigt; die fünf Tasten bedienst du
+mit der Tastatur:
+
+    w / Pfeil hoch      = HOCH         s / Pfeil runter = RUNTER
+    a / Pfeil links     = LINKS        d / Pfeil rechts = RECHTS
+    Enter / Leertaste   = OK           q                = Beenden
+
+Aufruf (im Hauptordner des Repositorys):
+    python tools/simulator.py examples/04_menue.py
+    python tools/simulator.py examples/05_tastatur.py --size 16x2
+
+Hinweis: Linux/macOS-Terminal oder Windows (msvcrt). Eigene Zeichen werden
+als Platzhalter angezeigt, invertierte Zeichen (Markierung) in [eckigen
+Klammern] bzw. farbig.
+"""
+
+import argparse
+import os
+import runpy
+import sys
+import threading
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from tools import fake_machine  # noqa: E402
+
+sys.modules["machine"] = fake_machine
+
+# network/ntptime-Ersatz, damit WLAN-Beispiele nicht abstürzen
+import types  # noqa: E402
+
+_net = types.ModuleType("network")
+_net.STA_IF = 0
+
+
+class _WLAN:
+    def __init__(self, *a):
+        self._c = False
+
+    def active(self, *a):
+        return True
+
+    def connect(self, *a):
+        self._c = True
+
+    def isconnected(self):
+        return self._c
+
+    def ifconfig(self):
+        return ("127.0.0.1", "255.255.255.0", "127.0.0.1", "8.8.8.8")
+
+    def disconnect(self):
+        self._c = False
+
+
+_net.WLAN = _WLAN
+sys.modules.setdefault("network", _net)
+
+from lcdlib import state  # noqa: E402
+from lcdlib.core import glyphs  # noqa: E402
+
+INVERT = "\033[7m"
+RESET = "\033[0m"
+
+_names = {}
+for _n in ("Ä", "Ö", "Ü", "\\", "~"):
+    _names[glyphs.get(_n)] = (_n, False)
+    _names[glyphs.get("inv:" + _n)] = (_n, True)
+_special = {"bs_l": "⌫", "bs_r": "x", "space": "␣", "up": "↑", "down": "↓",
+            "bar1": "▏", "bar2": "▎", "bar3": "▍", "bar4": "▌", "check": "✓",
+            "bell": "♪", "heart": "♥", "lock": "⚿", "wifi": "≈", "thermo": "θ", "deg": "°"}
+for _n, _t in _special.items():
+    _names[glyphs.get(_n)] = (_t, False)
+    _names[glyphs.get("inv:" + _n)] = (_t, True)
+for _i in range(6):
+    _names[glyphs.get("bat" + str(_i))] = ("▯▯▮▮█"[min(_i, 4)], False)
+for _ch in glyphs._FONT:
+    _names[glyphs.get("inv:" + _ch)] = (_ch, True)
+
+ROM = fake_machine.ROM_TO_TEXT
+
+
+def render(emu):
+    lines = []
+    lines.append("┌" + "─" * emu.cols + "┐")
+    for r in range(emu.rows):
+        s = ""
+        for c in emu.codes(r):
+            if c < 8:
+                txt, inv = _names.get(emu.glyph(c), ("#", False))
+                s += (INVERT + txt + RESET) if inv else txt
+            elif 0x20 <= c < 0x7E and c != 0x5C:
+                s += chr(c)
+            else:
+                s += ROM.get(c, "?")
+        lines.append("│" + s + "│")
+    lines.append("└" + "─" * emu.cols + "┘")
+    lines.append("w/a/s/d oder Pfeile, Enter=OK, q=Ende" + ("  Licht AUS" if not emu.backlight else ""))
+    return "\n".join(lines)
+
+
+def key_reader(stop):
+    """Liest Tasten und spritzt sie als Tastendrücke in lcdlib ein."""
+    mapping = {"w": "up", "s": "down", "a": "left", "d": "right",
+               "\r": "ok", "\n": "ok", " ": "ok"}
+    if os.name == "nt":
+        import msvcrt
+        while not stop.is_set():
+            if msvcrt.kbhit():
+                ch = msvcrt.getwch()
+                if ch in ("\x00", "\xe0"):
+                    ch = {"H": "w", "P": "s", "K": "a", "M": "d"}.get(msvcrt.getwch(), "")
+                if ch == "q":
+                    os._exit(0)
+                if ch in mapping:
+                    state.buttons.inject(mapping[ch])
+            time.sleep(0.01)
+        return
+    import termios
+    import tty
+    fd = sys.stdin.fileno()
+    old = termios.tcgetattr(fd)
+    try:
+        tty.setcbreak(fd)
+        while not stop.is_set():
+            ch = sys.stdin.read(1)
+            if ch == "\x1b":
+                seq = sys.stdin.read(2)
+                ch = {"[A": "w", "[B": "s", "[D": "a", "[C": "d"}.get(seq, "")
+            if ch == "q":
+                termios.tcsetattr(fd, termios.TCSADRAIN, old)
+                os._exit(0)
+            if ch in mapping:
+                state.buttons.inject(mapping[ch])
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, old)
+
+
+def screen_printer(emu, stop):
+    last = None
+    while not stop.is_set():
+        out = render(emu)
+        if out != last:
+            sys.stdout.write("\033[H\033[J" + out + "\n")
+            sys.stdout.flush()
+            last = out
+        time.sleep(0.05)
+
+
+def main():
+    p = argparse.ArgumentParser(description="lcdlib-Simulator")
+    p.add_argument("script", help="Python-Datei (z. B. examples/04_menue.py)")
+    p.add_argument("--size", default="20x4", help="16x2 oder 20x4")
+    p.add_argument("--address", default="0x27")
+    a = p.parse_args()
+    cols, rows = (int(x) for x in a.size.lower().split("x"))
+    emu = fake_machine.attach_lcd(cols, rows, int(a.address, 16))
+    # Beispiele rufen lcdlib.init(cols=20, rows=4 ...) auf: Größe anpassen
+    import lcdlib
+    _orig_init = lcdlib.init
+
+    def sim_init(*args, **kw):
+        kw["cols"], kw["rows"] = cols, rows
+        kw["address"] = int(a.address, 16)
+        return _orig_init(**kw)
+    lcdlib.init = sim_init
+    stop = threading.Event()
+    threading.Thread(target=key_reader, args=(stop,), daemon=True).start()
+    threading.Thread(target=screen_printer, args=(emu, stop), daemon=True).start()
+    try:
+        runpy.run_path(a.script, run_name="__main__")
+        time.sleep(0.3)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        stop.set()
+        print(render(emu))
+        print("Programm beendet.")
+
+
+if __name__ == "__main__":
+    main()

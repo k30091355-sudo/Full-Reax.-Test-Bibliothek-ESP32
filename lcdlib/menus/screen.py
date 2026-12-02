@@ -153,11 +153,11 @@ class Navigator:
             return
         f = cur.handlers.get(name)
         if f is not None:
-            if kind == PRESS:
-                r = f()
-                if r == EXIT:
-                    cur.close()
-                self.dirty = True
+            # eigene Tastenfunktion (bei Richtungstasten auch beim Halten)
+            r = f()
+            if r == EXIT:
+                cur.close()
+            self.dirty = True
             return
         if cur.handle(name, kind):
             self.dirty = True
@@ -192,9 +192,11 @@ class Navigator:
         if changed:
             self.dirty = True
 
-    def run(self, screen):
+    def run(self, screen, clear_after=True):
         """Ansicht öffnen und blockierend laufen lassen, bis sie geschlossen
-        wird. Gibt screen.result zurück."""
+        wird. Gibt screen.result zurück.
+        clear_after=False: Display danach nicht leeren (z. B. zwischen
+        Formularschritten, damit nichts flackert)."""
         base = len(self.stack)
         r = self.lcd.renderer
         saved = (r.cursor_visible, r.cursor_blink)
@@ -203,8 +205,12 @@ class Navigator:
         try:
             if self.dirty:
                 self.draw()
-            while len(self.stack) > base and screen in self.stack:
+            # läuft, bis alles oberhalb von 'base' geschlossen ist
+            # (die Ansicht kann z. B. mit next_page() ersetzt werden)
+            while len(self.stack) > base:
                 self.step()
+                if len(self.stack) <= base:
+                    break
                 timing.sleep_ms(self.loop_delay_ms)
         finally:
             self.running -= 1
@@ -214,7 +220,7 @@ class Navigator:
             self.dirty = True
             if self.stack:
                 self.draw()
-            else:
+            elif clear_after:
                 # Zurück zur normalen LCD-Programmierung: leeres Display,
                 # Cursor-Einstellungen wie vorher.
                 r.cursor_visible, r.cursor_blink = saved

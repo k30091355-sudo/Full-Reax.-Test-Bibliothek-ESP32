@@ -164,25 +164,36 @@ class Form:
         while True:
             if i < 0:
                 self.cancelled = True
+                self._finish(nav)
                 return None
             if i >= n:
                 if self.confirm and not self._ask_confirm(nav):
                     i = n - 1
                     direction = -1
                     continue
+                self._finish(nav)
                 return self.get_values()
             f = self.fields[i]
             if f.skip_if is not None and f.skip_if(self.values):
                 i += direction
                 continue
-            res = nav.run(self._screen(f))
+            res = nav.run(self._screen(f), clear_after=False)
             if res is None:
                 self.cancelled = True
+                self._finish(nav)
                 return None
             how, value = res
             self.values[f.name] = value
             direction = 1 if how == "next" else -1
             i += direction
+
+    def _finish(self, nav):
+        # Nach dem Formular: Display leeren, wenn kein Menü darunter liegt
+        if not nav.stack:
+            nav.lcd.clear()
+        else:
+            nav.dirty = True
+            nav.draw()
 
     def _ask_confirm(self, nav):
         from ..ui.widgets import ConfirmScreen
@@ -195,7 +206,7 @@ class Form:
                 elif f.kind == "yesno":
                     v = f.opts["yes"] if v else f.opts["no"]
                 lines.append("{}: {}".format(f.label, "" if v is None else v))
-        return nav.run(ConfirmScreen(self.confirm_text, info=lines))
+        return nav.run(ConfirmScreen(self.confirm_text, info=lines), clear_after=False)
 
     def get_values(self):
         out = {}

@@ -1,0 +1,341 @@
+# Vollständige Befehlsliste – lcdlib
+
+Alle Befehle werden mit `import lcdlib` verwendet. Koordinaten sind immer
+**x = Spalte**, **y = Zeile**, beide ab **0**.
+Tasten heißen immer `"up"`, `"down"`, `"left"`, `"right"`, `"ok"`.
+
+---
+
+## 1. Initialisierung und Konfiguration
+
+| Befehl | Aufgabe |
+|---|---|
+| `init(cols=20, rows=4, address=0x27, sda=21, scl=22, **einstellungen)` | LCD starten. `address=None` sucht automatisch. Mehrfach aufrufbar. |
+| `deinit(clear=True, backlight_off=False)` | LCD-Verbindung beenden |
+| `config(**einstellungen)` | Einstellungen zur Laufzeit ändern, gibt alle Einstellungen zurück |
+| `scan_i2c(sda=21, scl=22)` | I²C-Geräte suchen und anzeigen (gibt Adressliste zurück) |
+| `get_address()` | I²C-Adresse des LCDs |
+| `get_size()` | `(spalten, zeilen)` |
+| `width()` / `height()` | Spalten / Zeilen |
+| `lcd()` | LCD-Objekt (objektorientierte Nutzung) |
+| `buttons(up, down, left, right, ok, pull="up", active_low=None, debounce=None, **weitere)` | Die fünf Tasten (GPIO-Nummern) **einmal** festlegen. Weitere Tasten z. B. `back=14` |
+| `set_debounce(ms)` | Entprellzeit (Standard 30 ms) |
+| `set_repeat(delay_ms, rate_ms, enabled=True, hold_ms=None)` | Tastenwiederholung beim Halten |
+
+### Einstellungen für `init()` / `config()`
+
+| Name | Standard | Bedeutung |
+|---|---|---|
+| `cols`, `rows` | 20, 4 | Displaygröße: 16×2 oder 20×4 (auch 16×4, 20×2, 8×2, 16×1, 40×2) |
+| `address` | `0x27` | I²C-Adresse (`None` = automatisch) |
+| `sda`, `scl` | 21, 22 | ESP32-Pins |
+| `i2c_freq` | 100000 | I²C-Takt (bis 400000) |
+| `i2c_bus` | 0 | Hardware-I²C-Nummer |
+| `backlight` | `True` | Beleuchtung beim Start |
+| `cursor`, `blink` | `False` | Hardwarecursor sichtbar / blinkend |
+| `autoscroll` | `False` | HD44780-Autoscroll |
+| `charset` | `"GERMAN"` | Zeichensatz: `GERMAN`, `ROM`, `ASCII`, `CUSTOM` |
+| `rom` | `"A00"` | Zeichen-ROM des LCDs: `A00` (meist) oder `A02` |
+| `overflow` | `"cut"` | Zu langer Text: `"cut"` abschneiden, `"wrap"` umbrechen, `"error"` Fehler |
+| `errors` | `"print"` | Fehler: `"print"` melden und weiterlaufen, `"raise"` Ausnahme |
+| `check_address` | `True` | Beim Start prüfen, ob das LCD antwortet |
+
+---
+
+## 2. LCD-Befehle (normale LCD-Programmierung)
+
+| Befehl | Aufgabe |
+|---|---|
+| `clear()` | Display löschen, Cursor auf (0, 0) |
+| `home()` | Cursor auf (0, 0) |
+| `print(*werte, sep=" ")` | Text an der Cursorposition schreiben (wie `print`) |
+| `print_at(x, y, *werte)` | Text ab Spalte x in Zeile y |
+| `print_number(zahl, decimals=None, x=None, y=None, width=None, align="right")` | Zahl ausgeben |
+| `print_line(y, text, align="left")` | Ganze Zeile schreiben (Rest wird gelöscht) |
+| `print_center(y, text)` / `print_right(y, text)` | Zeile zentriert / rechtsbündig |
+| `print_wrap(text, y=0)` | Text wortweise auf mehrere Zeilen verteilen |
+| `clear_line(y)` / `clear_area(x, y, breite)` | Zeile / Bereich löschen |
+| `set_cursor(x, y)` / `get_cursor()` | Cursor setzen / abfragen |
+| `cursor_on()` / `cursor_off()` | Hardwarecursor (Unterstrich) ein/aus |
+| `cursor_blink(True/False)` | Blinkender Blockcursor |
+| `display_on()` / `display_off()` | Anzeige ein/aus (Inhalt bleibt) |
+| `backlight_on()` / `backlight_off()` / `backlight(an)` | Beleuchtung |
+| `scroll_left(n=1)` / `scroll_right(n=1)` | Gesamten Inhalt verschieben |
+| `autoscroll(True/False)` | HD44780-Autoscroll |
+| `left_to_right()` / `right_to_left()` | Schreibrichtung |
+| `create_char(platz, muster)` | Eigenes Zeichen in Platz 0..7 (8 Zeilen à 5 Bit) |
+| `free_char(platz)` | Reservierten Platz freigeben |
+| `write_char(code, x=None, y=None)` | Zeichen per Code ausgeben (0..7 eigene Zeichen) |
+| `define_glyph(name, muster)` | Benanntes eigenes Zeichen (Platz wird automatisch vergeben) |
+| `write_glyph(name, x=None, y=None)` | Benanntes/eingebautes Zeichen ausgeben |
+| `glyph_names()` | Liste eingebauter Symbole |
+| `set_charset(modus, rom=None)` | Zeichensatz wechseln |
+| `map_char(zeichen, ziel)` | Eigene Zuordnung: ROM-Code oder Glyphenname, z. B. nach `define_glyph("euro", ...)`: `map_char("€", "euro")` |
+| `command(byte)` | **Direktes** HD44780-Kommando (Low-Level) |
+| `write(daten)` | **Direkte** Datenübertragung (Zeichencodes) |
+| `redraw()` | Display komplett neu übertragen |
+| `flush()` | Gesammelte Änderungen sofort senden |
+| `hold()` / `release()` | Ausgaben sammeln und gemeinsam senden |
+| `reinit()` | Controller neu starten (z. B. nach Wackelkontakt), Inhalt wiederherstellen |
+
+**Eingebaute Symbole** (`write_glyph` / `icon`): `heart`, `bell`, `lock`,
+`check`, `wifi`, `thermo`, `deg`, `up`, `down`, `bat0`…`bat5`, `bar1`…`bar4`,
+`space`, `bs_l`/`bs_r` (Rücktaste), `Ä`, `Ö`, `Ü`.
+
+---
+
+## 3. Tasten
+
+| Befehl | Aufgabe |
+|---|---|
+| `button_pressed(name)` | `True`, wenn seit der letzten Abfrage gedrückt |
+| `button_released(name)` | `True`, wenn losgelassen |
+| `button_held(name, ms=None)` | `True`, solange gedrückt (optional mindestens `ms`) |
+| `button_repeat(name)` | `True` beim Drücken und bei jeder Wiederholung |
+| `get_button()` | Zuletzt gedrückte Taste oder `None` |
+| `wait_button(names=None, timeout_ms=None)` | Auf Tastendruck warten |
+| `wait_ok(timeout_ms=None)` | Auf OK warten |
+| `buttons.update()` | Tasten einlesen (macht die Bibliothek normalerweise selbst) |
+| `on_button(name, funktion)` | Globale Funktion für eine Taste |
+| `press(name)` | Tastendruck simulieren (z. B. aus dem REPL) |
+| `update()` | **Ein** Durchlauf ohne Warten (für eigene Hauptschleifen) |
+| `sleep_ms(ms)` | Warten, Tasten werden weiter gelesen |
+
+Ereignisarten: `lcdlib.PRESS`, `RELEASE`, `HOLD`, `REPEAT`.
+
+---
+
+## 4. Auswahlmenüs
+
+```python
+menu = lcdlib.Menu("HAUPTMENÜ", mode="scroll", show_title=None, cursor="arrow",
+                   wrap=True, back_item="ZURÜCK", align="left", refresh_ms=0,
+                   scroll_marks=True, exit_on_left=False)
+```
+
+| Befehl | Aufgabe |
+|---|---|
+| `Menu(titel, ...)` | Neues Menü |
+| `menu.add(name, ziel=None, symbol=None, status=None, enabled=True, value=None, at=None)` | Menüpunkt. `ziel`: Funktion, Untermenü, Seite oder `None` (dann gibt `run()` den Namen/`value` zurück) |
+| `menu.remove(name_oder_nr)` | Menüpunkt entfernen |
+| `menu.clear()` | Menü leeren |
+| `menu.rename(alt, neu)` | Umbenennen |
+| `menu.enable(name, True/False)` / `menu.disable(name)` | (De)aktivieren – deaktivierte werden übersprungen |
+| `menu.set_status(name, status)` | Status rechts (Text, `True`/`False` = AN/AUS, oder Funktion) |
+| `menu.set_symbol(name, symbol)` | Symbol vor dem Namen |
+| `menu.run()` | Menü starten (wartet), gibt Wert zurück |
+| `menu.open()` | Menü öffnen (in einem laufenden Programm ohne Warten) |
+| `menu.close()` | Menü schließen |
+| `menu.back()` | Zurück zum vorherigen Menü |
+| `menu.select()` | Ausgewählten Punkt ausführen |
+| `menu.set_cursor(name_oder_nr)` | Auswahl setzen |
+| `menu.get_selected()` | Ausgewählter Eintrag |
+| `menu.set_title(text)` | Titel ändern |
+| `menu.set_mode("scroll"/"page")` | Scroll- oder Seitenmodus |
+| `menu.refresh()` | Neu zeichnen |
+| `menu.on_event(ereignis, funktion)` | `"select"`, `"enter"`, `"back"`, `"change"`, `"page_change"` |
+| `menu.on(taste, funktion)` | Taste mit eigener Funktion belegen |
+
+- Bedienung: ↑/↓ wählen, OK oder → öffnen, ← zurück. Im Seitenmodus blättern ←/→.
+- Untermenüs bekommen automatisch einen Eintrag **ZURÜCK**.
+- Eine Menüfunktion, die `lcdlib.EXIT` zurückgibt, schließt das Menü.
+- Titel: automatisch an bei 4 Zeilen, aus bei 2 Zeilen (`show_title=True/False`).
+- Cursorarten: `"arrow"` (→), `"block"` (blinkender Block), `"custom:*"` (eigenes Zeichen).
+
+---
+
+## 5. Buchstabentastatur
+
+```python
+kb = lcdlib.Keyboard("NAME", value="", max_length=None, min_length=0,
+                     allow_empty=True, space=True, delete=True, password=False,
+                     cursor="invert", wrap=True, layout=None)
+aktion, text = kb.run()      # aktion: "next" (-->) oder "prev" (<--)
+```
+
+| Befehl | Aufgabe |
+|---|---|
+| `Keyboard(titel, ...)` | Tastatur erstellen |
+| `keyboard.run()` | Starten |
+| `keyboard.set_layout(zeilen)` | Eigenes Raster (siehe unten) |
+| `keyboard.set_value(text)` / `get_value()` | Anfangstext / Text abfragen |
+| `keyboard.set_max_length(n)` | Maximale Länge |
+| `keyboard.set_cursor(zeichen)` | Startauswahl: `"A"`, `"delete"`, `"space"`, `"prev"`, `"next"` |
+| `keyboard.set_delete(True/False)` | Löschtaste ein/aus |
+| `keyboard.set_space(True/False)` | Leertaste ein/aus |
+| `keyboard.refresh()` | Neu zeichnen |
+| `keyboard.on_change = funktion` | Wird bei jeder Änderung mit dem Text aufgerufen |
+
+**Raster 20×4** (die gewählte Taste wird hell hinterlegt/invertiert):
+
+```
+NAME:MAX_       3/10
+ABCDEFGHIJKLMNOPQRST
+UVWXYZÄÖÜß- ␣ ⌫
+<--              -->
+```
+
+**Raster 16×2** (die Tastenzeilen scrollen):
+`ABCDEFGHIJKLMNOP` / `QRSTUVWXYZÄÖÜß-␣` / `<--  ⌫      -->`
+
+- `␣` = Leerzeichen, `⌫` = Löschen (Rücktaste aus Strichen, 2 Zellen)
+- `<--` = vorheriger Eingabeschritt (einzeln: Abbruch), `-->` = nächster Schritt (einzeln: fertig)
+- Eigenes Layout: Zeichen = Taste, Leerzeichen = leer (nicht auswählbar),
+  `{SP}` Leertaste, `{DEL}` Löschen, `{<}` zurück, `{>}` weiter.
+
+---
+
+## 6. Zahlentastatur (eigenes Modul)
+
+```python
+nk = lcdlib.NumberKeyboard("ALTER", value=None, min_value=None, max_value=None,
+                           max_length=None, min_length=0, decimal=False,
+                           allow_empty=False, as_string=False, password=False)
+```
+
+| Befehl | Aufgabe |
+|---|---|
+| `NumberKeyboard(titel, ...)` | Zahlentastatur erstellen |
+| `number.run()` | Starten → `("next", zahl)` / `("prev", zahl)` |
+| `number.set_layout(zeilen)` | Eigenes Raster (`{-}` Vorzeichen, `{.}` Komma zusätzlich) |
+| `number.set_value(wert)` / `get_value()` | Anfangswert / Zahl abfragen |
+| `number.set_min(v)` / `set_max(v)` | Mindest- / Höchstwert |
+| `number.set_max_length(n)` | Maximale Ziffern |
+| `number.set_delete(True/False)` | Löschtaste |
+| `number.refresh()` | Neu zeichnen |
+
+**Raster 20×4:**
+```
+ALTER:12_      1..99
+0 1 2 3 4 5 6 7 8 9
+- .               ⌫      (- nur bei min_value < 0, . nur bei decimal=True)
+<--              -->
+```
+Ungültige Eingaben (zu klein, zu groß, leer) werden beim Bestätigen
+gemeldet und **nicht** an das Programm übergeben.
+
+---
+
+## 7. Eingaben und Formulare
+
+| Befehl | Aufgabe |
+|---|---|
+| `input_text(titel, max_length=None, value="", min_length=0, allow_empty=True, space=True, password=False)` | Text → `str` oder `None` (Abbruch) |
+| `input_password(titel, max_length=None, min_length=1)` | Verdeckte Eingabe |
+| `input_number(titel, min_value=None, max_value=None, max_length=None, value=None, decimal=False, allow_empty=False)` | Zahl → `int`/`float` oder `None` |
+| `input_pin(titel="PIN", length=4)` | PIN als Text (`"0815"`) |
+| `input_yes_no(frage, default=True)` | `True`/`False` |
+| `input_option(titel, optionen, value=None)` | Option aus Liste |
+| `Form(titel=None, confirm=False, confirm_text="SPEICHERN?")` | Formular erstellen |
+| `form.add_text(name, max_length, min_length, default, label, required, password, skip_if, space)` | Textfeld |
+| `form.add_number(name, min_value, max_value, max_length, default, label, required, decimal, skip_if)` | Zahlenfeld |
+| `form.add_pin(name, length=4)` | PIN-Feld |
+| `form.add_option(name, optionen, default)` | Auswahlfeld (↑/↓, ← zurück, →/OK weiter) |
+| `form.add_yes_no(name, default=True, yes="JA", no="NEIN")` | Ja/Nein-Feld |
+| `form.run()` | Formular starten → `dict` oder `None` |
+| `form.get_values()` | Ergebnisse |
+| `form.set_value(name, wert)` | Wert vorgeben |
+| `form.reset()` | Zurücksetzen |
+
+`skip_if=lambda werte: ...` überspringt ein Feld abhängig von vorherigen Eingaben.
+
+---
+
+## 8. Seiten und Navigation
+
+```python
+seite = lcdlib.Page("TITEL", draw=None, refresh_ms=0, show_title=True,
+                    lines=None, on_open=None, on_close=None, back_on_left=True)
+```
+
+| Befehl | Aufgabe |
+|---|---|
+| `Page(titel, ...)` | Seite erstellen. `draw(lcd)` zeichnet eigenen Inhalt |
+| `page.add_text(x, y, text_oder_funktion)` | Fester oder live aktualisierter Text |
+| `page.on(taste, funktion)` | Eigene Funktion für eine Taste (`lcdlib.EXIT` schließt) |
+| `page.run()` | Seite blockierend anzeigen |
+| `open_page(seite)` | Seite/Menü öffnen |
+| `back()` | Zurück |
+| `next_page()` / `previous_page()` | Nächste / vorherige Seite |
+| `set_pages([s1, s2, ...])` | Reihenfolge für next/previous |
+| `get_current_page()` | Aktuelle Seite |
+| `refresh_page()` | Neu zeichnen |
+| `set_home_page(seite)` / `go_home()` | Startseite festlegen / zur Startseite |
+| `close_page()` | Aktuelle Seite schließen |
+| `start(startseite)` | Programm dauerhaft ausführen |
+| `run(ansicht)` | Beliebige Ansicht ausführen, Ergebnis zurückgeben |
+| `history()` | Zuletzt geöffnete Ansichten |
+| `Screen` | Basisklasse für eigene Ansichten (`draw`, `handle`, `tick`, `close`) |
+
+---
+
+## 9. UI-Elemente
+
+| Befehl | Aufgabe |
+|---|---|
+| `message(text, seconds=2, title=None)` | Nachricht (verschwindet automatisch; `None` = bis Tastendruck) |
+| `alert(text, title="WARNUNG", seconds=None)` | Warnung |
+| `error(text, title="FEHLER", seconds=None)` | Fehlermeldung |
+| `confirm(frage, yes="JA", no="NEIN", default=True)` | Ja/Nein → `True`/`False` |
+| `toggle(titel, value=False, on="AN", off="AUS")` | Ein/Aus |
+| `selector(titel, optionen, value=None)` | Auswahl mit ←/→ |
+| `counter(titel, value, min_value, max_value, step=1, unit="", big_step=None, decimals=None)` | Zähler (↑↓ ±step, ←→ ±10×step) |
+| `progress(wert, max_value=100, label=None, row=None, style="bar")` | Fortschrittsbalken (`style="text"`: `[####--] 80%`) |
+| `Progress(label, max_value)` → `.update(wert)`, `.step()` | Fortschritt für längere Abläufe |
+| `loading(text, seconds)` | Ladeanimation (blockierend) |
+| `Loading(text)` → `.update()`, `.done()` | Ladeanimation (nicht blockierend) |
+| `status(werte, title=None)` | Mehrere Werte anzeigen |
+| `value(label, wert, row=0, unit="", decimals=None)` | Eine Wertzeile |
+| `temperature(t, x, y, unit="C", decimals=1)` | Temperatur mit °-Zeichen |
+| `battery(prozent, x=None, y=0, show_percent=False)` | Batteriesymbol |
+| `icon(name, x, y)` | Eingebautes Symbol |
+| `Timer(countdown_s=None)` → `.start() .stop() .reset() .text() .draw(x, y)` | Stoppuhr / Countdown |
+| `clock(x, y, seconds=True, date=False)` | Uhrzeit anzeigen |
+| `ScrollText(text, row)` → `.update()` | Lauftext (nicht blockierend) |
+| `scroll_text(text, row, loops=1)` | Lauftext (blockierend) |
+
+---
+
+## 10. WLAN-Übertragung – `import lcdlib.transfer as transfer`
+
+| Befehl | Aufgabe |
+|---|---|
+| `transfer.connect(ssid, passwort, timeout_s=15)` | WLAN verbinden (Anzeige am LCD), gibt IP zurück |
+| `transfer.is_connected()` / `transfer.ip()` / `transfer.disconnect()` | WLAN-Status |
+| `transfer.sync_time(utc_offset_h=1)` | Uhrzeit per NTP |
+| `transfer.configure(ip, port=5000, device="ESP32")` | Standardziel |
+| `transfer.send(ip=None, port=None, data=None, **werte)` | Datensatz senden → `True`/`False` |
+| `transfer.auto(intervall_s, daten_funktion)` → `.update()` | Automatisch senden |
+| `transfer.send_on_button("ok", daten_funktion)` | Per Knopfdruck senden |
+| `transfer.get_last_error()` | Letzter Fehlertext |
+
+Am PC: `python pc/receiver.py` (siehe README).
+
+---
+
+## 11. SD-Karte – `from lcdlib import sd`
+
+| Befehl | Aufgabe |
+|---|---|
+| `sd.init(sck=18, miso=19, mosi=23, cs=5, mount="/sd", freq=None)` | Karte starten |
+| `sd.init(folder="/daten")` | Ordner im Flash statt Karte verwenden |
+| `sd.deinit()` | Aushängen |
+| `sd.exists(datei)` / `sd.is_dir(name)` / `sd.size(datei)` | Prüfen |
+| `sd.create(datei)` | Leere Datei |
+| `sd.write(datei, daten)` | Schreiben (überschreibt) |
+| `sd.append(datei, daten, newline=False)` | Anhängen |
+| `sd.read(datei, size=None, offset=0)` | Lesen |
+| `sd.read_lines(datei, start=0, count=None)` | Zeilen einzeln (spart RAM) |
+| `sd.tail(datei, n)` / `sd.count_lines(datei)` | Letzte Zeilen / Zeilenzahl |
+| `sd.copy(quelle, ziel)` | Kopieren |
+| `sd.delete(datei)` / `sd.rename(alt, neu)` | Löschen / Umbenennen |
+| `sd.listdir(ordner="", details=False)` | Inhalt auflisten |
+| `sd.mkdir(ordner)` / `sd.rmdir(ordner, recursive=False)` | Ordner |
+| `sd.info()` / `sd.format_size(bytes)` | Speicherplatz |
+| `sd.format()` | Formatieren (doppelte Sicherheitsabfrage am LCD, oder `confirm="JA"`) |
+| `sd.CSVFile(datei, spalten)` → `.add(dict)`, `.rows()`, `.last(n)` | CSV für Excel |
+| `sd.log(datei, dict)` | Messwerte mit Datum/Uhrzeit anhängen |
+| `sd.choose_file(ordner="", ending=None)` | Datei per Menü wählen |
+| `sd.show_file(datei)` | Datei am LCD anzeigen |
+| `sd.show_info()` | Speicherplatz am LCD |
+| `sd.input_filename(titel)` | Dateiname mit der Tastatur eingeben |
