@@ -59,7 +59,7 @@ Karte mit **FAT32** formatieren (max. 32 GB empfohlen).
 
 ## Installation auf dem ESP32
 
-Ausführlich mit allen CMD-Befehlen: **[ANLEITUNG.md](ANLEITUNG.md)**. Kurzfassung:
+Schritt für Schritt mit Thonny: **[ANLEITUNG.md](ANLEITUNG.md)**. Mit Befehlen: **[ANLEITUNG_CMD.md](ANLEITUNG_CMD.md)**. Kurzfassung:
 
 1. MicroPython auf den ESP32 flashen (https://micropython.org/download/ESP32_GENERIC/).
 2. `mpremote` am PC installieren: `pip install mpremote`

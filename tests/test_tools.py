@@ -28,8 +28,38 @@ def test_anleitung_bilder_vollstaendig():
     import re
     r = run("tools/anleitung_bilder.py")
     assert r.returncode == 0, r.stderr
-    text = open(os.path.join(ROOT, "docs", "ANLEITUNG.md"), encoding="utf-8").read()
+    text = ""
+    for name in ("ANLEITUNG.md", "ANLEITUNG_CMD.md"):
+        text += open(os.path.join(ROOT, "docs", name), encoding="utf-8").read()
     used = set(re.findall(r"bilder/([a-z0-9_]+\.svg)", text))
     have = set(f for f in os.listdir(os.path.join(ROOT, "docs", "bilder")) if f.endswith(".svg"))
     assert used and used <= have, used - have       # kein Bild fehlt
     assert have <= used, have - used                # kein Bild ungenutzt
+
+
+def test_anleitungen_links():
+    """Sprungmarken (#...) und Verweise zwischen den Anleitungen zeigen auf
+    vorhandene Überschriften (wie GitHub sie bildet)."""
+    import re
+
+    def slugs(text):
+        code = re.sub(r"```.*?```", "", text, flags=re.S)
+        out = set()
+        for h in re.findall(r"^#{1,6} (.+)$", code, re.M):
+            t = re.sub(r"[^\w\- ]", "", h.strip().lower())
+            out.add(t.replace(" ", "-"))
+        return out
+
+    docs = os.path.join(ROOT, "docs")
+    files = {n: open(os.path.join(docs, n), encoding="utf-8").read()
+             for n in ("ANLEITUNG.md", "ANLEITUNG_CMD.md")}
+    bad = []
+    for name, text in files.items():
+        for target, anchor in re.findall(r"\]\(([A-Z_]*\.md)?#([^)]+)\)", text):
+            other = files.get(target or name)
+            if other is None:
+                assert os.path.exists(os.path.join(docs, target)), target
+                continue
+            if anchor not in slugs(other):
+                bad.append((name, target, anchor))
+    assert not bad, bad
