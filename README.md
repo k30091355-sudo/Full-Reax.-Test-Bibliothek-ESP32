@@ -36,7 +36,7 @@ lcdlib.print_at(0, 0, "LCD FUNKTIONIERT")
 
 | Datei | Inhalt |
 |---|---|
-| **[docs/ANLEITUNG.md](docs/ANLEITUNG.md)** | **Windows-Anleitung Schritt für Schritt mit Bildern**: Python, Projekt laden, MicroPython flashen, Bibliothek kopieren, erste Programme, WLAN → Excel, Thonny, Fehlersuche |
+| **[docs/ANLEITUNG.md](docs/ANLEITUNG.md)** | **Windows-Anleitung Schritt für Schritt mit Bildern** – zwei Wege: mit der Eingabeaufforderung **oder nur mit Thonny** (alles per Maus). Python, MicroPython flashen, Bibliothek kopieren, erste Programme, Autostart, WLAN → Excel, Fehlersuche |
 | **[docs/SKIZZEN.md](docs/SKIZZEN.md)** | **Code-Beispiele mit Bildschirm-Skizzen** für jeden Bereich (automatisch aus dem Emulator erzeugt) |
 | **[docs/BEFEHLE.md](docs/BEFEHLE.md)** | Vollständige Befehlsliste |
 | **[docs/HARDWARE.md](docs/HARDWARE.md)** | Verkabelung, Einschränkungen, Hardware-Checkliste |

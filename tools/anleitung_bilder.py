@@ -599,28 +599,341 @@ def bild_excel():
     return p.save("20_excel.svg")
 
 
+THONNY_MENU = ["Datei", "Bearbeiten", "Ansicht", "Ausführen", "Werkzeuge", "Hilfe"]
+
+
+def thonny(p, x, y, w, h, title="Thonny", files=None, device=None, editor=None, tab=None,
+           shell=None, status="MicroPython (ESP32) • CP210x (COM3)",
+           folder="...\\Full-Reax.-Test-Bibliothek-ESP32-main"):
+    """Thonny-Hauptfenster. Gibt Koordinaten wichtiger Stellen zurück."""
+    pos = {}
+    top = p.window(x, y, w, h, title)
+    mx = x + 12
+    for m in THONNY_MENU:
+        pos["menu_" + m] = (mx, top + 18)
+        p.text(mx, top + 18, m, 13)
+        mx += len(m) * 7.6 + 16
+    tb = top + 26
+    p.line(x, tb, x + w, tb, "#e0e0e0")
+    icons = [("📄", "#555"), ("📂", "#555"), ("💾", "#555"), ("▶", "#2e9e44"), ("🐞", "#555"),
+             ("⤼", "#555"), ("⤵", "#555"), ("⤴", "#555"), ("⏵⏵", "#555"), ("■", "#d62828")]
+    ix = x + 14
+    for sym, col in icons:
+        if sym == "▶":
+            p.add('<circle cx="{}" cy="{}" r="13" fill="#2e9e44"/>'.format(ix + 10, tb + 20))
+            p.text(ix + 11, tb + 26, "▶", 15, "#fff", anchor="middle")
+            pos["run"] = (ix + 10, tb + 20)
+        elif sym == "■":
+            p.add('<polygon points="{}" fill="#d62828"/>'.format(" ".join(
+                "{},{}".format(ix + 10 + 13 * c, tb + 20 + 13 * s_) for c, s_ in
+                ((-0.38, -0.92), (0.38, -0.92), (0.92, -0.38), (0.92, 0.38), (0.38, 0.92),
+                 (-0.38, 0.92), (-0.92, 0.38), (-0.92, -0.38)))))
+            p.text(ix + 10, tb + 24, "STOP", 6, "#fff", "bold", "middle")
+            pos["stop"] = (ix + 10, tb + 20)
+        else:
+            p.text(ix + 10, tb + 26, sym, 15, col, anchor="middle")
+        ix += 34
+    body = tb + 40
+    p.line(x, body, x + w, body, "#e0e0e0")
+    left = x
+    if files is not None or device is not None:
+        fw = 250
+        p.line(x + fw, body, x + fw, y + h - 24, "#d0d0d0")
+        p.text(x + 10, body + 18, "Dateien", 12, "#555", "bold")
+        yy = body + 40
+        p.text(x + 10, yy, "Dieser Computer", 12, BLUE, "bold")
+        p.text(x + 10, yy + 18, folder, 11, "#555")
+        yy += 42
+        for i, name in enumerate(files or []):
+            folder = "." not in name
+            p.text(x + 18, yy, ("📁 " if folder else "📄 ") + name, 13)
+            pos["file_" + name] = (x + 18, yy)
+            yy += 22
+        if device is not None:
+            yy += 8
+            p.line(x, yy - 12, x + fw, yy - 12, "#d0d0d0")
+            p.text(x + 10, yy + 6, "MicroPython device", 12, BLUE, "bold")
+            pos["device"] = (x + 10, yy + 6)
+            yy += 30
+            for name in device:
+                folder = "." not in name
+                p.text(x + 18, yy, ("📁 " if folder else "📄 ") + name, 13)
+                pos["dev_" + name] = (x + 18, yy)
+                yy += 22
+        left = x + fw
+    sh_top = y + h - 24 - (len(shell or []) * 18 + 40 if shell is not None else 0)
+    if editor is not None:
+        p.rect(left + 8, body + 6, 150, 24, fill="#fff", stroke="#d0d0d0", r=3)
+        p.text(left + 16, body + 23, tab or "<unbenannt>", 12)
+        yy = body + 52
+        for i, ln in enumerate(editor):
+            p.text(left + 12, yy, str(i + 1).rjust(2), 12, "#999", font=MONO)
+            p.text(left + 40, yy, ln, 13, font=MONO)
+            yy += 20
+    if shell is not None:
+        p.line(left, sh_top, x + w, sh_top, "#d0d0d0")
+        p.text(left + 10, sh_top + 18, "Kommandozeile", 12, "#555", "bold")
+        pos["shell"] = (left + 10, sh_top + 18)
+        yy = sh_top + 38
+        for ln in shell:
+            col = "#1b1b1b"
+            if isinstance(ln, tuple):
+                ln, col = ln
+            p.text(left + 12, yy, ln, 12, col, font=MONO)
+            yy += 18
+    p.rect(x + 1, y + h - 24, w - 2, 23, fill="#f3f3f3", stroke="#f3f3f3", r=0)
+    p.text(x + w - 12, y + h - 8, status, 12, "#333", anchor="end")
+    pos["status"] = (x + w - 12, y + h - 8)
+    return pos
+
+
+def bild_thonny_download():
+    p = Pic(760, 380, "Thonny auf thonny.org herunterladen")
+    top = p.browser(20, 16, 720, 350, "thonny.org")
+    p.text(44, top + 40, "Thonny", 30, weight="bold")
+    p.text(44, top + 68, "Python IDE for beginners", 15, "#555")
+    p.rect(420, top + 20, 290, 90, fill="#fffbe6", stroke="#e0c068", r=6)
+    p.text(436, top + 46, "Download version 4.x.x for", 15, weight="bold")
+    p.text(436, top + 76, "Windows", 16, BLUE, "bold")
+    p.text(510, top + 76, "•  Mac  •  Linux", 15, "#555")
+    p.ring(428, top + 56, 80, 28)
+    p.badge(420, top + 56, 1)
+    p.rect(360, top + 126, 350, 104, fill="#fff", stroke="#b8c0c8", r=6)
+    p.text(376, top + 154, "Installer with 64-bit Python 3.x,", 14, BLUE)
+    p.text(376, top + 174, "requires 64-bit Windows 8.1 / 10 / 11", 13, "#555")
+    p.text(376, top + 214, "Portable variant with 64-bit Python ...", 13, "#999")
+    p.ring(368, top + 136, 320, 46)
+    p.badge(700, top + 136, 2)
+    p.cursor(664, top + 160, click=True)
+    p.note(44, top + 150, 290, ["1  Maus auf „Windows“", "2  den Installer anklicken",
+                                "    (Datei thonny-4.x.x.exe)"])
+    return p.save("30_thonny_download.svg")
+
+
+def bild_thonny_erststart():
+    p = Pic(760, 330, "Thonny beim ersten Start: Sprache wählen")
+    top = p.window(170, 16, 420, 290, "Thonny")
+    p.text(380, top + 40, "Welcome to Thonny!", 20, weight="bold", anchor="middle")
+    p.text(200, top + 92, "Language:", 14)
+    p.rect(330, top + 74, 230, 28, fill="#fff", stroke="#8a8a8a", r=4)
+    p.text(340, top + 93, "Deutsch [BETA]", 14)
+    p.text(546, top + 93, "▾", 14, anchor="middle")
+    p.ring(324, top + 68, 242, 40)
+    p.badge(578, top + 88, 1)
+    p.text(200, top + 142, "Initial settings:", 14)
+    p.rect(330, top + 124, 230, 28, fill="#fff", stroke="#8a8a8a", r=4)
+    p.text(340, top + 143, "Standard", 14)
+    p.text(546, top + 143, "▾", 14, anchor="middle")
+    p.button(310, top + 196, 140, 36, "Let's go!", primary=True)
+    p.badge(296, top + 214, 2)
+    p.cursor(430, top + 216, click=True)
+    p.note(600, 120, 150, ["1  Deutsch", "2  Let's go!"])
+    return p.save("31_thonny_erststart.svg")
+
+
+def bild_thonny_menue():
+    p = Pic(760, 400, "Thonny: Werkzeuge, Optionen öffnen")
+    pos = thonny(p, 20, 16, 720, 360, editor=["", ""], shell=[(">>>", "#1b1b1b")],
+                 status="Lokales Python 3 • ...\\python.exe")
+    mx, my = pos["menu_Werkzeuge"]
+    p.ring(mx - 6, my - 16, 82, 22)
+    p.badge(mx + 38, my - 30, 1)
+    p.rect(mx - 4, my + 8, 250, 150, fill="#f9f9f9", stroke="#b8c0c8", r=4)
+    items = ["System Terminal öffnen ...", "Verwalte Pakete ...",
+             "Verwalte Plug-ins ...", "Optionen..."]
+    for i, s_ in enumerate(items):
+        p.text(mx + 10, my + 36 + i * 32, s_, 14, weight="bold" if i == 3 else "normal")
+    p.ring(mx, my + 112, 240, 30)
+    p.badge(mx + 258, my + 128, 2)
+    p.cursor(mx + 120, my + 128, click=True)
+    p.note(480, 250, 240, ["Abkürzung: unten rechts", "auf den Interpreter-Namen", "klicken (siehe roter Rahmen)"])
+    sx, sy = pos["status"]
+    sw = len("Lokales Python 3 • ...\\python.exe") * 6.9 + 16
+    p.ring(sx - sw + 6, sy - 17, sw, 24)
+    return p.save("32_thonny_menue.svg")
+
+
 def bild_thonny():
     p = Pic(760, 400, "Thonny: Interpreter MicroPython ESP32 wählen")
-    top = p.window(80, 16, 600, 360, "Thonny-Optionen")
-    for i, s in enumerate(["Allgemein", "Interpreter", "Editor", "Thema & Schrift"]):
+    top = p.window(80, 16, 600, 360, "Thonny Extras")
+    for i, s in enumerate(["Allgemein", "Interpreter", "Editor", "Kommandozeile"]):
         p.text(110 + i * 110, top + 30, s, 14, BLUE if i == 1 else "#444",
                "bold" if i == 1 else "normal")
     p.line(80, top + 42, 680, top + 42, "#d0d0d0")
-    p.text(110, top + 76, "Welchen Interpreter oder welches Gerät soll Thonny verwenden?", 14)
-    p.rect(110, top + 90, 460, 30, fill="#fff", stroke="#8a8a8a", r=4)
-    p.text(120, top + 110, "MicroPython (ESP32)", 14)
-    p.text(552, top + 110, "▾", 14)
-    p.badge(590, top + 105, 1)
-    p.text(110, top + 156, "Port oder WebREPL", 14)
-    p.rect(110, top + 168, 460, 30, fill="#fff", stroke="#8a8a8a", r=4)
-    p.text(120, top + 188, "Silicon Labs CP210x USB to UART Bridge (COM3)", 14)
-    p.badge(590, top + 183, 2)
-    p.text(110, top + 236, "MicroPython installieren oder aktualisieren (esptool)", 13, BLUE)
+    p.text(110, top + 72, "Welche Art von Interpreter soll Thonny zur Ausführung", 14)
+    p.text(110, top + 90, "Deines Codes benutzen?", 14)
+    p.rect(110, top + 100, 460, 30, fill="#fff", stroke="#8a8a8a", r=4)
+    p.text(120, top + 120, "MicroPython (ESP32)", 14)
+    p.text(552, top + 120, "▾", 14)
+    p.badge(590, top + 115, 1)
+    p.text(110, top + 162, "Port oder WebREPL", 14)
+    p.rect(110, top + 172, 460, 30, fill="#fff", stroke="#8a8a8a", r=4)
+    p.text(120, top + 192, "Silicon Labs CP210x USB to UART Bridge (COM3)", 14)
+    p.badge(590, top + 187, 2)
+    p.text(110, top + 240, "MicroPython installieren oder aktualisieren (esptool)", 13, BLUE)
+    p.text(110, top + 262, "(nur beim ersten Mal nötig – siehe nächster Schritt)", 12, "#777")
     p.button(470, top + 290, 90, 32, "OK", primary=True)
     p.button(570, top + 290, 90, 32, "Abbrechen")
     p.badge(456, top + 306, 3)
     p.cursor(542, top + 308, click=True)
     return p.save("21_thonny.svg")
+
+
+def bild_thonny_esptool():
+    p = Pic(760, 420, "Thonny: MicroPython auf den ESP32 installieren")
+    top = p.window(110, 16, 540, 390, "Install MicroPython (esptool)")
+    fields = [("Target port", "Silicon Labs CP210x USB to UART Bridge (COM3)"),
+              ("MicroPython family", "ESP32"),
+              ("variant", "Espressif • ESP32 / WROOM"),
+              ("version", "1.xx.x")]
+    for i, (lab, val) in enumerate(fields):
+        yy = top + 44 + i * 56
+        p.text(140, yy, lab, 14)
+        p.rect(140, yy + 8, 420, 28, fill="#fff", stroke="#8a8a8a", r=4)
+        p.text(150, yy + 27, val, 14)
+        p.text(546, yy + 27, "▾", 14, anchor="middle")
+        p.badge(584, yy + 22, i + 1)
+    p.text(140, top + 286, "☰", 18, "#555")
+    p.button(440, top + 318, 120, 34, "Install", primary=True)
+    p.badge(426, top + 335, 5)
+    p.cursor(552, top + 342, click=True)
+    p.note(126, top + 300, 280, ["Warten bis „Done!“ erscheint,", "dann „Close“."], GREEN)
+    return p.save("33_thonny_esptool.svg")
+
+
+def bild_thonny_verbunden():
+    p = Pic(760, 360, "Thonny ist mit dem ESP32 verbunden")
+    pos = thonny(p, 20, 16, 720, 320, editor=[""], shell=[
+        "MicroPython v1.xx.x on 20xx-xx-xx; Generic ESP32 module with ESP32",
+        "Type \"help()\" for more information.",
+        ">>> print(\"Hallo\")",
+        ("Hallo", GREEN),
+        ">>> "])
+    sx, sy = pos["status"]
+    p.ring(sx - 266, sy - 17, 272, 24)
+    p.note(380, 90, 340, ["So sieht es richtig aus:", "unten „MicroPython v1…“ und „>>>“,",
+                          "unten rechts MicroPython (ESP32)."], GREEN)
+    return p.save("34_thonny_verbunden.svg")
+
+
+PROJEKT_THONNY = ["docs", "examples", "lcdlib", "pc", "tools", "README.md"]
+
+
+def bild_thonny_upload():
+    p = Pic(760, 480, "Thonny: Ordner lcdlib auf den ESP32 hochladen")
+    pos = thonny(p, 20, 16, 720, 450, files=PROJEKT_THONNY, device=["boot.py"],
+                 editor=[], shell=[">>> "])
+    mx, my = pos["menu_Ansicht"]
+    p.ring(mx - 6, my - 16, 66, 22)
+    p.badge(mx + 26, my - 30, 1)
+    fx, fy = pos["file_lcdlib"]
+    p.rect(fx - 8, fy - 16, 230, 22, fill="#cce4f7", stroke="#99c9ef", r=3)
+    p.text(fx, fy, "📁 lcdlib", 13)
+    p.badge(fx - 8, fy - 5, 2)
+    p.rect(fx + 110, fy + 6, 250, 132, fill="#f9f9f9", stroke="#b8c0c8", r=4)
+    for i, s_ in enumerate(["Upload nach /", "Im Systemdateimanager öffnen", "Neue Datei", "Löschen"]):
+        p.text(fx + 124, fy + 32 + i * 30, s_, 14, weight="bold" if i == 0 else "normal")
+    p.ring(fx + 116, fy + 14, 238, 26)
+    p.badge(fx + 372, fy + 27, 3)
+    p.cursor(fx + 300, fy + 28, click=True)
+    p.note(440, 330, 290, ["1  Ansicht → Dateien einblenden",
+                           "2  lcdlib mit RECHTER Maustaste",
+                           "3  „Upload nach /“ (dauert ca. 1 Min.)"])
+    return p.save("35_thonny_upload.svg")
+
+
+def bild_thonny_upload_fertig():
+    p = Pic(760, 300, "Thonny: lcdlib liegt auf dem ESP32")
+    p.rect(20, 16, 300, 260, fill="#fff", stroke="#6b7785", r=8)
+    p.text(32, 42, "MicroPython device", 13, BLUE, "bold")
+    for i, s_ in enumerate(["📁 lcdlib", "📄 boot.py"]):
+        p.text(42, 76 + i * 26, s_, 14)
+    p.ring(34, 58, 140, 26)
+    p.note(350, 60, 380, ["Geklappt, wenn unter „MicroPython device“",
+                          "der Ordner lcdlib erscheint.",
+                          "",
+                          "Doppelklick auf lcdlib zeigt die Dateien",
+                          "auf dem ESP32 (z. B. __init__.py, core, menus …)."], GREEN)
+    return p.save("36_thonny_upload_fertig.svg")
+
+
+def bild_thonny_starten():
+    p = Pic(760, 460, "Thonny: Beispiel öffnen und starten")
+    pos = thonny(p, 20, 16, 720, 430, files=["00_i2c_scanner.py", "01_hallo_welt.py",
+                                             "04_menue.py", "05_tastatur.py"],
+                 editor=["# 01 – Der erste Test: LCD funktioniert?", "import lcdlib", "",
+                         "lcdlib.init(cols=20, rows=4, address=0x27,",
+                         "            sda=21, scl=22)",
+                         "lcdlib.print_at(0, 0, \"LCD FUNKTIONIERT\")"],
+                 tab="01_hallo_welt.py", folder="...\\Full-Reax...-main\\examples", shell=[">>> %Run -c $EDITOR_CONTENT", ">>> "])
+    fx, fy = pos["file_01_hallo_welt.py"]
+    p.badge(fx - 8, fy - 5, 1)
+    p.text(fx + 150, fy, "Doppelklick", 12, RED, "bold")
+    rx, ry = pos["run"]
+    p.badge(rx, ry + 34, 2)
+    p.cursor(rx + 8, ry + 8, click=True)
+    sx, sy = pos["stop"]
+    p.badge(sx + 32, sy, 3)
+    p.note(480, 330, 250, ["1  Beispiel doppelt anklicken", "2  ▶ (oder F5) = starten",
+                           "3  ■ = stoppen"])
+    return p.save("37_thonny_starten.svg")
+
+
+def bild_thonny_scanner():
+    p = Pic(760, 300, "Thonny: Ausgabe des I2C-Scanners und Fehlermeldung")
+    p.rect(20, 16, 720, 120, fill="#fff", stroke="#6b7785", r=8)
+    p.text(32, 40, "Kommandozeile – 00_i2c_scanner.py", 12, "#555", "bold")
+    for i, s_ in enumerate([">>> %Run -c $EDITOR_CONTENT", "I2C-Geräte gefunden:", "",
+                            "0x27   PCF8574 (LCD-Adapter, Standard)"]):
+        p.text(32, 62 + i * 18, s_, 13, GREEN if i == 3 else "#1b1b1b", font=MONO)
+    p.rect(20, 150, 720, 126, fill="#fff", stroke="#6b7785", r=8)
+    p.text(32, 174, "Kommandozeile – falsche Adresse im Programm", 12, "#555", "bold")
+    for i, s_ in enumerate(["Traceback (most recent call last):", "  ...",
+                            "LCDError: LCD ERROR: Adresse 0x27 nicht gefunden.",
+                            "Gefunden: 0x3F", "Tipp: lcdlib.scan_i2c()"]):
+        p.text(32, 196 + i * 18, s_, 13, RED if i >= 2 else "#1b1b1b", font=MONO)
+    p.note(470, 190, 260, ["In init() address=0x3F", "eintragen und neu starten."])
+    return p.save("38_thonny_meldungen.svg")
+
+
+def bild_thonny_speichern():
+    p = Pic(760, 360, "Thonny: Programm als main.py auf dem ESP32 speichern")
+    top = p.window(20, 16, 340, 200, "Wohin soll gespeichert werden?")
+    p.button(50, top + 40, 280, 40, "Dieser Computer")
+    p.button(50, top + 100, 280, 40, "MicroPython device", primary=True)
+    p.badge(40, top + 120, 2)
+    p.cursor(318, top + 124, click=True)
+    top2 = p.window(390, 16, 350, 200, "Speichern unter")
+    p.text(410, top2 + 30, "MicroPython device:  /", 13, "#555")
+    p.text(410, top2 + 60, "📁 lcdlib", 13)
+    p.text(410, top2 + 82, "📄 boot.py", 13)
+    p.text(410, top2 + 126, "Dateiname:", 14)
+    p.rect(490, top2 + 108, 230, 28, fill="#fff", stroke=BLUE, r=4, sw=2)
+    p.text(500, top2 + 127, "main.py", 14)
+    p.badge(726, top2 + 104, 3)
+    p.button(640, top2 + 146, 80, 30, "OK", primary=True)
+    p.note(20, 240, 720, ["1  Menü Datei → „Speichern unter ...“ (oder Strg + Umschalt + S)",
+                          "2  „MicroPython device“ wählen   3  Dateiname main.py → OK",
+                          "Ab jetzt startet das Programm bei jedem Einschalten von selbst – auch ohne PC."])
+    return p.save("39_thonny_main.svg")
+
+
+def bild_receiver_doppelklick():
+    p = Pic(760, 380, "WLAN-Empfänger mit Doppelklick starten")
+    rows = p.explorer(20, 16, 420, 200, "...\\Full-Reax...-main\\pc",
+                      [("receiver.py", "Python File"), ("receiver_config.json", "JSON-Datei"),
+                       ("send_test.py", "Python File")], sel=0)
+    p.ring(28, rows[0] - 21, 404, 30)
+    p.badge(30, rows[0] - 26, 1)
+    p.cursor(165, rows[0] - 4, click=True)
+    p.text(40, rows[0] + 104, "Doppelklick", 14, RED, "bold")
+    p.cmd(250, 160, 490, 190, [
+        "Empfänger läuft. Port 5000  Datei: C:\\...\\pc\\messdaten.csv",
+        ("Im ESP32-Programm verwenden:", "#f9e2af"),
+        ("  ip=\"192.168.178.50\", port=5000", "#f9e2af"),
+        "Warte auf Daten ... (Beenden mit Strg+C)",
+    ], title="C:\\...\\python.exe")
+    return p.save("40_receiver_doppelklick.svg")
 
 
 def bild_legende():
@@ -638,7 +951,10 @@ ALLE = [bild_legende, bild_cmd_oeffnen, bild_python_download, bild_python_instal
         bild_github_zip, bild_zip_entpacken, bild_extrahieren_dialog, bild_cmd_im_ordner,
         bild_cmd_im_ordner_ergebnis, bild_pip, bild_geraete_manager, bild_micropython_download,
         bild_esp32_boot, bild_flashen, bild_install_bat, bild_lcd, bild_editor,
-        bild_empfaenger, bild_firewall, bild_excel, bild_thonny]
+        bild_empfaenger, bild_firewall, bild_excel, bild_thonny_download, bild_thonny_erststart,
+        bild_thonny_menue, bild_thonny, bild_thonny_esptool, bild_thonny_verbunden,
+        bild_thonny_upload, bild_thonny_upload_fertig, bild_thonny_starten, bild_thonny_scanner,
+        bild_thonny_speichern, bild_receiver_doppelklick]
 
 
 def main():

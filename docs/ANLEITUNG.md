@@ -24,17 +24,31 @@ Seite mit der Maus markieren, **Strg + C** drücken, im schwarzen Fenster
 
 ---
 
-## Überblick
+## Überblick: Zwei Wege – du suchst dir einen aus
+
+| | **Weg 1: Eingabeaufforderung** | **Weg 2: nur Thonny** |
+|---|---|---|
+| Wie | Befehle in ein schwarzes Fenster tippen (oder kopieren) | alles mit Maus und Fenstern in einem Programm |
+| Gut für | wer Befehle kopieren mag; schnelles Kopieren, kompilierte Version | Einsteiger, die lieber klicken; Programme schreiben und sofort testen |
+| Was alles geht | alles | alles, was auf dem ESP32 läuft – Menüs, Tastaturen, Formulare, SD, WLAN-Senden |
+| Los geht's | [Teil A](#teil-a--pc-vorbereiten) → [B](#teil-b--esp32-vorbereiten) → [C](#teil-c--bibliothek-und-erste-programme) | [Weg 2 – Nur mit Thonny](#weg-2--nur-mit-thonny) |
+
+Beide Wege führen zum selben Ergebnis. **Nicht beide gleichzeitig**
+benutzen: Der ESP32 kann immer nur mit einem Programm verbunden sein.
+
+**Weg 1 im Detail**
 
 | Teil | Schritte | Wie oft? | Dauer |
 |---|---|---|---|
 | [A – PC vorbereiten](#teil-a--pc-vorbereiten) | 1–8 | einmal | ca. 15 Minuten |
 | [B – ESP32 vorbereiten](#teil-b--esp32-vorbereiten) | 9–13 | einmal pro ESP32 | ca. 10 Minuten |
 | [C – Bibliothek und erste Programme](#teil-c--bibliothek-und-erste-programme) | 14–18 | immer wieder | wenige Minuten |
-| [D – Extras](#teil-d--extras) | WLAN → Excel, Simulator, Thonny | nach Bedarf | |
+| [D – Extras](#teil-d--extras) | WLAN → Excel, Simulator | nach Bedarf | |
 | [Nachschlagen](#nachschlagen) | alle Befehle, Imports, Fehlersuche | | |
 
 ---
+
+# Weg 1 – mit der Eingabeaufforderung
 
 ## Teil A – PC vorbereiten
 
@@ -534,34 +548,285 @@ python -m pytest tests
 
 ---
 
-### Alternative: Thonny statt Eingabeaufforderung
+# Weg 2 – Nur mit Thonny
 
-Wer lieber mit Fenstern und Maus arbeitet, kann **Thonny** benutzen
-(https://thonny.org → „Windows“ herunterladen und installieren).
+**Thonny** ist ein kostenloses Programm, in dem man Python-Programme
+schreibt und mit einem Klick auf dem ESP32 startet. Dafür brauchst du weder
+die Eingabeaufforderung noch Befehle. Thonny bringt sein eigenes Python mit,
+**Teil A Schritt 2–4 und 8 entfallen** also.
 
-1. In Thonny oben **„Werkzeuge“ → „Optionen…“** öffnen, Reiter
-   **„Interpreter“**.
-2. **„MicroPython (ESP32)“** wählen.
-3. Bei „Port“ deinen ESP32 (COM-Nummer aus Schritt 10) wählen → **OK**.
-
-![Thonny: Interpreter MicroPython ESP32 wählen](bilder/21_thonny.svg)
-
-Im selben Fenster kann man über „MicroPython installieren oder aktualisieren“
-auch Schritt 11 und 12 erledigen.
-
-4. Über **„Ansicht“ → „Dateien“** die Dateiansicht einblenden. Oben den
-   Projektordner suchen, den Ordner **`lcdlib`** mit der **rechten** Maustaste
-   anklicken → **„Hochladen nach /“**.
-5. Ein Beispiel aus `examples` öffnen und mit dem grünen **▶**-Knopf (oder
-   **F5**) starten. Stoppen mit dem roten **■**-Knopf.
-
-> Thonny und die Eingabeaufforderung **nicht gleichzeitig** mit dem ESP32
-> verbinden – der COM-Port kann nur von einem Programm benutzt werden.
-> Thonny schließen, bevor du `mpremote` benutzt.
+| Schritt | Was | Wie oft? |
+|---|---|---|
+| T1–T4 | Thonny installieren, Projekt herunterladen | einmal |
+| T5–T8 | ESP32 verbinden, MicroPython installieren | einmal pro ESP32 |
+| T9 | Bibliothek auf den ESP32 | einmal (und nach Updates) |
+| T10–T13 | Programme starten, Autostart, WLAN → Excel | immer wieder |
 
 ---
 
-## Nachschlagen
+### Schritt T1: Thonny herunterladen
+
+1. Im Browser öffnen: **https://thonny.org**
+2. Oben rechts mit der Maus auf **„Windows“** zeigen.
+3. Den **Installer** anklicken (Datei `thonny-4.x.x.exe`).
+
+![Thonny auf thonny.org herunterladen](bilder/30_thonny_download.svg)
+
+---
+
+### Schritt T2: Thonny installieren
+
+1. Die Datei aus **Downloads** doppelt anklicken.
+2. Bei der Frage nach dem Installationsmodus **„Install for me only
+   (recommended)“** wählen.
+3. Immer **„Next“** klicken, dann **„Install“**, am Ende **„Finish“**.
+
+> Meldet Windows „Der Computer wurde durch Windows geschützt“: **„Weitere
+> Informationen“** → **„Trotzdem ausführen“**.
+
+---
+
+### Schritt T3: Projekt herunterladen und entpacken
+
+Genau wie in Weg 1: **[Schritt 5](#schritt-5-projekt-herunterladen)**
+(ZIP von GitHub laden) und **[Schritt 6](#schritt-6-zip-datei-entpacken)**
+(„Alle extrahieren…“). Merke dir, wo der Projektordner liegt (der Ordner, in
+dem `lcdlib`, `examples` und `pc` liegen).
+
+---
+
+### Schritt T4: Thonny zum ersten Mal starten
+
+1. **Windows-Taste**, `thonny` tippen, **Enter**.
+2. Beim ersten Start fragt Thonny nach der Sprache: **„Deutsch“** wählen.
+3. **„Let's go!“** klicken.
+
+![Thonny beim ersten Start: Sprache wählen](bilder/31_thonny_erststart.svg)
+
+---
+
+### Schritt T5: ESP32 anschließen
+
+ESP32 mit dem USB-Kabel (Datenkabel!) an den PC stecken. Wird er nicht
+erkannt, fehlt meistens ein Treiber → **[Schritt 10](#schritt-10-esp32-anschließen-und-com-port-finden)**,
+Abschnitt „Kein solcher Eintrag?“.
+
+---
+
+### Schritt T6: Thonny auf den ESP32 umstellen
+
+Thonny startet Programme zuerst am PC. So stellst du es auf den ESP32 um:
+
+1. Oben im Menü auf **„Werkzeuge“** klicken.
+2. **„Optionen...“** wählen.
+
+![Thonny: Werkzeuge, Optionen öffnen](bilder/32_thonny_menue.svg)
+
+> Schneller geht es mit einem Klick **unten rechts** auf den
+> Interpreter-Namen. Dort lässt sich ebenfalls „MicroPython (ESP32)“ wählen.
+
+Im Fenster **„Thonny Extras“** auf den Reiter **„Interpreter“**:
+
+1. Oben **„MicroPython (ESP32)“** wählen.
+2. Bei „Port oder WebREPL“ deinen ESP32 wählen (z. B. „Silicon Labs CP210x …
+   (COM3)“ oder „USB-SERIAL CH340 …“). Steht dort nur „Versuche den Port
+   automatisch zu erkennen“, geht das meistens auch.
+3. **Noch nicht OK klicken**, falls auf dem ESP32 noch kein MicroPython ist –
+   dann zuerst Schritt T7.
+
+![Thonny: Interpreter MicroPython ESP32 wählen](bilder/21_thonny.svg)
+
+---
+
+### Schritt T7: MicroPython auf den ESP32 installieren (nur einmal)
+
+Im selben Fenster auf den blauen Link **„MicroPython installieren oder
+aktualisieren (esptool)“** klicken. Es öffnet sich ein Fenster (auf
+Englisch):
+
+1. **Target port:** deinen ESP32 wählen
+2. **MicroPython family:** `ESP32` (für ESP32-S3/C3 entsprechend
+   `ESP32-S3`/`ESP32-C3`)
+3. **variant:** `Espressif • ESP32 / WROOM`
+4. **version:** die vorgeschlagene (neueste) lassen
+5. **„Install“** klicken
+
+![Thonny: MicroPython auf den ESP32 installieren](bilder/33_thonny_esptool.svg)
+
+Warten, bis **„Done!“** erscheint (etwa 1 Minute), dann **„Close“** und
+im Optionen-Fenster **„OK“**.
+
+> Bleibt es hängen oder kommt ein Verbindungsfehler: Noch einmal „Install“
+> klicken und dabei die **BOOT-Taste** am ESP32 gedrückt halten
+> (Bild in [Schritt 12](#schritt-12-micropython-auf-den-esp32-schreiben-flashen)).
+
+---
+
+### Schritt T8: Prüfen, ob Thonny mit dem ESP32 verbunden ist
+
+Unten im Bereich **„Kommandozeile“** steht jetzt `MicroPython v1.…` und
+`>>>`. Dort `print("Hallo")` eintippen und **Enter** drücken – der ESP32
+antwortet `Hallo`.
+
+![Thonny ist mit dem ESP32 verbunden](bilder/34_thonny_verbunden.svg)
+
+**Keine Verbindung?** Den roten **STOP**-Knopf in der Werkzeugleiste
+drücken – Thonny verbindet sich dann neu. Hilft das nicht: USB-Stecker
+kurz ziehen und wieder einstecken, dann wieder STOP.
+
+---
+
+### Schritt T9: lcdlib auf den ESP32 hochladen
+
+1. Im Menü **„Ansicht“** → **„Dateien“** anklicken. Links erscheinen zwei
+   Bereiche: oben **„Dieser Computer“**, unten **„MicroPython device“**
+   (= der ESP32).
+2. Oben zum **Projektordner** gehen: Ordner doppelt anklicken, bis du
+   `lcdlib`, `examples` und `pc` siehst.
+3. **`lcdlib`** mit der **rechten** Maustaste anklicken → **„Upload nach /“**.
+
+![Thonny: Ordner lcdlib auf den ESP32 hochladen](bilder/35_thonny_upload.svg)
+
+Das Hochladen dauert etwa eine Minute. **Geklappt**, wenn unten bei
+„MicroPython device“ der Ordner `lcdlib` steht:
+
+![Thonny: lcdlib liegt auf dem ESP32](bilder/36_thonny_upload_fertig.svg)
+
+> Fragt Thonny, ob vorhandene Dateien überschrieben werden sollen (z. B.
+> bei einem Update der Bibliothek): mit **„Ja“** bzw. **„OK“** bestätigen.
+
+---
+
+### Schritt T10: LCD-Adresse finden
+
+1. Oben bei „Dieser Computer“ den Ordner **`examples`** doppelt anklicken.
+2. **`00_i2c_scanner.py`** doppelt anklicken – die Datei öffnet sich im
+   Editor.
+3. Auf den grünen **▶**-Knopf klicken (oder **F5**).
+
+Unten in der Kommandozeile steht die Adresse:
+
+![Thonny: Ausgabe des I2C-Scanners und Fehlermeldung](bilder/38_thonny_meldungen.svg)
+
+Steht dort nicht `0x27`, in den Beispielen `address=0x27` durch deine
+Adresse ersetzen. Fehlermeldungen der Bibliothek erscheinen ebenfalls in
+der Kommandozeile und beginnen mit `LCD ERROR:` – sie sagen, was zu tun ist.
+
+---
+
+### Schritt T11: Beispiele starten und stoppen
+
+1. Ein Beispiel aus `examples` doppelt anklicken, z. B.
+   **`01_hallo_welt.py`** oder **`04_menue.py`**.
+2. **▶** (oder **F5**) startet es **auf dem ESP32**.
+3. Der rote **STOP**-Knopf beendet es – auch ein laufendes Menü.
+
+![Thonny: Beispiel öffnen und starten](bilder/37_thonny_starten.svg)
+
+Du kannst den Code im Editor direkt ändern (z. B. Pins oder Texte) und mit
+▶ sofort ausprobieren. Was jedes Beispiel auf dem LCD zeigt, steht mit
+Bildern in **[SKIZZEN.md](SKIZZEN.md)**.
+
+> **Eigenes Programm schreiben:** Menü **„Datei“ → „Neu“**, Code eintippen,
+> ▶ drücken. Thonny fragt beim ersten ▶, wo gespeichert werden soll:
+> **„Dieser Computer“** wählen und einen Namen wie `mein_menue.py` eingeben.
+
+---
+
+### Schritt T12: Programm beim Einschalten automatisch starten
+
+Der ESP32 startet nach dem Einschalten automatisch die Datei **`main.py`**.
+
+1. Dein Programm (oder z. B. `04_menue.py`) im Editor öffnen.
+2. Menü **„Datei“ → „Speichern unter ...“**.
+3. **„MicroPython device“** wählen.
+4. Als Dateiname **`main.py`** eingeben → **OK**.
+
+![Thonny: Programm als main.py auf dem ESP32 speichern](bilder/39_thonny_main.svg)
+
+Zum Testen den ESP32 vom USB trennen und an ein USB-Netzteil stecken –
+oder die **EN**-Taste drücken. Das Programm startet von selbst.
+
+- **Später ändern:** unten bei „MicroPython device“ `main.py` doppelt
+  anklicken, ändern, **Strg + S** – gespeichert wird direkt auf dem ESP32.
+- **Autostart entfernen:** `main.py` bei „MicroPython device“ mit der
+  rechten Maustaste anklicken → **„Löschen“**.
+- Solange Thonny verbunden ist, hält es ein laufendes `main.py` an, damit
+  du arbeiten kannst. Das ist normal.
+
+---
+
+### Schritt T13: Messwerte per WLAN an den PC senden (Excel)
+
+Der Empfänger `pc\receiver.py` läuft **auf dem PC**, das Sendeprogramm
+**auf dem ESP32**. Thonny kann immer nur eins von beiden – deshalb wird
+umgeschaltet. Der Interpreter-Name **unten rechts** in Thonny ist der
+Schalter: ein Klick darauf, dann **„Lokales Python 3“** (= PC) oder
+**„MicroPython (ESP32)“** wählen.
+
+**1. IP-Adresse des PCs herausfinden**
+- Unten rechts **„Lokales Python 3“** wählen.
+- Bei „Dieser Computer“ den Ordner `pc` öffnen, **`receiver.py`** doppelt
+  anklicken, **▶**.
+- In der Kommandozeile steht z. B. `ip="192.168.178.50", port=5000`.
+  Diese Zeile notieren.
+- Fragt die **Windows-Firewall** nach: Haken bei „Private Netzwerke“ →
+  **„Zugriff zulassen“** (Bild in [Teil D](#messwerte-per-wlan-an-den-pc-senden-excel)).
+- **STOP** drücken.
+
+**2. Sendeprogramm auf den ESP32**
+- Unten rechts **„MicroPython (ESP32)“** wählen.
+- `examples\11_wlan_transfer.py` öffnen. WLAN-Name, Passwort und die IP
+  aus Teil 1 eintragen:
+  ```python
+  transfer.connect("MeinWLAN", "MeinPasswort")
+  transfer.configure(ip="192.168.178.50", port=5000)
+  ```
+- Wie in Schritt T12 als **`main.py`** auf dem ESP32 speichern.
+
+**3. Empfänger starten und messen**
+- Unten rechts wieder **„Lokales Python 3“** wählen, `receiver.py`
+  öffnen, **▶**.
+- Am ESP32 die **EN**-Taste drücken. Das Programm startet, verbindet sich
+  mit dem WLAN und sendet. Die Messwerte erscheinen in Thonnys
+  Kommandozeile.
+- Zum Schluss **STOP** drücken und `pc\messdaten.csv` doppelt anklicken –
+  Excel öffnet die Tabelle (Bild in [Teil D](#messwerte-per-wlan-an-den-pc-senden-excel)).
+
+> **Noch einfacher**, falls Python wie in Weg 1 (Schritt 2–3) installiert
+> ist: `receiver.py` im Explorer **doppelt anklicken**. Dann läuft der
+> Empfänger in einem eigenen Fenster, und Thonny bleibt die ganze Zeit mit
+> dem ESP32 verbunden – kein Umschalten nötig.
+>
+> ![WLAN-Empfänger mit Doppelklick starten](bilder/40_receiver_doppelklick.svg)
+
+---
+
+### Was in Thonny nicht geht
+
+| Was | Stattdessen |
+|---|---|
+| Simulator `tools\simulator.py` (LCD ohne ESP32) | braucht ein schwarzes Fenster → [Weg 1, Teil D](#ohne-esp32-ausprobieren-simulator) |
+| kompilierte Version (`.mpy`, weniger Speicher) | [Weg 1, Schritt 14](#schritt-14-lcdlib-auf-den-esp32-kopieren) – nur nötig bei `MemoryError` |
+| automatische Tests (`pytest`) | nur für Entwickler, [Weg 1, Teil D](#ohne-esp32-ausprobieren-simulator) |
+
+### Fehlersuche in Thonny
+
+Thonnys eigene Meldungen sind teilweise auf Englisch.
+
+| Meldung / Problem | Lösung |
+|---|---|
+| `Could not connect` / `Device is busy or does not respond` | roten **STOP**-Knopf drücken; USB kurz ziehen; anderes Programm mit dem ESP32 (z. B. Eingabeaufforderung mit `repl`) schließen |
+| `Couldn't find the device automatically` | in Schritt T6 den Port von Hand wählen |
+| Kein Port in der Liste | Datenkabel und Treiber → [Schritt 10](#schritt-10-esp32-anschließen-und-com-port-finden) |
+| `ImportError: no module named 'lcdlib'` | Schritt T9: `lcdlib` muss unten bei „MicroPython device“ stehen |
+| ▶ startet das Programm am PC statt auf dem ESP32 | unten rechts steht „Lokales Python 3“ → auf „MicroPython (ESP32)“ umstellen |
+| `MemoryError` | kompilierte Version über [Weg 1, Schritt 14](#schritt-14-lcdlib-auf-den-esp32-kopieren) |
+| Alles andere mit `LCD ERROR:` | siehe [Fehlersuche](#fehlersuche) unten |
+
+---
+
+# Nachschlagen
 
 ### Alle mpremote-Befehle
 
