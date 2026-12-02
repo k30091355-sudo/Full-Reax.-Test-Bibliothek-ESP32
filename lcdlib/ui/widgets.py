@@ -106,12 +106,28 @@ class ConfirmScreen(Screen):
         r.text(1, y, truncate(self.yes, half - 1))
         r.put(half, y, ARROW_R if not self.value else 0x20)
         r.text(half + 1, y, truncate(self.no, half - 1))
-        # Info-Zeilen dazwischen (mit ↑/↓ scrollbar)
+        if not self.info:
+            return
+        if lcd.rows < 3:
+            # 2 Zeilen: oben blättert ↑/↓ durch Frage und Info-Zeilen
+            lines = [self.title] + list(self.info)
+            k = min(self.info_top, len(lines) - 1)
+            r.clear_row(0)
+            r.text(0, 0, truncate(lines[k], cols - 1))
+            r.put(cols - 1, 0, "down" if k < len(lines) - 1 else "up")
+            return
+        # Info-Zeilen dazwischen (mit ↑/↓ scrollbar, Pfeile zeigen "mehr")
         area = lcd.rows - 2
+        more = len(self.info) > area
         for i in range(area):
             j = self.info_top + i
             if j < len(self.info):
-                r.text(0, 1 + i, truncate(self.info[j], cols))
+                r.text(0, 1 + i, truncate(self.info[j], cols - (1 if more else 0)))
+        if more:
+            if self.info_top > 0:
+                r.put(cols - 1, 1, "up")
+            if self.info_top + area < len(self.info):
+                r.put(cols - 1, area, "down")
 
     def handle(self, name, kind):
         if name in ("left", "right"):
@@ -121,8 +137,11 @@ class ConfirmScreen(Screen):
             if self.info:
                 step = -1 if name == "up" else 1
                 lcd = state.lcd
-                area = max(1, lcd.rows - 2)
-                top = max(0, min(self.info_top + step, max(0, len(self.info) - area)))
+                if lcd.rows < 3:
+                    limit = len(self.info)          # Frage + alle Info-Zeilen
+                else:
+                    limit = max(0, len(self.info) - (lcd.rows - 2))
+                top = max(0, min(self.info_top + step, limit))
                 changed = top != self.info_top
                 self.info_top = top
                 return changed

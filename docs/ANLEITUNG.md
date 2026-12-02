@@ -310,7 +310,8 @@ Warum steckt (fast) alles in `lcdlib`? So reicht **ein** Import. Die großen
 Teile (Menüs, Tastaturen, SD, WLAN) werden trotzdem erst geladen, wenn man
 sie das erste Mal benutzt – das spart RAM.
 
-Die vollständige Befehlsliste steht in **[BEFEHLE.md](BEFEHLE.md)**.
+Die vollständige Befehlsliste steht in **[BEFEHLE.md](BEFEHLE.md)**,
+Code-Beispiele mit Bildschirm-Skizzen in **[SKIZZEN.md](SKIZZEN.md)**.
 
 ---
 
@@ -417,6 +418,9 @@ kann nur von einem Programm benutzt werden.
 | `LCD ERROR: Keine Antwort vom LCD` mitten im Betrieb | Wackelkontakt/zu lange Kabel; `init(i2c_freq=100000)` (langsamer) |
 | Empfänger bekommt nichts | gleiches WLAN? IP richtig? Firewall erlaubt? `python send_test.py` testen |
 | `Keine SD-Karte gefunden` | Pins prüfen, Karte FAT32, Modul mit 5 V wenn es einen Regler hat |
+| `SD-Karte ist voll` / `Datei ... nicht gefunden` | lcdlib übersetzt die rohen `OSError`-Nummern in verständliche Sätze |
+| `FALSCHES PASSWORT` / `WLAN NICHT GEFUNDEN` | erscheint sofort (nicht erst nach dem Timeout): Name/Passwort prüfen, 2,4-GHz-WLAN? |
+| `Tastatur-Layout ist breiter als das LCD` | eigenes Layout kürzer machen; auf 8×2 nutzt lcdlib automatisch ein 8-Spalten-Layout |
 
 Fehlermeldungen von lcdlib beginnen immer mit `LCD ERROR:` und sagen, was
 zu tun ist. Wer lieber eine Ausnahme statt einer Bildschirmmeldung möchte:

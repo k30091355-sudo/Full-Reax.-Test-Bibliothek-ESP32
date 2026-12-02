@@ -390,6 +390,10 @@ funktionieren danach auch alle lcdlib-Befehle. Details und
 | `tools/fake_network.py` | Ersatz für `network` (WLAN) |
 | `tools/simulator.py` | lcdlib-Programme im Terminal ausprobieren |
 | `tools/benchmark.py` | Vergleich mit der klassischen Methode |
+| `tools/skizzen.py` | erzeugt `docs/SKIZZEN.md`: führt jedes Code-Beispiel im Emulator aus und zeichnet den echten LCD-Inhalt |
+| `tests/test_timing.py` | prüft alle Wartezeiten gegen das HD44780-Datenblatt (bei 100 und 400 kHz) |
+| `tests/test_keyboard_reach.py` | jede Taste jeder Tastatur nur mit Pfeilen erreichbar, sichtbar markiert, korrekt eingegeben |
+| `tests/test_buttons_mixed.py` | keine alten Tastendrücke zwischen eigenen Schleifen und Menüs |
 | `tests/test_fuzz.py` | Zufallstest: tausende zufällige Befehle in 6 Displaygrößen, Emulator muss immer dem erwarteten Text entsprechen |
 | `tests/test_sizes.py` | alle Oberflächen auf 8×2 bis 40×2 |
 | `tests/test_receiver_robust.py` | Empfänger gegen kaputte Daten und Excel-Formel-Injektion |

@@ -169,7 +169,8 @@ class HD44780:
         """Einen Befehl (RS=0) senden."""
         self._send(bytes((cmd & 0xFF,)), False)
         if cmd in (CMD_CLEAR, CMD_HOME, 0x03):
-            timing.sleep_ms(2)   # Clear/Home brauchen ~1,6 ms
+            # Datenblatt: 1,52 ms; langsame Nachbauten (3,3 V) brauchen mehr
+            timing.sleep_ms(3)
 
     def write_data(self, data):
         """Datenbytes (RS=1) senden: Zeichencodes oder CGRAM-Daten."""
