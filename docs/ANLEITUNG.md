@@ -36,6 +36,9 @@ Seite mit der Maus markieren, **Strg + C** drücken, im schwarzen Fenster
 Beide Wege führen zum selben Ergebnis. **Nicht beide gleichzeitig**
 benutzen: Der ESP32 kann immer nur mit einem Programm verbunden sein.
 
+Fertig und willst an einem anderen PC weitermachen? →
+**[Auf einem anderen Computer weiterarbeiten](#auf-einem-anderen-computer-weiterarbeiten)**
+
 **Weg 1 im Detail**
 
 | Teil | Schritte | Wie oft? | Dauer |
@@ -823,6 +826,76 @@ Thonnys eigene Meldungen sind teilweise auf Englisch.
 | ▶ startet das Programm am PC statt auf dem ESP32 | unten rechts steht „Lokales Python 3“ → auf „MicroPython (ESP32)“ umstellen |
 | `MemoryError` | kompilierte Version über [Weg 1, Schritt 14](#schritt-14-lcdlib-auf-den-esp32-kopieren) |
 | Alles andere mit `LCD ERROR:` | siehe [Fehlersuche](#fehlersuche) unten |
+
+---
+
+# Auf einem anderen Computer weiterarbeiten
+
+Dein fertiges Projekt steckt **im ESP32**, nicht im PC: MicroPython,
+`lcdlib` und dein Programm `main.py` sind dort gespeichert. Der ESP32 läuft
+deshalb überall, wo er Strom bekommt – am USB-Netzteil, an einer Powerbank
+oder an jedem beliebigen Computer.
+
+### Was am neuen Computer nötig ist
+
+| Was willst du? | Was tun | Dauer |
+|---|---|---|
+| Programm **nur benutzen** | ESP32 einstecken – fertig | 0 Min. |
+| Programm **ändern** mit Thonny | [T1–T2](#schritt-t1-thonny-herunterladen) Thonny installieren, [T4](#schritt-t4-thonny-zum-ersten-mal-starten) Sprache, [T6](#schritt-t6-thonny-auf-den-esp32-umstellen) „MicroPython (ESP32)“ wählen (**OK**, kein Install) – dann unten bei „MicroPython device“ `main.py` doppelt anklicken, ändern, **Strg + S** | ca. 10 Min. |
+| Programm **ändern** mit der Eingabeaufforderung | [Schritt 2–4](#schritt-2-python-herunterladen) Python, dann `python -m pip install mpremote` | ca. 10–15 Min. |
+| **WLAN → Excel** auf dem neuen PC | wie oben, dazu Projekt-ZIP ([Schritt 5–6](#schritt-5-projekt-herunterladen)) für den Ordner `pc`, Firewall erlauben und **neue IP eintragen** (siehe unten) | ca. 15–20 Min. |
+| ESP32 wird nicht erkannt | USB-Treiber ([Schritt 10](#schritt-10-esp32-anschließen-und-com-port-finden)) | + ca. 10 Min. |
+
+**Nicht noch einmal nötig:** MicroPython flashen, `lcdlib` kopieren,
+verkabeln – das ist alles schon auf bzw. am ESP32.
+
+### Achtung beim WLAN-Empfänger: neue IP-Adresse
+
+Jeder Computer hat im WLAN eine **eigene IP-Adresse**. Der ESP32 sendet aber
+weiter an die IP des alten Computers. Deshalb:
+
+1. Am neuen PC `pc\receiver.py` starten und die angezeigte Zeile ablesen,
+   z. B. `ip="192.168.178.61", port=5000`.
+2. In `main.py` auf dem ESP32 die IP ändern:
+   ```python
+   transfer.configure(ip="192.168.178.61", port=5000)
+   ```
+   - **Thonny:** bei „MicroPython device“ `main.py` doppelt anklicken,
+     ändern, **Strg + S**.
+   - **Eingabeaufforderung:** `python -m mpremote connect COM3 cp :main.py .`
+     holt die Datei, `notepad main.py` zum Ändern, dann
+     `python -m mpremote connect COM3 cp main.py :main.py` zurück.
+3. ESP32 neu starten (**EN**-Taste).
+
+Auch ein **anderes WLAN** (z. B. in der Schule statt zu Hause) muss in
+`main.py` eingetragen werden: `transfer.connect("WLAN-Name", "Passwort")`.
+
+### Tipp: Dein Programm sichern
+
+Hebe eine Kopie von `main.py` **außerhalb** des ESP32 auf – auf einem
+USB-Stick, in der Cloud oder auf GitHub. So holst du sie vom ESP32:
+
+| Weg | So geht's |
+|---|---|
+| Thonny | bei „MicroPython device“ `main.py` mit der rechten Maustaste anklicken → **„Download nach …“** |
+| Eingabeaufforderung | `python -m mpremote connect COM3 cp :main.py .` (die Datei landet im aktuellen Ordner) |
+
+Hat dein Programm weitere eigene Dateien auf dem ESP32 (z. B.
+`einstellungen.json` oder eigene `.py`-Dateien), diese genauso sichern.
+
+### Ein neuer ESP32 mit deinem gesicherten Programm
+
+Ist der ESP32 kaputt oder willst du einen zweiten bauen: mit der
+gesicherten `main.py` ist er in **etwa 10 Minuten** fertig.
+
+| Schritt | Thonny | Eingabeaufforderung |
+|---|---|---|
+| 1. MicroPython installieren | [T7](#schritt-t7-micropython-auf-den-esp32-installieren-nur-einmal) | [Schritt 11–12](#schritt-11-micropython-herunterladen) |
+| 2. lcdlib auf den ESP32 | [T9](#schritt-t9-lcdlib-auf-den-esp32-hochladen) | [Schritt 14](#schritt-14-lcdlib-auf-den-esp32-kopieren) |
+| 3. `main.py` als Autostart | gesicherte Datei öffnen → [T12](#schritt-t12-programm-beim-einschalten-automatisch-starten) | `python -m mpremote connect COM3 cp main.py :main.py` |
+
+Danach den neuen ESP32 genauso verkabeln wie den alten – Pins und Adresse
+stehen oben in deiner `main.py`.
 
 ---
 
