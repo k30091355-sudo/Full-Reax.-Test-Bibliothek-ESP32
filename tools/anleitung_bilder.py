@@ -1,5 +1,6 @@
 # tools/anleitung_bilder.py
-# Zeichnet die Bilder für docs/ANLEITUNG.md (Windows, Schritt für Schritt)
+# Zeichnet die Bilder für docs/ANLEITUNG.md (Thonny) und
+# docs/ANLEITUNG_CMD.md (Eingabeaufforderung), Windows, Schritt für Schritt,
 # als SVG nach docs/bilder/. Es sind vereinfachte Zeichnungen, keine
 # Bildschirmfotos: echte Fenster können je nach Windows-Version etwas
 # anders aussehen.
@@ -918,24 +919,6 @@ def bild_thonny_speichern():
     return p.save("39_thonny_main.svg")
 
 
-def bild_receiver_doppelklick():
-    p = Pic(760, 380, "WLAN-Empfänger mit Doppelklick starten")
-    rows = p.explorer(20, 16, 420, 200, "...\\Full-Reax...-main\\pc",
-                      [("receiver.py", "Python File"), ("receiver_config.json", "JSON-Datei"),
-                       ("send_test.py", "Python File")], sel=0)
-    p.ring(28, rows[0] - 21, 404, 30)
-    p.badge(30, rows[0] - 26, 1)
-    p.cursor(165, rows[0] - 4, click=True)
-    p.text(40, rows[0] + 104, "Doppelklick", 14, RED, "bold")
-    p.cmd(250, 160, 490, 190, [
-        "Empfänger läuft. Port 5000  Datei: C:\\...\\pc\\messdaten.csv",
-        ("Im ESP32-Programm verwenden:", "#f9e2af"),
-        ("  ip=\"192.168.178.50\", port=5000", "#f9e2af"),
-        "Warte auf Daten ... (Beenden mit Strg+C)",
-    ], title="C:\\...\\python.exe")
-    return p.save("40_receiver_doppelklick.svg")
-
-
 def bild_legende():
     os.makedirs(OUT, exist_ok=True)
     svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28" '
@@ -954,7 +937,7 @@ ALLE = [bild_legende, bild_cmd_oeffnen, bild_python_download, bild_python_instal
         bild_empfaenger, bild_firewall, bild_excel, bild_thonny_download, bild_thonny_erststart,
         bild_thonny_menue, bild_thonny, bild_thonny_esptool, bild_thonny_verbunden,
         bild_thonny_upload, bild_thonny_upload_fertig, bild_thonny_starten, bild_thonny_scanner,
-        bild_thonny_speichern, bild_receiver_doppelklick]
+        bild_thonny_speichern]
 
 
 def main():
