@@ -143,3 +143,46 @@ def test_min_length_ignores_trailing_spaces(rig):
     assert kb.validate() == "MIN 3 ZEICHEN"
     kb.value = "ABC"
     assert kb.validate() is None
+
+
+EMAIL_LAYOUT = [
+    "abcdefghijklmnop",
+    "qrstuvwxyzäöü@._",
+    "0123456789#=()$%",
+    "{<}  {DEL}  {SP} {>}",
+]
+
+
+@pytest.mark.parametrize("cols,rows", [(16, 2), (20, 4), (16, 4)])
+def test_custom_lowercase_layout_is_visible(cols, rows):
+    emu = setup(cols, rows)
+    kb = Keyboard("MAIL", max_length=99, layout=EMAIL_LAYOUT)
+    nav = state.nav
+    nav.open(kb)
+    nav.draw()
+    typed = ""
+    for (r, c) in all_keys(kb):
+        key = kb.grid[r][c]
+        kb.cursor.reset()
+        p = path_to(kb.cursor, (r, c))
+        kb.cursor.reset()
+        for d in p:
+            state.buttons.inject(d)
+            nav.step()
+        check_visible(emu, kb, key, r)
+        if key.kind == CHAR:
+            state.buttons.inject("ok")
+            nav.step()
+            typed += key.value
+    assert kb.value == typed
+    assert "@" in typed and "a" in typed and "ä" in typed
+    nav.back()
+    nav.step()
+    lcdlib.deinit(clear=False)
+
+
+def test_every_printable_char_can_be_highlighted():
+    for c in range(0x20, 0x7E):
+        assert glyphs.get("inv:" + chr(c)) is not None, chr(c)
+    for ch in "äöüßÄÖÜ°":
+        assert glyphs.get("inv:" + ch) is not None, ch

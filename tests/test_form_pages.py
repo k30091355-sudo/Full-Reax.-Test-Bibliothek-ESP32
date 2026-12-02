@@ -223,3 +223,30 @@ def test_form_skipped_field_has_no_stale_value(rig):
     assert f.run() == {"FIRMA": True, "FIRMENNAME": "X"}
     rig.keys("down", "ok")                       # jetzt NEIN -> Feld übersprungen
     assert f.run() == {"FIRMA": False}
+
+
+@pytest.mark.lcd(16, 2)
+def test_confirm_summary_on_two_rows(rig):
+    seen = []
+    f = lcdlib.Form(confirm=True)
+    f.add_option("KLASSE", ["5A", "5B"])
+    f.add_yes_no("NEWS")
+    rig.keys("ok", "ok", lambda: seen.append(rig.screen()[0]), "down",
+             lambda: seen.append(rig.screen()[0]), "down",
+             lambda: seen.append(rig.screen()[0]), "ok")
+    assert f.run() == {"KLASSE": "5A", "NEWS": True}
+    assert seen[0].startswith("SPEICHERN?") and seen[0].endswith("↓")
+    assert seen[1].startswith("KLASSE: 5A")
+    assert seen[2].startswith("NEWS: JA") and seen[2].endswith("↑")
+
+
+def test_confirm_summary_scroll_marks(rig):
+    seen = []
+    f = lcdlib.Form(confirm=True)
+    for n in ("A", "B", "C"):
+        f.add_yes_no(n)
+    rig.keys("ok", "ok", "ok", lambda: seen.append(rig.screen()), "down",
+             lambda: seen.append(rig.screen()), "ok")
+    f.run()
+    assert seen[0][2].endswith("↓") and not seen[0][1].endswith("↑")
+    assert seen[1][1].endswith("↑") and seen[1][2].startswith("C: JA")

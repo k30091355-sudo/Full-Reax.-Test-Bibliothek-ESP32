@@ -11,7 +11,7 @@ import lcdlib
 # vorher:  from i2c_lcd import I2cLcd
 from lcdlib.compat import I2cLcd
 
-i2c = I2C(0, sda=Pin(21), scl=Pin(22), freq=400000)
+i2c = I2C(0, sda=Pin(21), scl=Pin(22), freq=100000)   # PCF8574: max. 100 kHz
 lcd = I2cLcd(i2c, 0x27, 4, 20)            # Adresse, ZEILEN, SPALTEN
 lcd.clear()
 lcd.putstr("python_lcd-Stil\nÄÖÜ geht jetzt!")

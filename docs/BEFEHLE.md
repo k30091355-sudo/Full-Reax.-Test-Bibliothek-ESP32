@@ -31,7 +31,7 @@ Tasten heißen immer `"up"`, `"down"`, `"left"`, `"right"`, `"ok"`.
 | `cols`, `rows` | 20, 4 | Displaygröße: 16×2 oder 20×4 (auch 16×4, 20×2, 8×2, 16×1, 40×2) |
 | `address` | `0x27` | I²C-Adresse (`None` = automatisch) |
 | `sda`, `scl` | 21, 22 | ESP32-Pins |
-| `i2c_freq` | 100000 | I²C-Takt (bis 400000) |
+| `i2c_freq` | 100000 | I²C-Takt. Der PCF8574 ist laut Datenblatt nur für 100 kHz spezifiziert; 400000 funktioniert oft, liegt aber außerhalb der Spezifikation |
 | `i2c_bus` | 0 | Hardware-I²C-Nummer |
 | `backlight` | `True` | Beleuchtung beim Start |
 | `cursor`, `blink` | `False` | Hardwarecursor sichtbar / blinkend |

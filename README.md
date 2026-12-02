@@ -36,7 +36,8 @@ lcdlib.print_at(0, 0, "LCD FUNKTIONIERT")
 
 | Datei | Inhalt |
 |---|---|
-| **[docs/ANLEITUNG.md](docs/ANLEITUNG.md)** | Schritt für Schritt: Python, MicroPython flashen, CMD-Befehle, mpremote, **alle Import-Befehle**, Fehlersuche |
+| **[docs/ANLEITUNG.md](docs/ANLEITUNG.md)** | **Windows-Anleitung Schritt für Schritt mit Bildern**: Python, Projekt laden, MicroPython flashen, Bibliothek kopieren, erste Programme, WLAN → Excel, Thonny, Fehlersuche |
+| **[docs/SKIZZEN.md](docs/SKIZZEN.md)** | **Code-Beispiele mit Bildschirm-Skizzen** für jeden Bereich (automatisch aus dem Emulator erzeugt) |
 | **[docs/BEFEHLE.md](docs/BEFEHLE.md)** | Vollständige Befehlsliste |
 | **[docs/HARDWARE.md](docs/HARDWARE.md)** | Verkabelung, Einschränkungen, Hardware-Checkliste |
 | **[docs/CODE.md](docs/CODE.md)** | Wie der gesamte Code aufgebaut ist und funktioniert |
@@ -49,8 +50,9 @@ python -m pip install esptool mpremote
 tools\install_windows.bat COM3
 python -m mpremote connect COM3 run examples\01_hallo_welt.py
 ```
-Linux/macOS: `sh tools/install.sh /dev/ttyUSB0`. MicroPython muss bereits
-auf dem ESP32 sein – wie das geht, steht in der [Anleitung](docs/ANLEITUNG.md#6-micropython-auf-den-esp32-flashen).
+MicroPython muss bereits auf dem ESP32 sein. Noch nie gemacht? Die
+**[Windows-Anleitung](docs/ANLEITUNG.md)** zeigt jeden Schritt mit Bildern –
+von der Python-Installation bis zum laufenden Menü.
 
 Ohne ESP32 am PC ausprobieren (Bedienung mit w/a/s/d und Enter):
 ```
@@ -286,9 +288,9 @@ lcdlib/
 └── sd/                manager, files, csv, ui, config
 pc/                    receiver.py, receiver_config.json, send_test.py
 examples/              Beispielprogramme
-docs/                  ANLEITUNG, BEFEHLE, HARDWARE, CODE, VERGLEICH
+docs/                  ANLEITUNG, SKIZZEN, BEFEHLE, HARDWARE, CODE, VERGLEICH
 tests/                 automatische Tests (pytest) mit LCD-Emulator
-tools/                 simulator, fake_machine (Emulator), fake_network, benchmark,
+tools/                 simulator, fake_machine (Emulator), fake_network, benchmark, skizzen, anleitung_bilder,
                        build_mpy, install_windows.bat, install.sh
 ```
 
@@ -296,7 +298,7 @@ tools/                 simulator, fake_machine (Emulator), fake_network, benchma
 
 ```
 pip install pytest pytest-cov mpy-cross
-python -m pytest tests                       # 180 Tests mit HD44780-Emulator
+python -m pytest tests                       # 225 Tests mit HD44780-Emulator
 python -m pytest tests --cov=lcdlib          # Testabdeckung (ca. 89 %)
 python tools/build_mpy.py                    # MicroPython-Kompilierung prüfen
 python tools/benchmark.py                    # Geschwindigkeitsvergleich
