@@ -123,6 +123,14 @@ Beliebig viele Einträge, automatisches Scrollen oder Seiten-Modus,
 Untermenüs mit automatischem **ZURÜCK**, deaktivierbare Einträge,
 Status rechts (AN/AUS), Symbole und Ereignisse.
 
+Werte direkt im Menü ändern und Energie sparen:
+```python
+menu.add_toggle("WLAN", True)                       # OK / ← / → schaltet
+menu.add_list("MODUS", ["AUTO", "MANUELL", "AUS"])  # ← / → blättert
+menu.add_range("HELL", 50, 0, 100, step=10, unit="%")
+lcdlib.set_idle(30)          # nach 30 s Licht aus, erster Tastendruck weckt
+```
+
 ### Buchstabentastatur
 
 ```python
@@ -226,6 +234,7 @@ Vorhandener Code läuft weiter – nur der Import ändert sich:
 from lcdlib.compat import I2cLcd             # python_lcd (MicroPython)
 from lcdlib.compat import LiquidCrystal_I2C  # Arduino
 from lcdlib.compat import CharLCD            # RPLCD (Raspberry Pi)
+from lcdlib.compat import Character_LCD_I2C  # Adafruit CircuitPython
 ```
 
 Gemessen mit `python tools/benchmark.py` (20×4, I²C 100 kHz):
@@ -259,6 +268,7 @@ Details: [docs/VERGLEICH.md](docs/VERGLEICH.md)
 | `12_sd_karte.py` | SD-Karte, CSV, Dateiauswahl |
 | `13_komplett_app.py` | Komplette Messstation |
 | `14_umstieg_andere_bibliotheken.py` | python_lcd-, Arduino- und RPLCD-Befehle |
+| `15_einstellungen.py` | Werte direkt im Menü, Energiesparmodus |
 
 ## Aufbau des Repositorys
 
@@ -266,7 +276,7 @@ Details: [docs/VERGLEICH.md](docs/VERGLEICH.md)
 lcdlib/
 ├── __init__.py        öffentliche API (alle Befehle)
 ├── state.py           gemeinsames LCD / Tasten / Navigator
-├── compat.py          I2cLcd, LiquidCrystal_I2C, CharLCD (Umstieg)
+├── compat.py          I2cLcd, LiquidCrystal_I2C, CharLCD, Character_LCD_I2C
 ├── core/              config, i2c, driver (HD44780), charset, glyphs, renderer, lcd, errors
 ├── input/             buttons (5 Tasten), cursor (Raster-Cursor)
 ├── menus/             screen (Navigator), menu, keyboard, form, pages
@@ -286,8 +296,8 @@ tools/                 simulator, fake_machine (Emulator), fake_network, benchma
 
 ```
 pip install pytest pytest-cov mpy-cross
-python -m pytest tests                       # 144 Tests mit HD44780-Emulator
-python -m pytest tests --cov=lcdlib          # Testabdeckung (ca. 88 %)
+python -m pytest tests                       # 180 Tests mit HD44780-Emulator
+python -m pytest tests --cov=lcdlib          # Testabdeckung (ca. 89 %)
 python tools/build_mpy.py                    # MicroPython-Kompilierung prüfen
 python tools/benchmark.py                    # Geschwindigkeitsvergleich
 ```

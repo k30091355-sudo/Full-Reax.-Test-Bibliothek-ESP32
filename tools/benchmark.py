@@ -160,7 +160,7 @@ def run():
         lib = (COUNT.writes, COUNT.bytes, COUNT.delay_ms, COUNT.bus_ms(100000), COUNT.bus_ms(400000))
 
         fake_machine.reset()
-        emu = fake_machine.attach_lcd(20, 4, 0x27)
+        fake_machine.attach_lcd(20, 4, 0x27)
         lcdlib.init()                       # nur für die LCD-Initialisierung
         classic = ClassicLcd(fake_machine.I2C(0), 0x27, 4, 20)
         COUNT.reset()

@@ -295,6 +295,7 @@ from lcdlib import sd                           # SD-Karte, Dateien, CSV
 from lcdlib.compat import I2cLcd                # wie python_lcd
 from lcdlib.compat import LiquidCrystal_I2C     # wie Arduino LiquidCrystal_I2C
 from lcdlib.compat import CharLCD               # wie RPLCD (Raspberry Pi)
+from lcdlib.compat import Character_LCD_I2C     # wie Adafruit CircuitPython
 
 # --- Fortgeschritten (normalerweise nicht nötig) ---------------------------
 from lcdlib.core.lcd import LCD                 # LCD-Objekt direkt
@@ -360,7 +361,7 @@ python tools\simulator.py examples\05_tastatur.py --size 16x2
 python tools\simulator.py main.py
 ```
 
-**Automatische Tests** (über 140 Stück, mit LCD-Emulator):
+**Automatische Tests** (180 Stück, mit LCD-Emulator):
 ```bat
 python -m pip install pytest
 python -m pytest tests

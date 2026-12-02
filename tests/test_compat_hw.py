@@ -1,6 +1,5 @@
 # Tests: Kompatibilität mit anderen LCD-Bibliotheken, Adapter-Pinbelegung,
 # I²C-Störungen, WLAN (simuliert), SD-Karten-Start (simuliert), I²C-Fallback
-import os
 import sys
 
 import pytest

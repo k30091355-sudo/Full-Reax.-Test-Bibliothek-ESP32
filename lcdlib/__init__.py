@@ -193,6 +193,25 @@ def update():
     state.nav.step()
 
 
+def set_idle(seconds, action="backlight", on_wake=None):
+    """Energiesparen: nach 'seconds' ohne Tastendruck Licht aus.
+    action: "backlight" (Licht aus), "display" (Display + Licht aus) oder
+    eine eigene Funktion. on_wake: Funktion beim Aufwachen.
+    Der erste Tastendruck weckt nur auf. set_idle(0) schaltet es ab.
+    Wirkt in Menüs/Seiten und in eigenen Schleifen mit lcdlib.update()."""
+    state.require_lcd()
+    state.nav.set_idle(seconds, action, on_wake)
+
+
+def is_sleeping():
+    return bool(state.nav and state.nav.sleeping)
+
+
+def wake():
+    if state.nav:
+        state.nav.wake()
+
+
 # ============================================================ LCD-Befehle
 def clear():
     state.require_lcd().clear()

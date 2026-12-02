@@ -21,6 +21,8 @@ Tasten heißen immer `"up"`, `"down"`, `"left"`, `"right"`, `"ok"`.
 | `buttons(up, down, left, right, ok, pull="up", active_low=None, debounce=None, **weitere)` | Die fünf Tasten (GPIO-Nummern) **einmal** festlegen. Weitere Tasten z. B. `back=14` |
 | `set_debounce(ms)` | Entprellzeit (Standard 30 ms) |
 | `set_repeat(delay_ms, rate_ms, enabled=True, hold_ms=None)` | Tastenwiederholung beim Halten |
+| `set_idle(sekunden, action="backlight", on_wake=None)` | Energiesparen: nach Zeit ohne Taste Licht aus (`"display"` = Display auch aus, oder eigene Funktion). Erster Tastendruck weckt nur. `0` = aus |
+| `is_sleeping()` / `wake()` | Energiesparmodus abfragen / sofort aufwecken |
 
 ### Einstellungen für `init()` / `config()`
 
@@ -138,9 +140,16 @@ menu = lcdlib.Menu("HAUPTMENÜ", mode="scroll", show_title=None, cursor="arrow",
 | `menu.refresh()` | Neu zeichnen |
 | `menu.on_event(ereignis, funktion)` | `"select"`, `"enter"`, `"back"`, `"change"`, `"page_change"` |
 | `menu.on(taste, funktion)` | Taste mit eigener Funktion belegen |
+| `menu.add_toggle(name, wert=False, on_change=None, on="AN", off="AUS")` | Schalter direkt im Menü (OK, ← oder → schaltet) |
+| `menu.add_list(name, optionen, wert=None, on_change=None, wrap=True)` | Auswahlliste im Menü (←/→ blättert) |
+| `menu.add_range(name, wert, min_value, max_value, step=1, unit="", on_change=None, decimals=None, wrap=False)` | Zahl im Menü (←/→ ändert, Halten = schnell, OK = großer Zähler-Dialog) |
+| `menu.get_value(name)` / `menu.set_value(name, wert)` | Wert eines Schalters/einer Liste/Zahl lesen/setzen |
+| `menu.values()` | Alle Werte als Liste `[(name, wert), ...]` |
 
 - Bedienung: ↑/↓ wählen, OK oder → öffnen, ← zurück. Im Seitenmodus blättern ←/→.
 - Untermenüs bekommen automatisch einen Eintrag **ZURÜCK**.
+- Steht die Auswahl auf einem Wert (`add_toggle/list/range`), ändern ←/→ den Wert
+  (statt zurück/öffnen). `on_change(neuer_wert)` wird bei jeder Änderung aufgerufen.
 - Eine Menüfunktion, die `lcdlib.EXIT` zurückgibt, schließt das Menü.
 - Titel: automatisch an bei 4 Zeilen, aus bei 2 Zeilen (`show_title=True/False`).
 - Cursorarten: `"arrow"` (→), `"block"` (blinkender Block), `"custom:*"` (eigenes Zeichen).
@@ -349,6 +358,7 @@ Am PC: `python pc/receiver.py` (siehe README).
 
 | Klasse | Wie | Beispiel |
 |---|---|---|
+| `Character_LCD_I2C(i2c, spalten, zeilen, address=0x27)` | Adafruit CircuitPython | `lcd.message = "Hallo\nWelt"`, `lcd.cursor_position(x, y)` |
 | `I2cLcd(i2c, adresse, zeilen, spalten)` | python_lcd (MicroPython) | `lcd.putstr("Hallo\nWelt")`, `lcd.move_to(x, y)` |
 | `LiquidCrystal_I2C(adresse, spalten, zeilen, sda=21, scl=22)` | Arduino | `lcd.init()`, `lcd.setCursor(0, 0)`, `lcd.print("Hallo")` |
 | `CharLCD("PCF8574", adresse, cols=20, rows=4)` | RPLCD (Raspberry Pi) | `lcd.cursor_pos = (zeile, spalte)`, `lcd.write_string("Hallo")` |

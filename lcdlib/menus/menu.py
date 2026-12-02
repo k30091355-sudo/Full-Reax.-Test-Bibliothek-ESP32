@@ -28,8 +28,60 @@ class MenuItem:
         self.enabled = enabled
         self.stay = stay            # True: Funktion ausführen und im Menü bleiben
         self.value = value if value is not None else name
+        self.edit = None            # Inline-Wert: "toggle", "list" oder "range"
+        self.data = None            # aktueller Inline-Wert
+        self.opts = None            # Einstellungen des Inline-Werts
+        self.on_change = None
+
+    # ------------------------------------------- Inline-Werte (wie LcdMenu)
+    def value_text(self):
+        o = self.opts
+        if self.edit == "toggle":
+            return o["on"] if self.data else o["off"]
+        if self.edit == "list":
+            return str(o["options"][self.data])
+        if self.edit == "range":
+            v = self.data
+            if o["decimals"] is not None:
+                v = ("{:." + str(o["decimals"]) + "f}").format(v)
+            return str(v) + o["unit"]
+        return ""
+
+    def step_value(self, step):
+        """Inline-Wert um step ändern. True wenn geändert."""
+        o = self.opts
+        old = self.data
+        if self.edit == "toggle":
+            self.data = not self.data
+        elif self.edit == "list":
+            n = len(o["options"])
+            i = self.data + step
+            if o["wrap"]:
+                i %= n
+            self.data = max(0, min(n - 1, i))
+        elif self.edit == "range":
+            v = self.data + step * o["step"]
+            if o["decimals"] is not None:
+                v = round(v, o["decimals"])
+            if o["min"] is not None and v < o["min"]:
+                v = o["max"] if (o["wrap"] and o["max"] is not None) else o["min"]
+            if o["max"] is not None and v > o["max"]:
+                v = o["min"] if (o["wrap"] and o["min"] is not None) else o["max"]
+            self.data = v
+        if self.data != old:
+            if self.on_change:
+                self.on_change(self.get())
+            return True
+        return False
+
+    def get(self):
+        if self.edit == "list":
+            return self.opts["options"][self.data]
+        return self.data
 
     def status_text(self):
+        if self.edit:
+            return self.value_text()
         s = self.status
         if callable(s):
             try:
@@ -87,6 +139,69 @@ class Menu(Screen):
             self.items.insert(at, item)
         self.refresh()
         return item
+
+    # ------------------------------------- Werte direkt im Menü ändern
+    def add_toggle(self, name, value=False, on_change=None, on="AN", off="AUS"):
+        """Schalter im Menü: OK, ← oder → wechselt AN/AUS.
+        menu.get_value(name) liefert True/False."""
+        it = self.add(name)
+        it.edit, it.data, it.on_change = "toggle", bool(value), on_change
+        it.opts = {"on": on, "off": off}
+        return it
+
+    def add_list(self, name, options, value=None, on_change=None, wrap=True):
+        """Auswahlliste im Menü: ←/→ (oder OK) blättert durch options.
+        value: Startwert (Element von options) oder None = erstes."""
+        if not options:
+            return report("add_list: options darf nicht leer sein.")
+        options = list(options)
+        i = options.index(value) if value in options else 0
+        it = self.add(name)
+        it.edit, it.data, it.on_change = "list", i, on_change
+        it.opts = {"options": options, "wrap": wrap}
+        return it
+
+    def add_range(self, name, value=0, min_value=None, max_value=None, step=1, unit="",
+                  on_change=None, decimals=None, wrap=False):
+        """Zahl im Menü: ←/→ ändert um step (Halten = schnell),
+        OK öffnet den großen Zähler-Dialog."""
+        if min_value is not None and max_value is not None and min_value > max_value:
+            return report("add_range: min_value ist größer als max_value.")
+        if min_value is not None and value < min_value:
+            value = min_value
+        if max_value is not None and value > max_value:
+            value = max_value
+        it = self.add(name)
+        it.edit, it.data, it.on_change = "range", value, on_change
+        it.opts = {"min": min_value, "max": max_value, "step": step, "unit": unit,
+                   "decimals": decimals, "wrap": wrap}
+        return it
+
+    def get_value(self, key):
+        """Aktueller Inline-Wert (Schalter/Liste/Zahl) eines Menüpunkts."""
+        it = self.get(key)
+        if it is None or not it.edit:
+            return report("Menüpunkt '{}' hat keinen Wert.".format(key))
+        return it.get()
+
+    def set_value(self, key, value):
+        it = self.get(key)
+        if it is None or not it.edit:
+            return report("Menüpunkt '{}' hat keinen Wert.".format(key))
+        if it.edit == "list":
+            if value not in it.opts["options"]:
+                return report("'{}' ist keine Option von '{}'.".format(value, key))
+            it.data = it.opts["options"].index(value)
+        elif it.edit == "toggle":
+            it.data = bool(value)
+        else:
+            it.data = value
+        self.refresh()
+        return True
+
+    def values(self):
+        """Alle Inline-Werte als Liste von (Name, Wert)."""
+        return [(it.name, it.get()) for it in self.items if it.edit]
 
     def _find(self, key):
         if isinstance(key, int):
@@ -325,6 +440,12 @@ class Menu(Screen):
         return True
 
     def handle(self, name, kind):
+        cur = self.get_selected()
+        if cur is not None and cur.edit and cur.enabled:
+            if name in ("left", "right"):
+                return cur.step_value(-1 if name == "left" else 1)
+            if name == "ok" and kind == "press":
+                return self._edit_ok(cur)
         if name == "up":
             return self._move(-1)
         if name == "down":
@@ -342,6 +463,20 @@ class Menu(Screen):
         if name == "ok" and kind == "press":
             return self.select()
         return False
+
+    def _edit_ok(self, it):
+        self._fire("select", it)
+        if it.edit == "range":
+            from ..ui.widgets import counter
+            o = it.opts
+            v = counter(it.name, it.data, o["min"], o["max"], o["step"], o["unit"],
+                        decimals=o["decimals"])
+            if v is not None and v != it.data:
+                it.data = v
+                if it.on_change:
+                    it.on_change(v)
+            return True
+        return it.step_value(1)
 
     def _go_back(self):
         if self._show_back or self.exit_on_left:

@@ -88,6 +88,11 @@ python tools/build_mpy.py          # erzeugt build/lcdlib/*.mpy
 mpremote cp -r build/lcdlib :
 ```
 
+Speicherbedarf (gemessen mit `tools/build_mpy.py`): alle `.mpy`-Dateien
+zusammen ca. **75 KB** im Flash. Geladen wird nur, was benutzt wird: ein
+reines LCD-Programm braucht ca. 32 KB Bytecode (Kern, Tasten, Hilfen),
+Menüs/Tastaturen ca. 19 KB mehr, SD ca. 8 KB, WLAN ca. 3 KB.
+
 ### Ohne ESP32 ausprobieren
 
 ```
@@ -138,7 +143,10 @@ Bedienung mit w/a/s/d (oder Pfeiltasten) und Enter.
   Formulare, Seiten, Widgets, WLAN-Übertragung (mit echtem `receiver.py`)
   und die SD-Funktionen (im Ordner-Modus und mit simulierter Karte),
   Kompatibilitätsklassen, andere Adapter-Belegungen, I²C-Störungen und
-  das WLAN (mit simuliertem `network`-Modul). Abdeckung ca. 88 %.
+  das WLAN (mit simuliertem `network`-Modul). Abdeckung ca. 89 %.
+- Zufallstest mit tausenden zufälligen Befehlen in 6 Displaygrößen
+  (8×2 bis 40×2), alle Oberflächen auf allen Größen, Empfänger gegen
+  kaputte Daten.
 - Alle Dateien werden mit `mpy-cross` (MicroPython-Compiler) geprüft.
 - **Noch nicht auf echter Hardware getestet:** echtes LCD am ESP32,
   echte Tasten, SD-Karte über SPI, WLAN des ESP32. Bitte die
@@ -156,3 +164,4 @@ Bedienung mit w/a/s/d (oder Pfeiltasten) und Enter.
 - [ ] `07_formular.py`: <-- und --> zwischen den Schritten
 - [ ] `11_wlan_transfer.py` + `pc/receiver.py`: CSV öffnet sich in Excel
 - [ ] `12_sd_karte.py`: Dateien und CSV auf der Karte
+- [ ] `15_einstellungen.py`: Werte im Menü ändern, Licht geht nach 30 s aus, Taste weckt

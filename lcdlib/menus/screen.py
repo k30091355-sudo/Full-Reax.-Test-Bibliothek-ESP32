@@ -72,6 +72,14 @@ class Navigator:
         self.loop_delay_ms = 10
         self.running = 0
         self.history = []          # Namen/Titel der geöffneten Ansichten
+        # Energiesparen (wie LcdMenu/ArduinoMenu): nach idle_ms ohne Taste
+        self.idle_ms = 0
+        self.idle_action = "backlight"   # "backlight", "display" oder Funktion
+        self.on_wake = None
+        self.sleeping = False
+        self._last_input = timing.ticks_ms()
+        self._swallow = None             # Taste, die nur aufgeweckt hat
+        self._bl_before = True
 
     # ------------------------------------------------------ Stapel
     def current(self):
@@ -167,6 +175,63 @@ class Navigator:
                 g()
                 self.dirty = True
 
+    # ------------------------------------------------------ Energiesparen
+    def set_idle(self, seconds, action="backlight", on_wake=None):
+        """Nach 'seconds' ohne Tastendruck: Licht aus ("backlight"), Display
+        aus ("display") oder eigene Funktion. 0 = aus. Der erste Tastendruck
+        weckt nur auf und wird nicht ausgeführt."""
+        self.idle_ms = int(seconds * 1000)
+        self.idle_action = action
+        self.on_wake = on_wake
+        self._last_input = timing.ticks_ms()
+        if not self.idle_ms and self.sleeping:
+            self.wake()
+
+    def sleep(self):
+        if self.sleeping:
+            return
+        self.sleeping = True
+        a = self.idle_action
+        if a == "backlight":
+            self._bl_before = self.lcd.backlight()
+            self.lcd.backlight_off()
+        elif a == "display":
+            self._bl_before = self.lcd.backlight()
+            self.lcd.backlight_off()
+            self.lcd.display_off()
+        elif callable(a):
+            a()
+
+    def wake(self):
+        if not self.sleeping:
+            return
+        self.sleeping = False
+        self._last_input = timing.ticks_ms()
+        a = self.idle_action
+        if a in ("backlight", "display"):
+            if a == "display":
+                self.lcd.display_on()
+            if self._bl_before:
+                self.lcd.backlight_on()
+        if self.on_wake:
+            self.on_wake()
+
+    def _filter(self, name, kind):
+        """True = Ereignis normal ausführen."""
+        if self._swallow == name:
+            if kind != "press":            # Halten/Loslassen der Weck-Taste
+                if kind == "release":
+                    self._swallow = None
+                return False
+            self._swallow = None           # neuer Druck: normal behandeln
+        self._last_input = timing.ticks_ms()
+        if self.sleeping:
+            if kind == "press":
+                self._swallow = name
+                self.wake()
+            return False
+        return True
+
     def step(self):
         """Ein Durchlauf: Tasten lesen, Ereignisse verteilen, zeichnen."""
         self.buttons.update()
@@ -174,8 +239,14 @@ class Navigator:
             ev = self.buttons.event()
             if ev is None:
                 break
+            if self.idle_ms or self.sleeping or self._swallow:
+                if not self._filter(ev[0], ev[1]):
+                    continue
             self.dispatch(ev[0], ev[1])
             self._cleanup()
+        if self.idle_ms and not self.sleeping and \
+                timing.ticks_diff(timing.ticks_ms(), self._last_input) >= self.idle_ms:
+            self.sleep()
         cur = self.current()
         if cur is not None and cur.tick(timing.ticks_ms()):
             self.dirty = True

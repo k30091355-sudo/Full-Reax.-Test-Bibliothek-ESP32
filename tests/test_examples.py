@@ -5,7 +5,6 @@ import time
 
 import pytest
 
-import lcdlib
 from lcdlib import state
 from lcdlib.input.cursor import CHAR, NEXT
 
@@ -38,6 +37,8 @@ SCRIPTS = {
                       "up", "ok", "ok"],
     "10_eigene_zeichen.py": [],
     "14_umstieg_andere_bibliotheken.py": [],
+    "15_einstellungen.py": ["ok", "down", "right", "down", "right", "right",
+                            "down", "down", "ok"],
 }
 
 

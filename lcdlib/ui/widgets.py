@@ -8,9 +8,10 @@
 # und kehren direkt zurück -> für eigene Programmschleifen geeignet.
 
 from ..menus.screen import Screen
-from ..utils.text import center, truncate, wrap, pad_right, pad_left
+from ..utils.text import center, truncate, wrap, pad_right
 from ..utils import timing
 from .. import state
+from ..core.errors import report
 
 ARROW_R = 0x7E
 ARROW_L = 0x7F
@@ -61,6 +62,9 @@ class MessageScreen(Screen):
 
 def message(text, seconds=2.0, title=None):
     """Kurze Nachricht anzeigen. seconds=None: warten bis Tastendruck."""
+    if seconds is not None and not isinstance(seconds, (int, float)):
+        return report("message(): seconds muss eine Zahl sein, nicht {!r}.\n"
+                      "Titel so angeben: message(text, title=...)".format(seconds))
     return state.require_nav().run(MessageScreen(text, title, seconds))
 
 

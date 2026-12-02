@@ -14,6 +14,11 @@
 #       lcd = LiquidCrystal_I2C(0x27, 20, 4)
 #       lcd.init(); lcd.backlight(); lcd.setCursor(0, 0); lcd.print("Hallo")
 #
+#   Adafruit CircuitPython CharLCD              -> Character_LCD_I2C
+#       from lcdlib.compat import Character_LCD_I2C
+#       lcd = Character_LCD_I2C(i2c, 20, 4)
+#       lcd.message = "Hallo\nWelt"
+#
 #   RPLCD (Raspberry Pi)                        -> CharLCD
 #       from lcdlib.compat import CharLCD
 #       lcd = CharLCD("PCF8574", 0x27, cols=20, rows=4)
@@ -346,3 +351,131 @@ class CharLCD:
     @backlight_enabled.setter
     def backlight_enabled(self, on):
         self.lcd.backlight(bool(on))
+
+
+# ================================================ Adafruit CircuitPython CharLCD
+LEFT_TO_RIGHT = 0
+RIGHT_TO_LEFT = 1
+
+
+class Character_LCD_I2C:
+    """Befehle wie adafruit_character_lcd.character_lcd_i2c (CircuitPython).
+    Character_LCD_I2C(i2c, spalten, zeilen, address=0x27)"""
+
+    LEFT_TO_RIGHT = LEFT_TO_RIGHT
+    RIGHT_TO_LEFT = RIGHT_TO_LEFT
+
+    def __init__(self, i2c, columns, lines, address=None, backlight_inverted=False):
+        self.lcd = _start(i2c, address=address if address is not None else 0x27,
+                          cols=columns, rows=lines, backlight_active_low=backlight_inverted)
+        self.columns = columns
+        self.lines = lines
+        self.column_align = False
+        self._message = None
+        self._direction = LEFT_TO_RIGHT
+        self._col = 0
+        self._row = 0
+
+    def clear(self):
+        self.lcd.clear()
+        self._col = self._row = 0
+
+    def home(self):
+        self.lcd.home()
+        self._col = self._row = 0
+
+    def cursor_position(self, column, row):
+        column = min(max(column, 0), self.columns - 1)
+        row = min(max(row, 0), self.lines - 1)
+        self._col, self._row = column, row
+        self.lcd.set_cursor(column, row)
+
+    @property
+    def message(self):
+        return self._message
+
+    @message.setter
+    def message(self, text):
+        """Text ab cursor_position schreiben; '\n' = nächste Zeile
+        (bei column_align=True in derselben Startspalte, sonst Spalte 0)."""
+        self._message = text
+        lcd = self.lcd
+        start = self._col
+        row = self._row
+        lcd.hold()
+        try:
+            for i, line in enumerate(str(text).split("\n")):
+                if i:
+                    row += 1
+                    if row >= self.lines:
+                        break
+                col = start if (i == 0 or self.column_align) else 0
+                if self._direction == RIGHT_TO_LEFT:
+                    if i and not self.column_align:
+                        col = self.columns - 1
+                    for ch in line:
+                        if 0 <= col < self.columns:
+                            lcd.renderer.put(col, row, lcd.charset.cell(ch))
+                        col -= 1
+                else:
+                    lcd.renderer.text(col, row, line[:max(0, self.columns - col)])
+        finally:
+            lcd.release()
+
+    @property
+    def cursor(self):
+        return self.lcd.renderer.cursor_visible
+
+    @cursor.setter
+    def cursor(self, on):
+        if on:
+            self.lcd.cursor_on()
+        else:
+            self.lcd.cursor_off()
+
+    @property
+    def blink(self):
+        return self.lcd.renderer.cursor_blink
+
+    @blink.setter
+    def blink(self, on):
+        self.lcd.cursor_blink(bool(on))
+
+    @property
+    def display(self):
+        return self.lcd.renderer.display_on
+
+    @display.setter
+    def display(self, on):
+        if on:
+            self.lcd.display_on()
+        else:
+            self.lcd.display_off()
+
+    @property
+    def backlight(self):
+        return self.lcd.backlight()
+
+    @backlight.setter
+    def backlight(self, on):
+        self.lcd.backlight(bool(on))
+
+    @property
+    def text_direction(self):
+        return self._direction
+
+    @text_direction.setter
+    def text_direction(self, direction):
+        if direction not in (LEFT_TO_RIGHT, RIGHT_TO_LEFT):
+            from .core.errors import LCDError
+            raise LCDError("text_direction muss LEFT_TO_RIGHT oder RIGHT_TO_LEFT sein.")
+        self._direction = direction
+
+    def move_left(self):
+        self.lcd.scroll_left()
+
+    def move_right(self):
+        self.lcd.scroll_right()
+
+    def create_char(self, location, pattern):
+        self.lcd.create_char(location & 7, list(pattern)[:8])

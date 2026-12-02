@@ -32,6 +32,21 @@ import sys
 import threading
 
 AUTO_COLUMNS = ("Datum", "Uhrzeit", "Gerät", "IP")
+MAX_LINE = 64 * 1024          # längere Zeilen werden abgelehnt (Speicherschutz)
+_FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+
+
+def safe_text(text):
+    """Schutz vor Excel-Formel-Injektion: Text, der mit = + - @ beginnt und
+    keine Zahl ist, bekommt ein ' davor (Excel zeigt ihn dann als Text)."""
+    text = str(text)
+    if text.startswith(_FORMULA_START):
+        try:
+            float(text.replace(",", "."))
+            return text
+        except ValueError:
+            return "'" + text
+    return text
 
 DEFAULTS = {
     "host": "0.0.0.0",
@@ -69,7 +84,9 @@ class CsvStore:
             return s.replace(".", self.cfg["decimal"])
         if v is None:
             return ""
-        return str(v)
+        if isinstance(v, (list, dict)):
+            v = json.dumps(v, ensure_ascii=False)
+        return safe_text(v)
 
     def _write_header(self, columns):
         with open(self.path, "w", newline="", encoding="utf-8-sig") as f:
@@ -88,13 +105,21 @@ class CsvStore:
         self.columns = new_columns
 
     def add(self, message, peer_ip):
+        if not isinstance(message, dict):
+            raise ValueError("Nachricht muss ein JSON-Objekt sein")
         data = message.get("data", {})
+        if not isinstance(data, dict):
+            raise ValueError('"data" muss ein Objekt {Name: Wert} sein')
         keys = message.get("keys") or list(data.keys())
+        if not isinstance(keys, list):
+            raise ValueError('"keys" muss eine Liste sein')
+        keys = [safe_text(k) for k in keys if isinstance(k, str) and k in data]
+        data = dict((safe_text(k), v) for k, v in data.items())
         now = datetime.datetime.now()
         auto = {
             "Datum": now.strftime(self.cfg["date_format"]),
             "Uhrzeit": now.strftime(self.cfg["time_format"]),
-            "Gerät": message.get("device", ""),
+            "Gerät": safe_text(message.get("device", "")),
             "IP": peer_ip,
         }
         with self.lock:
@@ -132,6 +157,10 @@ def handle_client(conn, addr, store, verbose=True):
                 if not chunk:
                     break
                 buf += chunk
+                if b"\n" not in buf and len(buf) > MAX_LINE:
+                    conn.sendall(b"ERR\n")
+                    print("Zu lange Daten von {} – Verbindung getrennt.".format(addr[0]))
+                    break
                 while b"\n" in buf:
                     line, buf = buf.split(b"\n", 1)
                     if not line.strip():
@@ -142,7 +171,7 @@ def handle_client(conn, addr, store, verbose=True):
                         conn.sendall(b"OK\n")
                         if verbose:
                             print("{}  {}".format(addr[0], " | ".join(row)))
-                    except (ValueError, KeyError) as e:
+                    except (ValueError, KeyError, TypeError, AttributeError) as e:
                         conn.sendall(b"ERR\n")
                         print("Ungültige Daten von {}: {}".format(addr[0], e))
         except socket.timeout:

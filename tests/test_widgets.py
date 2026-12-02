@@ -2,7 +2,6 @@
 import pytest
 
 import lcdlib
-from lcdlib import state
 
 
 def test_message_disappears_after_time(rig):

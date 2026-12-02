@@ -262,10 +262,21 @@ blockierender Code aus.
 Für Programme mit eigener Hauptschleife gibt es `lcdlib.update()`, das nur
 einen `step()` macht (nicht blockierend).
 
+**Energiesparen** (`set_idle`) sitzt ebenfalls im Navigator: `step()` merkt
+sich die Zeit des letzten Tastenereignisses. Ist sie älter als `idle_ms`,
+ruft er `sleep()` auf (Licht/Display aus oder eigene Funktion). Im
+Schlafmodus filtert `_filter()` den nächsten Tastendruck heraus, weckt mit
+`wake()` auf und verwirft auch das Halten/Loslassen dieser Taste – so löst
+das Aufwecken nie versehentlich eine Menüfunktion aus.
+
 ### `menus/menu.py`
 `Menu` zeigt Einträge (`MenuItem`) mit Titelzeile. Ein Eintrag kann eine
 Funktion, ein Untermenü oder ein Wert sein; Untermenüs bekommen
-automatisch „ZURÜCK“. Modi: `scroll` (Liste läuft mit) oder `page`
+automatisch „ZURÜCK“. **Werte im Menü** (`add_toggle`, `add_list`,
+`add_range`) sind normale `MenuItem`s mit `edit`-Art, aktuellem Wert in
+`data` und Einstellungen in `opts`; `status_text()` zeigt dann den Wert
+rechts an, `handle()` leitet ←/→/OK an `step_value()` weiter.
+Modi: `scroll` (Liste läuft mit) oder `page`
 (seitenweise, Anzeige „1/3“ rechts oben). Gibt eine Funktion `EXIT`
 zurück, schließt das Menü.
 
@@ -346,8 +357,9 @@ Liste eine mit ←/→ blätterbare Folge.
 
 ## 10. compat
 
-`compat.py` enthält drei dünne Klassen, die Befehle anderer Bibliotheken
-auf lcdlib abbilden (`I2cLcd`, `LiquidCrystal_I2C`, `CharLCD`). Sie
+`compat.py` enthält vier dünne Klassen, die Befehle anderer Bibliotheken
+auf lcdlib abbilden (`I2cLcd`, `LiquidCrystal_I2C`, `CharLCD`,
+`Character_LCD_I2C`). Sie
 erzeugen ein normales lcdlib-LCD und tragen es in `state` ein – deshalb
 funktionieren danach auch alle lcdlib-Befehle. Details und
 Übersetzungstabellen: [VERGLEICH.md](VERGLEICH.md).
@@ -363,6 +375,9 @@ funktionieren danach auch alle lcdlib-Befehle. Details und
   `receiver_config.json`/`--columns`; `Datum`, `Uhrzeit`, `Gerät`, `IP`
   werden automatisch gefüllt. Mit `--add-new-columns` wachsen unbekannte
   Werte als neue Spalten an.
+- Schutz: Nachrichten werden geprüft (ungültige → `ERR`), Zeilen über
+  64 KB werden abgelehnt, und Text, der mit `= + - @` beginnt, bekommt ein
+  `'` davor, damit Excel ihn nicht als Formel ausführt.
 - `pc/send_test.py` schickt Testdaten ohne ESP32.
 
 ---
@@ -375,6 +390,9 @@ funktionieren danach auch alle lcdlib-Befehle. Details und
 | `tools/fake_network.py` | Ersatz für `network` (WLAN) |
 | `tools/simulator.py` | lcdlib-Programme im Terminal ausprobieren |
 | `tools/benchmark.py` | Vergleich mit der klassischen Methode |
+| `tests/test_fuzz.py` | Zufallstest: tausende zufällige Befehle in 6 Displaygrößen, Emulator muss immer dem erwarteten Text entsprechen |
+| `tests/test_sizes.py` | alle Oberflächen auf 8×2 bis 40×2 |
+| `tests/test_receiver_robust.py` | Empfänger gegen kaputte Daten und Excel-Formel-Injektion |
 | `tools/build_mpy.py` | alle Dateien mit `mpy-cross` kompilieren, `package.json` für mip erzeugen |
 | `tools/install_windows.bat`, `tools/install.sh` | Bibliothek auf den ESP32 kopieren |
 

@@ -2,7 +2,6 @@
 import pytest
 
 import lcdlib
-from lcdlib import state
 
 
 def make_main(n=6):
