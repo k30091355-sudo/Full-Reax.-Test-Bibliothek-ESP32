@@ -1,0 +1,618 @@
+# lcdlib – ESP32-LCD-UI
+# MicroPython-Bibliothek für I²C-Zeichen-LCDs (16x2, 20x4) am ESP32.
+#
+# Zwei Arten der Verwendung, beliebig kombinierbar:
+#   A) Normale LCD-Programmierung (wie LiquidCrystal_I2C):
+#        lcdlib.init(cols=20, rows=4, address=0x27, sda=21, scl=22)
+#        lcdlib.print("Hallo Welt!")
+#   B) Fertige Benutzeroberflächen: Menüs, Tastaturen, Formulare, Seiten,
+#      Dialoge, Statusanzeigen ...
+#
+# Vollständige Befehlsliste: docs/BEFEHLE.md
+#
+# Speicher: Menüs/Tastaturen/Widgets werden erst geladen, wenn man sie
+# benutzt. So bleibt für reine LCD-Programme viel RAM frei.
+
+from . import state
+from .core.errors import LCDError, set_error_mode
+from .core import i2c as _i2c
+from .core import glyphs as _glyphs
+from .input.buttons import PRESS, RELEASE, HOLD, REPEAT
+from .menus.screen import Screen   # Basisklasse für eigene Ansichten
+
+__version__ = "1.0.0"
+
+EXIT = "__exit__"   # Menüfunktion gibt EXIT zurück -> Menü schließen
+
+
+# ====================================================== Initialisierung
+def init(cols=20, rows=4, address=0x27, sda=21, scl=22, i2c=None, **settings):
+    """LCD starten.
+
+    cols, rows   Displaygröße (16x2 oder 20x4)
+    address      I²C-Adresse (z. B. 0x27 oder 0x3F, None = automatisch)
+    sda, scl     ESP32-Pins
+    weitere:     i2c_freq, backlight, cursor, blink, autoscroll, charset,
+                 rom, overflow ("cut"/"wrap"/"error"), errors ("print"/"raise")
+    Kann mehrfach aufgerufen werden (z. B. nach Hardwarewechsel)."""
+    from .core.lcd import LCD
+    from .menus.screen import Navigator
+    settings.update(cols=cols, rows=rows, address=address, sda=sda, scl=scl)
+    state.lcd = LCD(i2c, **settings)
+    state.nav = Navigator(state.lcd, state.buttons)
+    return state.lcd
+
+
+def deinit(clear=True, backlight_off=False):
+    """LCD-Verbindung beenden."""
+    if state.lcd is None:
+        return
+    if clear:
+        state.lcd.clear()
+    if backlight_off:
+        state.lcd.backlight_off()
+    state.lcd = None
+    state.nav = None
+
+
+def config(**settings):
+    """Einstellungen zur Laufzeit ändern, z. B. config(overflow="wrap")."""
+    lcd = state.require_lcd()
+    lcd.config.update(**settings)
+    c = lcd.config
+    if "errors" in settings:
+        set_error_mode(c.errors)
+    if "charset" in settings or "rom" in settings:
+        lcd.charset.set_mode(c.charset, c.rom)
+        lcd.redraw()
+    if "backlight" in settings:
+        lcd.backlight(c.backlight)
+    if "cursor" in settings or "blink" in settings:
+        lcd.renderer.cursor_visible = c.cursor
+        lcd.renderer.cursor_blink = c.blink
+        lcd.flush()
+    if "autoscroll" in settings:
+        lcd.autoscroll(c.autoscroll)
+    return c.as_dict()
+
+
+def lcd():
+    """Das LCD-Objekt (für objektorientierte Nutzung)."""
+    return state.require_lcd()
+
+
+def scan_i2c(sda=21, scl=22, freq=100000, show=True):
+    """I²C-Geräte suchen und anzeigen."""
+    bus = state.lcd.i2c if state.lcd else None
+    return _i2c.scan_i2c(bus, sda, scl, freq, show)
+
+
+def get_address():
+    return state.require_lcd().address
+
+
+def get_size():
+    return state.require_lcd().get_size()
+
+
+def width():
+    return state.require_lcd().cols
+
+
+def height():
+    return state.require_lcd().rows
+
+
+# ============================================================ Tasten
+class _ButtonsAPI:
+    """lcdlib.buttons(up=32, down=33, left=25, right=26, ok=27)
+    lcdlib.buttons.update()  (Tasten einlesen)"""
+
+    def __call__(self, up=None, down=None, left=None, right=None, ok=None,
+                 pull="up", active_low=None, debounce=None, **extra):
+        state.buttons.setup(up, down, left, right, ok, pull, active_low, **extra)
+        if debounce is not None:
+            state.buttons.set_debounce(debounce)
+        return state.buttons
+
+    def update(self):
+        state.buttons.update()
+
+    def add(self, name, pin, pull="up", active_low=None):
+        state.buttons.add(name, pin, pull, active_low)
+
+    def clear(self):
+        state.buttons.clear()
+
+    def manager(self):
+        return state.buttons
+
+
+buttons = _ButtonsAPI()
+
+
+def set_debounce(ms):
+    """Entprellzeit in Millisekunden (Standard 30)."""
+    state.buttons.set_debounce(ms)
+
+
+def set_repeat(delay_ms=None, rate_ms=None, enabled=True, hold_ms=None):
+    """Tastenwiederholung: Verzögerung bis zur ersten Wiederholung und
+    Abstand zwischen Wiederholungen (ms)."""
+    state.buttons.set_repeat(delay_ms, rate_ms, enabled, hold_ms)
+
+
+def button_pressed(name):
+    return state.buttons.pressed(name)
+
+
+def button_released(name):
+    return state.buttons.released(name)
+
+
+def button_held(name, ms=None):
+    return state.buttons.held(name, ms)
+
+
+def button_repeat(name):
+    return state.buttons.repeat(name)
+
+
+def get_button():
+    """Zuletzt gedrückte Taste ("up", "down", "left", "right", "ok") oder None."""
+    return state.buttons.get()
+
+
+def wait_button(names=None, timeout_ms=None):
+    """Auf einen Tastendruck warten. Gibt den Tastennamen zurück."""
+    return state.buttons.wait(names, timeout_ms)
+
+
+def wait_ok(timeout_ms=None):
+    return state.buttons.wait(("ok",), timeout_ms)
+
+
+def press(name, kind=PRESS):
+    """Tastendruck simulieren (z. B. Fernsteuerung über REPL)."""
+    state.buttons.inject(name, kind)
+
+
+def on_button(name, func):
+    """Globale Funktion für eine Taste (wenn keine Ansicht sie benutzt).
+    Wird in lcdlib.update() bzw. in laufenden Menüs ausgeführt."""
+    nav = state.require_nav()
+    nav.global_handlers[name] = func
+
+
+def update():
+    """Ein Durchlauf ohne Warten: Tasten lesen, Ereignisse ausführen,
+    Anzeige aktualisieren. Für eigene Hauptschleifen."""
+    if state.nav is None:
+        state.buttons.update()
+        return
+    state.nav.step()
+
+
+# ============================================================ LCD-Befehle
+def clear():
+    state.require_lcd().clear()
+
+
+def home():
+    state.require_lcd().home()
+
+
+def print(*values, sep=" "):  # noqa: A001 (bewusst wie bei LCD-Bibliotheken)
+    return state.require_lcd().print(*values, sep=sep)
+
+
+def print_at(x, y, *values, sep=" "):
+    return state.require_lcd().print_at(x, y, *values, sep=sep)
+
+
+def print_number(value, decimals=None, x=None, y=None, width=None, align="right"):
+    return state.require_lcd().print_number(value, decimals, x, y, width, align)
+
+
+def print_line(y, text="", align="left"):
+    return state.require_lcd().print_line(y, text, align)
+
+
+def print_center(y, text):
+    return state.require_lcd().print_center(y, text)
+
+
+def print_right(y, text):
+    return state.require_lcd().print_right(y, text)
+
+
+def print_wrap(text, y=0):
+    return state.require_lcd().print_wrap(text, y)
+
+
+def clear_line(y):
+    return state.require_lcd().clear_line(y)
+
+
+def clear_area(x, y, width):
+    return state.require_lcd().clear_area(x, y, width)
+
+
+def set_cursor(x, y):
+    return state.require_lcd().set_cursor(x, y)
+
+
+def get_cursor():
+    return state.require_lcd().get_cursor()
+
+
+def cursor_on():
+    state.require_lcd().cursor_on()
+
+
+def cursor_off():
+    state.require_lcd().cursor_off()
+
+
+def cursor_blink(on=True):
+    state.require_lcd().cursor_blink(on)
+
+
+def display_on():
+    state.require_lcd().display_on()
+
+
+def display_off():
+    state.require_lcd().display_off()
+
+
+def backlight_on():
+    state.require_lcd().backlight_on()
+
+
+def backlight_off():
+    state.require_lcd().backlight_off()
+
+
+def backlight(on=None):
+    return state.require_lcd().backlight(on)
+
+
+def scroll_left(steps=1):
+    state.require_lcd().scroll_left(steps)
+
+
+def scroll_right(steps=1):
+    state.require_lcd().scroll_right(steps)
+
+
+def autoscroll(on=True):
+    state.require_lcd().autoscroll(on)
+
+
+def left_to_right():
+    state.require_lcd().left_to_right()
+
+
+def right_to_left():
+    state.require_lcd().right_to_left()
+
+
+def create_char(slot, glyph):
+    return state.require_lcd().create_char(slot, glyph)
+
+
+def free_char(slot):
+    state.require_lcd().free_char(slot)
+
+
+def write_char(code, x=None, y=None):
+    return state.require_lcd().write_char(code, x, y)
+
+
+def define_glyph(name, glyph):
+    _glyphs.define(name, glyph)
+
+
+def write_glyph(name, x=None, y=None):
+    return state.require_lcd().write_glyph(name, x, y)
+
+
+def glyph_names():
+    return _glyphs.names()
+
+
+def set_charset(mode="GERMAN", rom=None):
+    lcd = state.require_lcd()
+    lcd.set_charset(mode, rom)
+    lcd.redraw()
+
+
+def map_char(ch, target):
+    state.require_lcd().map_char(ch, target)
+
+
+def command(cmd):
+    state.require_lcd().command(cmd)
+
+
+def write(data):
+    state.require_lcd().write(data)
+
+
+def redraw():
+    state.require_lcd().redraw()
+
+
+def flush():
+    state.require_lcd().flush()
+
+
+def hold():
+    """Ausgaben sammeln; mit release() gemeinsam übertragen."""
+    state.require_lcd().hold()
+
+
+def release():
+    state.require_lcd().release()
+
+
+def reinit():
+    state.require_lcd().reinit()
+
+
+# ============================================================ Menüs & Co.
+# (Fabrikfunktionen: Module werden erst bei Bedarf geladen)
+def Menu(title="MENÜ", *args, **kw):
+    from .menus.menu import Menu as _M
+    return _M(title, *args, **kw)
+
+
+def Keyboard(title="TEXT", *args, **kw):
+    from .menus.keyboard import Keyboard as _K
+    return _K(title, *args, **kw)
+
+
+def NumberKeyboard(title="ZAHL", *args, **kw):
+    from .menus.keyboard import NumberKeyboard as _N
+    return _N(title, *args, **kw)
+
+
+def Form(title=None, *args, **kw):
+    from .menus.form import Form as _F
+    return _F(title, *args, **kw)
+
+
+def Page(title="", *args, **kw):
+    from .menus.pages import Page as _P
+    return _P(title, *args, **kw)
+
+
+def run(screen):
+    """Beliebige Ansicht blockierend ausführen und Ergebnis zurückgeben."""
+    return state.require_nav().run(screen)
+
+
+# ------------------------------------------------------------ Eingaben
+def _step_value(res):
+    if res is None:
+        return None
+    how, value = res
+    return value if how == "next" else None
+
+
+def input_text(title="TEXT", max_length=None, value="", min_length=0,
+               allow_empty=True, space=True, password=False):
+    """Text mit der Buchstabentastatur eingeben.
+    Rückgabe: Text, oder None wenn mit <-- abgebrochen."""
+    kb = Keyboard(title, value, max_length=max_length, min_length=min_length,
+                  allow_empty=allow_empty, space=space, password=password)
+    return _step_value(run(kb))
+
+
+def input_password(title="PASSWORT", max_length=None, min_length=1):
+    return input_text(title, max_length, "", min_length, False, True, True)
+
+
+def input_number(title="ZAHL", min_value=None, max_value=None, max_length=None,
+                 value=None, decimal=False, allow_empty=False):
+    """Zahl mit der Zahlentastatur eingeben.
+    Rückgabe: int (bzw. float bei decimal=True), None bei Abbruch (<--)."""
+    nk = NumberKeyboard(title, value, min_value=min_value, max_value=max_value,
+                        max_length=max_length, decimal=decimal, allow_empty=allow_empty)
+    return _step_value(run(nk))
+
+
+def input_pin(title="PIN", length=4):
+    """PIN eingeben (verdeckt). Rückgabe als Text, z. B. "0815"."""
+    nk = NumberKeyboard(title, None, max_length=length, min_length=length,
+                        as_string=True, password=True)
+    return _step_value(run(nk))
+
+
+def input_yes_no(question, default=True):
+    from .ui.widgets import confirm as _c
+    return _c(question, default=default)
+
+
+def input_option(title, options, value=None):
+    """Eine Option aus einer Liste wählen (Menüliste). Gibt die Option zurück."""
+    m = Menu(title, back_item=None)
+    for o in options:
+        m.add(str(o), None, value=o)
+    if value in options:
+        m.index = list(options).index(value)
+    return run(m)
+
+
+# ------------------------------------------------------------ Seiten
+def open_page(screen):
+    from .menus import pages
+    return pages.open_page(screen)
+
+
+def back():
+    from .menus import pages
+    return pages.back()
+
+
+def next_page():
+    from .menus import pages
+    return pages.next_page()
+
+
+def previous_page():
+    from .menus import pages
+    return pages.previous_page()
+
+
+def get_current_page():
+    from .menus import pages
+    return pages.get_current_page()
+
+
+def refresh_page():
+    from .menus import pages
+    pages.refresh_page()
+
+
+def set_home_page(screen):
+    from .menus import pages
+    pages.set_home_page(screen)
+
+
+def set_pages(page_list):
+    from .menus import pages
+    pages.set_pages(page_list)
+
+
+def go_home():
+    from .menus import pages
+    pages.go_home()
+
+
+def close_page():
+    from .menus import pages
+    pages.close_page()
+
+
+def start(home=None):
+    """Programm dauerhaft mit Startseite/Hauptmenü ausführen."""
+    from .menus import pages
+    pages.start(home)
+
+
+def history():
+    """Liste der zuletzt geöffneten Ansichten (Titel)."""
+    return list(state.nav.history) if state.nav else []
+
+
+# ------------------------------------------------------------ UI-Elemente
+def message(text, seconds=2.0, title=None):
+    from .ui import widgets
+    return widgets.message(text, seconds, title)
+
+
+def alert(text, title="WARNUNG", seconds=None):
+    from .ui import widgets
+    return widgets.alert(text, title, seconds)
+
+
+def error(text, title="FEHLER", seconds=None):
+    from .ui import widgets
+    return widgets.error(text, title, seconds)
+
+
+def confirm(question, yes="JA", no="NEIN", default=True):
+    from .ui import widgets
+    return widgets.confirm(question, yes, no, default)
+
+
+def toggle(title, value=False, on="AN", off="AUS"):
+    from .ui import widgets
+    return widgets.toggle(title, value, on, off)
+
+
+def selector(title, options, value=None):
+    from .ui import widgets
+    return widgets.selector(title, options, value)
+
+
+def counter(title, value=0, min_value=None, max_value=None, step=1, unit="",
+            big_step=None, decimals=None):
+    from .ui import widgets
+    return widgets.counter(title, value, min_value, max_value, step, unit, big_step, decimals)
+
+
+def progress(value, max_value=100, label=None, row=None, style="bar", show_percent=True):
+    from .ui import widgets
+    return widgets.progress(value, max_value, label, row, style, show_percent)
+
+
+def Progress(label=None, max_value=100, style="bar", row=None):
+    from .ui import widgets
+    return widgets.Progress(label, max_value, style, row)
+
+
+def loading(text="LADEN", seconds=2.0):
+    from .ui import widgets
+    return widgets.loading(text, seconds)
+
+
+def Loading(text="LADEN", row=None, interval_ms=200):
+    from .ui import widgets
+    return widgets.Loading(text, row, interval_ms)
+
+
+def status(items, title=None):
+    from .ui import widgets
+    return widgets.status(items, title)
+
+
+def value(label, val, row=0, unit="", decimals=None, align="left"):
+    from .ui import widgets
+    return widgets.value(label, val, row, unit, decimals, align)
+
+
+def temperature(t, x=0, y=0, unit="C", decimals=1, label=None):
+    from .ui import widgets
+    return widgets.temperature(t, x, y, unit, decimals, label)
+
+
+def battery(level, x=None, y=0, show_percent=False):
+    from .ui import widgets
+    return widgets.battery(level, x, y, show_percent)
+
+
+def icon(name, x, y):
+    from .ui import widgets
+    return widgets.icon(name, x, y)
+
+
+def Timer(countdown_s=None):
+    from .ui import widgets
+    return widgets.Timer(countdown_s)
+
+
+def clock(x=0, y=0, seconds=True, date=False):
+    from .ui import widgets
+    return widgets.clock(x, y, seconds, date)
+
+
+def ScrollText(text, row=0, x=0, width=None, speed_ms=300, gap=4):
+    from .ui import widgets
+    return widgets.ScrollText(text, row, x, width, speed_ms, gap)
+
+
+def scroll_text(text, row=0, loops=1, speed_ms=300):
+    from .ui import widgets
+    return widgets.scroll_text(text, row, loops, speed_ms)
+
+
+def sleep_ms(ms):
+    """Warten, während Tasten weiter gelesen werden."""
+    from .utils import timing
+    start_t = timing.ticks_ms()
+    while timing.ticks_diff(timing.ticks_ms(), start_t) < ms:
+        state.buttons.update()
+        timing.sleep_ms(10)

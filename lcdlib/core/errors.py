@@ -1,0 +1,41 @@
+# lcdlib/core/errors.py
+# Eigene, verständliche Fehlermeldungen der Bibliothek.
+#
+# Es gibt zwei Fehlermodi:
+#   "print" (Standard): Die Meldung wird im REPL ausgegeben, das Programm
+#                       läuft weiter und es wird NICHTS Falsches geschrieben.
+#   "raise":            Es wird eine LCDError-Ausnahme ausgelöst.
+#
+# Schwere Fehler (z. B. LCD nicht gefunden bei init()) lösen immer eine
+# Ausnahme aus, weil ohne LCD nichts sinnvoll weiterlaufen kann.
+
+
+class LCDError(Exception):
+    """Fehler der LCD-Bibliothek mit verständlichem deutschen Text."""
+
+    def __init__(self, message):
+        Exception.__init__(self, "LCD ERROR: " + message)
+        self.message = message
+
+
+_state = {"mode": "print"}
+
+
+def set_error_mode(mode):
+    """Fehlermodus festlegen: "print" oder "raise"."""
+    if mode not in ("print", "raise"):
+        raise LCDError('Fehlermodus muss "print" oder "raise" sein.')
+    _state["mode"] = mode
+
+
+def get_error_mode():
+    return _state["mode"]
+
+
+def report(message):
+    """Leichten Fehler melden. Gibt False zurück (für 'return report(...)')."""
+    if _state["mode"] == "raise":
+        raise LCDError(message)
+    print("LCD ERROR:")
+    print(message)
+    return False
