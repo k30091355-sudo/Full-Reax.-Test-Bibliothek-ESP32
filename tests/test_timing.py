@@ -135,3 +135,42 @@ def test_timing_checker_detects_violation(monkeypatch):
     assert any("0x01" in p for p in problems), problems
     monkeypatch.setattr(driver.HD44780, "command", orig)
     lcdlib.deinit(clear=False)
+
+
+def _load_timing_with(time_module, name):
+    import importlib.util
+    import os
+    import sys
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        "lcdlib", "utils", "timing.py")
+    old = sys.modules["time"]
+    sys.modules["time"] = time_module
+    try:
+        spec = importlib.util.spec_from_file_location(name, path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+    finally:
+        sys.modules["time"] = old
+    return mod
+
+
+def test_timing_uses_micropython_functions():
+    import types
+    calls = []
+    mp = types.ModuleType("time")
+    mp.ticks_ms = lambda: 1234
+    mp.ticks_diff = lambda a, b: (a - b) & 0x3FFFFFFF
+    mp.sleep_ms = calls.append
+    t = _load_timing_with(mp, "timing_mp")
+    assert t.ticks_ms() == 1234
+    assert t.ticks_diff(1, 2) == 0x3FFFFFFF          # Überlauf wie auf dem ESP32
+    t.sleep_ms(5.7)
+    assert calls == [5]
+
+
+def test_timing_pc_functions():
+    import time as real
+    t = _load_timing_with(real, "timing_pc")
+    a = t.ticks_ms()
+    t.sleep_ms(1)
+    assert t.ticks_diff(t.ticks_ms(), a) >= 1

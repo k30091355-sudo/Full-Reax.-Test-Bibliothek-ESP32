@@ -341,13 +341,13 @@ Am PC: `python pc/receiver.py` (siehe README).
 | `sd.tail(datei, n)` / `sd.count_lines(datei)` | Letzte Zeilen / Zeilenzahl |
 | `sd.copy(quelle, ziel)` | Kopieren |
 | `sd.delete(datei)` / `sd.rename(alt, neu)` | Löschen / Umbenennen |
-| `sd.listdir(ordner="", details=False)` | Inhalt auflisten |
+| `sd.listdir(folder="", details=False)` | Inhalt auflisten |
 | `sd.mkdir(ordner)` / `sd.rmdir(ordner, recursive=False)` | Ordner |
 | `sd.info()` / `sd.format_size(bytes)` | Speicherplatz |
 | `sd.format()` | Formatieren (doppelte Sicherheitsabfrage am LCD, oder `confirm="JA"`) |
 | `sd.CSVFile(datei, spalten)` → `.add(dict)`, `.rows()`, `.last(n)` | CSV für Excel |
 | `sd.log(datei, dict)` | Messwerte mit Datum/Uhrzeit anhängen |
-| `sd.choose_file(ordner="", ending=None)` | Datei per Menü wählen |
+| `sd.choose_file(folder="", ending=None)` | Datei per Menü wählen |
 | `sd.show_file(datei)` | Datei am LCD anzeigen |
 | `sd.show_info()` | Speicherplatz am LCD |
 | `sd.input_filename(titel)` | Dateiname mit der Tastatur eingeben |
