@@ -1,0 +1,1469 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schaltplan-Maker</title>
+<!--
+  Schaltplan-Maker für ESP32 + lcdlib (Reax-Test)
+  Einfach per Doppelklick im Browser öffnen. Braucht kein Internet.
+
+  Bedienung:
+  - Bauteil links anklicken → erscheint in der Mitte, mit der Maus verschieben
+  - Auf einen Pin (Kreis) klicken, dann auf einen zweiten Pin → Kabel
+  - Bauteil/Kabel anklicken → rechts Eigenschaften; R = drehen, Entf = löschen
+  - Kabel ausgewählt: den runden Griff ziehen → Kabelverlauf ändern
+  - Strg+Z rückgängig, Strg+Y wiederholen, Mausrad = Zoom, leere Fläche ziehen = verschieben
+-->
+<style>
+:root {
+  --bg: #f3f4f6;
+  --panel: #ffffff;
+  --line: #d6d9df;
+  --text: #1d2330;
+  --muted: #667085;
+  --accent: #1e6fd9;
+  --accent-soft: #e5efff;
+  --err: #c62828;
+  --warn: #b26a00;
+  --ok: #2e7d32;
+  --paper: #ffffff;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.4 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  grid-template-columns: 190px 1fr 340px;
+  grid-template-areas: "top top top" "pal canvas side";
+  overflow: hidden;
+}
+header {
+  grid-area: top;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+header h1 { font-size: 16px; margin: 0 12px 0 0; white-space: nowrap; }
+header .sep { width: 1px; height: 24px; background: var(--line); margin: 0 4px; }
+button, select, input[type=text] {
+  font: inherit; color: inherit;
+  border: 1px solid var(--line); border-radius: 6px;
+  background: #fff; padding: 5px 10px;
+}
+button { cursor: pointer; }
+button:hover { background: var(--accent-soft); border-color: #b9cff3; }
+button:disabled { opacity: .45; cursor: default; background: #fff; }
+button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+button.primary:hover { background: #185bb3; }
+button.danger:hover { background: #fdeaea; border-color: #efb5b5; }
+
+#palette {
+  grid-area: pal;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+  padding: 10px;
+}
+#palette h2, #side h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 6px 0 8px; }
+.pal-item {
+  display: flex; align-items: center; gap: 8px;
+  width: 100%; text-align: left;
+  padding: 6px 8px; margin-bottom: 6px;
+}
+.pal-item svg { flex: 0 0 auto; }
+.pal-hint { font-size: 12px; color: var(--muted); margin-top: 10px; }
+
+#canvas-wrap { grid-area: canvas; position: relative; overflow: hidden; }
+#sheet { width: 100%; height: 100%; display: block; background: var(--paper); touch-action: none; user-select: none; }
+#status {
+  position: absolute; left: 10px; bottom: 10px;
+  background: rgba(255,255,255,.92); border: 1px solid var(--line); border-radius: 6px;
+  padding: 4px 10px; font-size: 13px; color: var(--muted);
+  pointer-events: none;
+}
+#zoombox { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 4px; }
+#zoombox button { width: 34px; padding: 5px 0; }
+
+#side {
+  grid-area: side;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  display: flex; flex-direction: column;
+  min-height: 0;
+}
+.tabs { display: flex; border-bottom: 1px solid var(--line); }
+.tabs button {
+  flex: 1; border: 0; border-radius: 0; border-bottom: 2px solid transparent;
+  padding: 9px 4px; background: transparent; color: var(--muted);
+}
+.tabs button.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+.tabs .badge { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; color: #fff; background: var(--warn); margin-left: 3px; }
+.tabs .badge.err { background: var(--err); }
+.tabs .badge.zero { display: none; }
+.tabpage { display: none; padding: 12px; overflow-y: auto; flex: 1; }
+.tabpage.active { display: block; }
+.field { margin-bottom: 10px; }
+.field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+.field input, .field select { width: 100%; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.empty { color: var(--muted); }
+.conn { border-collapse: collapse; width: 100%; font-size: 13px; }
+.conn td { padding: 4px 4px; border-bottom: 1px solid #eef0f3; vertical-align: top; }
+.conn td:first-child { white-space: nowrap; }
+.net-head { font-weight: 600; margin: 12px 0 4px; font-size: 13px; }
+.chip { display: inline-block; background: #f1f3f6; border: 1px solid #e2e5ea; border-radius: 4px; padding: 0 5px; margin: 1px 2px 1px 0; font-size: 12px; }
+.chip.esp { background: var(--accent-soft); border-color: #c8dafa; }
+.msg { padding: 7px 9px; border-radius: 6px; margin-bottom: 7px; font-size: 13px; border-left: 4px solid; }
+.msg.err { background: #fdecec; border-color: var(--err); }
+.msg.warn { background: #fff5e0; border-color: var(--warn); }
+.msg.info { background: #eef4ff; border-color: var(--accent); }
+.msg.ok { background: #eaf6ea; border-color: var(--ok); }
+pre.code {
+  background: #0f1720; color: #e6edf3;
+  padding: 10px; border-radius: 6px; font: 12.5px/1.45 Consolas, "Cascadia Mono", monospace;
+  white-space: pre; overflow-x: auto; margin: 0 0 8px;
+}
+.help { font-size: 13px; }
+.help li { margin-bottom: 4px; }
+kbd { background: #f1f3f6; border: 1px solid #d6d9df; border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; font-size: 12px; }
+
+@media (max-width: 900px) {
+  body {
+    height: auto; min-height: 100%;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto 60vh auto;
+    grid-template-areas: "top" "pal" "canvas" "side";
+    overflow: auto;
+  }
+  #palette { border-right: 0; border-bottom: 1px solid var(--line); }
+  #pal-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  #palette h2, .pal-hint { width: 100%; }
+  .pal-item { width: auto; margin: 0; }
+  #side { border-left: 0; border-top: 1px solid var(--line); min-height: 50vh; }
+}
+@media print {
+  header, #palette, #side, #zoombox, #status { display: none !important; }
+  body { display: block; background: #fff; }
+  #canvas-wrap { position: static; height: 100vh; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⚡ Schaltplan-Maker</h1>
+  <button id="btn-new" title="Neuen leeren Schaltplan anfangen">Neu</button>
+  <button id="btn-example" title="Fertigen Reax-Test-Aufbau laden (Pins wie in docs/HARDWARE.md)">Beispiel: Reax-Test</button>
+  <span class="sep"></span>
+  <button id="btn-save" title="Als .json-Datei speichern">Speichern</button>
+  <button id="btn-load" title="Gespeicherte .json-Datei öffnen">Öffnen</button>
+  <input id="file-in" type="file" accept=".json,application/json" hidden>
+  <span class="sep"></span>
+  <button id="btn-png" title="Als Bild (PNG) speichern">Bild (PNG)</button>
+  <button id="btn-svg" title="Als Vektorgrafik (SVG) speichern">SVG</button>
+  <button id="btn-print" title="Drucken">Drucken</button>
+  <span class="sep"></span>
+  <button id="btn-undo" title="Rückgängig (Strg+Z)">↶</button>
+  <button id="btn-redo" title="Wiederholen (Strg+Y)">↷</button>
+</header>
+
+<nav id="palette" aria-label="Bauteile">
+  <h2>Bauteile</h2>
+  <div id="pal-list"></div>
+  <p class="pal-hint">Klicken = Bauteil einfügen. Dann auf einen Pin ○ und danach auf einen zweiten Pin klicken = Kabel.</p>
+</nav>
+
+<main id="canvas-wrap">
+  <svg id="sheet" xmlns="http://www.w3.org/2000/svg" aria-label="Schaltplan">
+    <defs>
+      <pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse">
+        <circle cx="0" cy="0" r="0.7" fill="#c9ced6"/>
+      </pattern>
+    </defs>
+    <rect id="grid-bg" x="-5000" y="-5000" width="10000" height="10000" fill="url(#grid)"/>
+    <g id="layer-wires"></g>
+    <g id="layer-parts"></g>
+    <g id="layer-pins"></g>
+    <g id="layer-top"></g>
+  </svg>
+  <div id="status">Bauteil links anklicken, um anzufangen.</div>
+  <div id="zoombox">
+    <button id="z-in" title="Vergrößern">+</button>
+    <button id="z-out" title="Verkleinern">−</button>
+    <button id="z-fit" title="Alles anzeigen">⤢</button>
+  </div>
+</main>
+
+<aside id="side">
+  <div class="tabs" role="tablist">
+    <button data-tab="props" class="active">Eigenschaften</button>
+    <button data-tab="conn">Verbindungen</button>
+    <button data-tab="check">Prüfen <span id="badge" class="badge zero">0</span></button>
+    <button data-tab="code">Code</button>
+  </div>
+  <section class="tabpage active" id="tab-props"></section>
+  <section class="tabpage" id="tab-conn"></section>
+  <section class="tabpage" id="tab-check"></section>
+  <section class="tabpage" id="tab-code"></section>
+</aside>
+
+<script>
+"use strict";
+// =====================================================================
+//  Grundwerte
+// =====================================================================
+const GRID = 10;
+const SVGNS = "http://www.w3.org/2000/svg";
+const STORE_KEY = "lcdlib-schaltplan-v1";
+const INK = "#1d2330";          // Strichfarbe der Symbole
+const PIN_LEN = 20;             // Länge der Anschlussbeinchen
+
+const WIRE_COLORS = [
+  ["", "Automatisch"], ["#1d2330", "Schwarz"], ["#d32f2f", "Rot"],
+  ["#1e6fd9", "Blau"], ["#2e9d3a", "Grün"], ["#e0a800", "Gelb"],
+  ["#ef6c00", "Orange"], ["#8e44ad", "Lila"], ["#8a8f98", "Grau"],
+];
+const LED_COLORS = { rot: "#e53935", "grün": "#43a047", gelb: "#fdd835", blau: "#1e88e5", "weiß": "#ffffff" };
+const BUTTON_FUNCS = [["up", "HOCH ↑"], ["down", "RUNTER ↓"], ["left", "LINKS ←"], ["right", "RECHTS →"], ["ok", "OK"], ["", "eigene Taste"]];
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const snap = v => Math.round(v / GRID) * GRID;
+
+// =====================================================================
+//  Bauteile
+//  Jedes Bauteil: Körper im Bereich (0,0)-(w,h); Pins liegen PIN_LEN
+//  außerhalb, side = Richtung des Beinchens (l, r, t, b).
+//  Pin-Typen: gnd/pwr3/pwr5 (Versorgung vom ESP32), gpio, sig (Signal),
+//  vcc/mgnd (Versorgung eines Moduls), pas (passiv).
+// =====================================================================
+function leftPins(list, y0 = 20) { return list.map((p, i) => ({ ...p, x: -PIN_LEN, y: y0 + i * 20, side: "l" })); }
+function rightPins(list, w, y0 = 20) { return list.map((p, i) => ({ ...p, x: w + PIN_LEN, y: y0 + i * 20, side: "r" })); }
+
+const ESP_LEFT = ["EN", "GPIO36", "GPIO39", "GPIO34", "GPIO35", "GPIO32", "GPIO33", "GPIO25", "GPIO26", "GPIO27", "GPIO14", "GPIO12", "GPIO13", "GND", "VIN"];
+const ESP_RIGHT = ["GPIO23", "GPIO22", "GPIO1", "GPIO3", "GPIO21", "GPIO19", "GPIO18", "GPIO5", "GPIO17", "GPIO16", "GPIO4", "GPIO2", "GPIO15", "GND", "3V3"];
+const ESP_NOTE = { GPIO36: "VP", GPIO39: "VN", GPIO1: "TX", GPIO3: "RX" };
+function espPin(label, side) {
+  const id = label === "GND" ? (side === "l" ? "GND1" : "GND2") : label;
+  let t = "gpio";
+  if (label === "GND") t = "gnd";
+  else if (label === "3V3") t = "pwr3";
+  else if (label === "VIN") t = "pwr5";
+  else if (label === "EN") t = "en";
+  const p = { id, label: label === "VIN" ? "VIN 5V" : label + (ESP_NOTE[label] ? " " + ESP_NOTE[label] : ""), t };
+  if (t === "gpio") p.num = parseInt(label.slice(4), 10);
+  return p;
+}
+
+// Hilfen für Zeichenfunktionen (liefern SVG-Text)
+const L = (x1, y1, x2, y2, w = 2, c = INK) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+const R = (x, y, w, h, fill = "#fff", sw = 2, rx = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${fill}" stroke="${INK}" stroke-width="${sw}"/>`;
+const T = (x, y, s, size = 11, anchor = "middle", weight = 400, fill = INK) =>
+  `<text x="${x}" y="${y}" font-size="${size}" text-anchor="${anchor}" font-weight="${weight}" fill="${fill}" font-family="Segoe UI, Arial, sans-serif" data-tx="${x}" data-ty="${y}">${esc(s)}</text>`;
+const P = (pts, fill = "none", sw = 2) => `<polygon points="${pts}" fill="${fill}" stroke="${INK}" stroke-width="${sw}" stroke-linejoin="round"/>`;
+const PL = (pts, sw = 2, fill = "none") => `<polyline points="${pts}" fill="${fill}" stroke="${INK}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/>`;
+
+function moduleBox(w, h, title, sub) {
+  let s = R(0, 0, w, h, "#fbfbfc", 2, 6);
+  s += T(w / 2 + 12, 18, title, 12, "middle", 700);
+  if (sub) s += T(w / 2 + 12, 32, sub, 10, "middle", 400, "#667085");
+  return s;
+}
+function pinLabels(pins, w) {
+  return pins.map(p => p.side === "l" ? T(7, p.y + 4, p.label, 10, "start")
+    : p.side === "r" ? T(w - 7, p.y + 4, p.label, 10, "end") : "").join("");
+}
+function arrows(x, y) { // zwei kleine Pfeile (Licht)
+  let s = "";
+  for (const d of [0, 9]) {
+    s += L(x + d, y, x + d + 9, y - 9, 1.6);
+    s += P(`${x + d + 9},${y - 9} ${x + d + 3},${y - 7} ${x + d + 7},${y - 3}`, INK, 1);
+  }
+  return s;
+}
+
+const TYPES = {
+  esp32: {
+    title: "ESP32", prefix: "ESP32", w: 140, h: 360, single: true,
+    pins: [...leftPins(ESP_LEFT.map(l => espPin(l, "l")), 60), ...rightPins(ESP_RIGHT.map(l => espPin(l, "r")), 140, 60)],
+    draw(p, t) {
+      let s = R(0, 0, t.w, t.h, "#f4f7fb", 2, 6);
+      s += `<rect x="25" y="10" width="90" height="34" rx="3" fill="#e6e9ee" stroke="#9aa1ab" stroke-width="1"/>`;
+      s += T(70, 26, "ESP32", 13, "middle", 700) + T(70, 39, "DevKit", 10, "middle", 400, "#667085");
+      s += R(50, t.h - 8, 40, 14, "#d9dde3", 1.5, 2);                   // USB-Buchse
+      s += pinLabels(t.pins, t.w);
+      return s;
+    },
+  },
+  lcd: {
+    title: "LCD mit I²C", prefix: "LCD", w: 220, h: 100,
+    pins: leftPins([{ id: "GND", label: "GND", t: "mgnd" }, { id: "VCC", label: "VCC", t: "vcc" }, { id: "SDA", label: "SDA", t: "sig", role: "sda" }, { id: "SCL", label: "SCL", t: "sig", role: "scl" }]),
+    props: { size: "20x4", addr: "0x27" },
+    draw(p, t) {
+      let s = R(0, 0, t.w, t.h, "#fbfbfc", 2, 6);
+      s += `<rect x="46" y="14" width="160" height="62" rx="3" fill="#cfe8a8" stroke="${INK}" stroke-width="1.5"/>`;
+      const [c, r] = (p.props.size || "20x4").split("x").map(Number);
+      const cw = 150 / c, rh = 52 / r;
+      for (let yy = 0; yy < r; yy++) for (let xx = 0; xx < c; xx++)
+        s += `<rect x="${(51 + xx * cw).toFixed(1)}" y="${(19 + yy * rh).toFixed(1)}" width="${(cw - 1.2).toFixed(1)}" height="${(rh - 1.5).toFixed(1)}" fill="#b5d78a"/>`;
+      s += T(126, 92, `LCD ${p.props.size || "20x4"} · I²C ${p.props.addr || "0x27"}`, 10, "middle", 600);
+      s += pinLabels(t.pins, t.w);
+      return s;
+    },
+  },
+  rtc: {
+    title: "Uhrzeitmodul", prefix: "RTC", w: 120, h: 120,
+    pins: leftPins([{ id: "GND", label: "GND", t: "mgnd" }, { id: "VCC", label: "VCC", t: "vcc" }, { id: "SDA", label: "SDA", t: "sig", role: "sda" }, { id: "SCL", label: "SCL", t: "sig", role: "scl" }, { id: "SQW", label: "SQW", t: "sig", optional: true }], 20),
+    props: { chip: "DS3231" },
+    draw(p, t) {
+      let s = R(0, 0, t.w, t.h, "#fbfbfc", 2, 6);
+      s += T(78, 18, "Uhrzeit", 12, "middle", 700) + T(78, 32, p.props.chip || "DS3231", 10, "middle", 400, "#667085");
+      s += `<circle cx="84" cy="80" r="20" fill="#e6e9ee" stroke="${INK}" stroke-width="1.5"/>`;   // Knopfzelle
+      s += L(84, 80, 84, 68, 1.6) + L(84, 80, 93, 85, 1.6);
+      s += pinLabels(t.pins, t.w);
+      return s;
+    },
+  },
+  sd: {
+    title: "SD-Kartenmodul", prefix: "SD", w: 120, h: 140,
+    pins: leftPins([{ id: "GND", label: "GND", t: "mgnd" }, { id: "VCC", label: "VCC", t: "vcc" }, { id: "MISO", label: "MISO", t: "sig", role: "miso" }, { id: "MOSI", label: "MOSI", t: "sig", role: "mosi" }, { id: "SCK", label: "SCK", t: "sig", role: "sck" }, { id: "CS", label: "CS", t: "sig", role: "cs" }]),
+    draw(p, t) {
+      let s = R(0, 0, t.w, t.h, "#fbfbfc", 2, 6);
+      s += T(80, 18, "SD-Karte", 12, "middle", 700);
+      s += P("64,40 98,40 106,48 106,96 64,96", "#e6e9ee", 1.5);
+      for (let i = 0; i < 4; i++) s += `<rect x="${69 + i * 8}" y="44" width="4" height="10" fill="#c9a227"/>`;
+      s += pinLabels(t.pins, t.w);
+      return s;
+    },
+  },
+  amp: {
+    title: "Verstärker MAX98357A", prefix: "AMP", w: 120, h: 160,
+    pins: [
+      ...rightPins([{ id: "LRC", label: "LRC", t: "sig", role: "lrc" }, { id: "BCLK", label: "BCLK", t: "sig", role: "bclk" }, { id: "DIN", label: "DIN", t: "sig", role: "din" }, { id: "GAIN", label: "GAIN", t: "sig", optional: true }, { id: "SD", label: "SD", t: "sig", optional: true }, { id: "GND", label: "GND", t: "mgnd" }, { id: "VIN", label: "VIN", t: "vcc" }], 120),
+      ...leftPins([{ id: "OUTP", label: "+", t: "spk" }, { id: "OUTN", label: "−", t: "spk" }], 60),
+    ],
+    draw(p, t) {
+      let s = R(0, 0, t.w, t.h, "#fbfbfc", 2, 6);
+      s += T(48, 18, "Verstärker", 12, "middle", 700) + T(48, 32, "MAX98357A", 10, "middle", 400, "#667085");
+      s += P("22,110 22,146 52,128", "#fff", 1.6);     // Verstärker-Dreieck
+      s += pinLabels(t.pins, t.w);
+      return s;
+    },
+  },
+  speaker: {
+    title: "Lautsprecher", prefix: "LS", w: 40, h: 40, top: 8,
+    pins: [{ id: "P", label: "+", t: "spk", x: 40 + PIN_LEN, y: 10, side: "r" }, { id: "N", label: "−", t: "spk", x: 40 + PIN_LEN, y: 30, side: "r" }],
+    draw() {
+      return R(28, 6, 12, 28) + P("28,6 8,-6 8,46 28,34", "#fff") + T(46, 6, "+", 11, "start", 700) + T(46, 44, "−", 11, "start", 700);
+    },
+  },
+  piezo: {
+    title: "Piezo-Summer", prefix: "BZ", w: 40, h: 40,
+    pins: [{ id: "P", label: "+", t: "pas", x: -PIN_LEN, y: 10, side: "l" }, { id: "N", label: "−", t: "pas", x: -PIN_LEN, y: 30, side: "l" }],
+    draw() {
+      return L(0, 10, 10, 10) + L(0, 30, 10, 30) + R(10, 2, 22, 36, "#fff") + `<path d="M15 13 a6 6 0 0 1 12 0 M15 27 a6 6 0 0 0 12 0" fill="none" stroke="${INK}" stroke-width="1.6"/>` + T(-6, 6, "+", 11, "end", 700) + T(-6, 44, "−", 11, "end", 700);
+    },
+  },
+  button: {
+    title: "Taster", prefix: "T", w: 40, h: 20,
+    pins: [{ id: "1", label: "1", t: "pas", x: -PIN_LEN, y: 20, side: "l" }, { id: "2", label: "2", t: "pas", x: 40 + PIN_LEN, y: 20, side: "r" }],
+    props: { func: "ok" },
+    draw() {
+      return `<circle cx="2" cy="20" r="2.6" fill="#fff" stroke="${INK}" stroke-width="1.6"/><circle cx="38" cy="20" r="2.6" fill="#fff" stroke="${INK}" stroke-width="1.6"/>`
+        + L(-2, 10, 42, 10) + L(20, 10, 20, 0) + L(13, 0, 27, 0);
+    },
+  },
+  resistor: {
+    title: "Widerstand", prefix: "R", w: 40, h: 20, top: 14,
+    pins: [{ id: "1", label: "1", t: "pas", x: -PIN_LEN, y: 10, side: "l" }, { id: "2", label: "2", t: "pas", x: 40 + PIN_LEN, y: 10, side: "r" }],
+    props: { value: "220 Ω" },
+    draw(p) { return R(0, 3, 40, 14) + T(20, -3, p.props.value || "", 10, "middle", 600); },
+  },
+  led: {
+    title: "LED", prefix: "LED", w: 40, h: 20, top: 16,
+    pins: [{ id: "A", label: "+", t: "pas", x: -PIN_LEN, y: 10, side: "l" }, { id: "K", label: "−", t: "pas", x: 40 + PIN_LEN, y: 10, side: "r" }],
+    props: { color: "rot" },
+    draw(p) {
+      const fill = LED_COLORS[p.props.color] || "#fff";
+      return L(0, 10, 10, 10) + L(30, 10, 40, 10) + P("10,0 10,20 30,10", fill) + L(30, 0, 30, 20) + arrows(20, -4)
+        + T(-4, 2, "+", 11, "end", 700) + T(44, 2, "−", 11, "start", 700);
+    },
+  },
+  v3: {
+    title: "3,3 V", prefix: "3V3_", w: 20, h: 20, upright: true, top: 20,
+    pins: [{ id: "V", label: "3V3", t: "pwr3", x: 10, y: 20 + PIN_LEN, side: "b" }],
+    draw() { return L(10, 20, 10, 8) + L(0, 8, 20, 8) + T(10, -6, "3V3", 11, "middle", 700, "#c62828"); },
+  },
+  v5: {
+    title: "5 V (VIN)", prefix: "5V_", w: 20, h: 20, upright: true, top: 20,
+    pins: [{ id: "V", label: "5V", t: "pwr5", x: 10, y: 20 + PIN_LEN, side: "b" }],
+    draw() { return L(10, 20, 10, 8) + L(0, 8, 20, 8) + T(10, -6, "5V", 11, "middle", 700, "#c62828"); },
+  },
+  gnd: {
+    title: "Masse (GND)", prefix: "GND", w: 20, h: 20,
+    pins: [{ id: "G", label: "GND", t: "gnd", x: 10, y: -PIN_LEN, side: "t" }],
+    draw() { return L(10, 0, 10, 4) + L(0, 4, 20, 4) + L(4, 9, 16, 9) + L(8, 14, 12, 14); },
+  },
+};
+const PALETTE = ["esp32", "lcd", "button", "resistor", "led", "speaker", "amp", "piezo", "rtc", "sd", "gnd", "v3", "v5"];
+const SYMBOLS = ["gnd", "v3", "v5"];     // gleiche Symbole sind automatisch verbunden
+
+// =====================================================================
+//  Zustand
+// =====================================================================
+let doc = { parts: [], wires: [], next: 1 };
+let sel = null;                 // {kind:"part"|"wire", id}
+let pending = null;             // erster Pin eines neuen Kabels {p, pin}
+let mouse = { x: 0, y: 0 };
+let view = { x: -40, y: -40, s: 1 };
+let undo = [], redo = [];
+
+const $ = s => document.querySelector(s);
+const svg = $("#sheet");
+const partById = id => doc.parts.find(p => p.id === id);
+const wireById = id => doc.wires.find(w => w.id === id);
+const typeOf = p => TYPES[p.type];
+const pinDef = (p, pinId) => typeOf(p).pins.find(q => q.id === pinId);
+
+function snapshot() { return JSON.stringify(doc); }
+function commit() {             // VOR einer Änderung aufrufen
+  undo.push(snapshot());
+  if (undo.length > 80) undo.shift();
+  redo = [];
+}
+function restore(json) {
+  doc = JSON.parse(json);
+  if (sel && !(sel.kind === "part" ? partById(sel.id) : wireById(sel.id))) sel = null;
+  pending = null;
+  changed();
+}
+function changed() { render(); save(); refreshSide(); updateButtons(); }
+function updateButtons() { $("#btn-undo").disabled = !undo.length; $("#btn-redo").disabled = !redo.length; }
+function save() { try { localStorage.setItem(STORE_KEY, snapshot()); } catch (e) { /* ohne Speicher weiterarbeiten */ } }
+
+function nameFor(type) {
+  const pre = TYPES[type].prefix;
+  if (TYPES[type].single) return pre;
+  let n = 1;
+  while (doc.parts.some(p => p.name === pre + n)) n++;
+  return pre + n;
+}
+
+function addPart(type, x, y, extra = {}) {
+  const t = TYPES[type];
+  const p = { id: "p" + doc.next++, type, x: snap(x), y: snap(y), r: 0, name: nameFor(type), props: { ...(t.props || {}) }, ...extra };
+  if (extra.props) p.props = { ...(t.props || {}), ...extra.props };
+  doc.parts.push(p);
+  return p;
+}
+function addWire(a, b, extra = {}) {
+  if (a.p === b.p && a.pin === b.pin) return null;
+  if (doc.wires.some(w => (same(w.a, a) && same(w.b, b)) || (same(w.a, b) && same(w.b, a)))) return null;
+  const w = { id: "w" + doc.next++, a: { ...a }, b: { ...b }, color: "", m: null, ...extra };
+  doc.wires.push(w);
+  return w;
+}
+const same = (u, v) => u.p === v.p && u.pin === v.pin;
+
+// =====================================================================
+//  Geometrie
+// =====================================================================
+const DIRS = { l: [-1, 0], r: [1, 0], t: [0, -1], b: [0, 1] };
+function rot(x, y, cx, cy, r) {
+  const dx = x - cx, dy = y - cy;
+  switch (((r % 360) + 360) % 360) {
+    case 90: return [cx - dy, cy + dx];
+    case 180: return [cx - dx, cy - dy];
+    case 270: return [cx + dy, cy - dx];
+    default: return [x, y];
+  }
+}
+function pinWorld(p, pinId) {
+  const t = typeOf(p), d = pinDef(p, pinId);
+  if (!d) return null;
+  const [x, y] = rot(d.x, d.y, t.w / 2, t.h / 2, p.r);
+  const [dx, dy] = rot(DIRS[d.side][0], DIRS[d.side][1], 0, 0, p.r);
+  return { x: p.x + x, y: p.y + y, dx, dy };
+}
+function partBox(p) {               // Umriss inkl. Pins (Weltkoordinaten)
+  const t = typeOf(p);
+  const top = -(t.top || 0);
+  const pts = [[0, top], [t.w, top], [0, t.h], [t.w, t.h], ...t.pins.map(q => [q.x, q.y])]
+    .map(([x, y]) => rot(x, y, t.w / 2, t.h / 2, p.r));
+  const xs = pts.map(a => a[0] + p.x), ys = pts.map(a => a[1] + p.y);
+  return { x1: Math.min(...xs), y1: Math.min(...ys), x2: Math.max(...xs), y2: Math.max(...ys) };
+}
+
+// Kabelverlauf: Pin → kurzes Stück geradeaus → rechtwinklig → Pin
+function routeAll() {
+  const used = [];                  // belegte senkrechte/waagrechte Mittelstücke
+  const routes = new Map();
+  for (const w of doc.wires) {
+    const pa = partById(w.a.p), pb = partById(w.b.p);
+    if (!pa || !pb) continue;
+    const A = pinWorld(pa, w.a.pin), B = pinWorld(pb, w.b.pin);
+    if (!A || !B) continue;
+    const S = 10;
+    const A1 = { x: A.x + A.dx * S, y: A.y + A.dy * S }, B1 = { x: B.x + B.dx * S, y: B.y + B.dy * S };
+    const horiz = A.dx !== 0;
+    const mixed = horiz !== (B.dx !== 0);
+    let m = w.m;
+    if (m == null) {
+      // gleiche Richtung: Knick in der Mitte; sonst L-Form
+      let base;
+      if (mixed) base = horiz ? B1.x : B1.y;
+      else {
+        const da = horiz ? A.dx : A.dy, db = horiz ? B.dx : B.dy;
+        const a1 = horiz ? A1.x : A1.y, b1 = horiz ? B1.x : B1.y;
+        if (da === db) base = da > 0 ? Math.max(a1, b1) : Math.min(a1, b1);   // beide gleich: außen herum
+        else base = snap((a1 + b1) / 2);
+      }
+      const lo = horiz ? Math.min(A1.y, B1.y) : Math.min(A1.x, B1.x);
+      const hi = horiz ? Math.max(A1.y, B1.y) : Math.max(A1.x, B1.x);
+      for (let k = 0; k < 40; k++) {
+        const cand = base + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * GRID;
+        if (!used.some(u => u.horiz === horiz && u.m === cand && u.hi >= lo - 1 && u.lo <= hi + 1)) { m = cand; break; }
+      }
+      if (m == null) m = base;
+      used.push({ horiz, m, lo, hi });
+    }
+    let pts = horiz
+      ? [A, A1, { x: m, y: A1.y }, { x: m, y: B1.y }, B1, B]
+      : [A, A1, { x: A1.x, y: m }, { x: B1.x, y: m }, B1, B];
+    pts = simplify(pts);
+    const handle = horiz ? { x: m, y: (A1.y + B1.y) / 2 } : { x: (A1.x + B1.x) / 2, y: m };
+    routes.set(w.id, { pts, handle, horiz, A, B });
+  }
+  return routes;
+}
+function simplify(pts) {
+  const out = [];
+  for (const p of pts) {
+    const last = out[out.length - 1];
+    if (last && last.x === p.x && last.y === p.y) continue;
+    if (out.length >= 2) {
+      const a = out[out.length - 2], b = last;
+      if ((a.x === b.x && b.x === p.x) || (a.y === b.y && b.y === p.y)) { out[out.length - 1] = p; continue; }
+    }
+    out.push(p);
+  }
+  return out;
+}
+
+// =====================================================================
+//  Netze (welche Pins elektrisch verbunden sind)
+// =====================================================================
+const key = (p, pin) => p + "." + pin;
+function nets() {
+  const parent = new Map();
+  const find = k => { while (parent.get(k) !== k) { parent.set(k, parent.get(parent.get(k))); k = parent.get(k); } return k; };
+  const union = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent.set(ra, rb); };
+  for (const p of doc.parts) for (const q of typeOf(p).pins) parent.set(key(p.id, q.id), key(p.id, q.id));
+  // Versorgungs-Symbole sind wie im echten Schaltplan alle miteinander
+  // und mit dem passenden ESP32-Pin verbunden
+  const anchor = {};
+  const join = (name, k) => { if (anchor[name]) union(k, anchor[name]); else anchor[name] = k; };
+  for (const p of doc.parts) {
+    if (p.type === "esp32") { join("gnd", key(p.id, "GND1")); join("gnd", key(p.id, "GND2")); join("v3", key(p.id, "3V3")); join("v5", key(p.id, "VIN")); }
+    if (p.type === "gnd") join("gnd", key(p.id, "G"));
+    if (p.type === "v3") join("v3", key(p.id, "V"));
+    if (p.type === "v5") join("v5", key(p.id, "V"));
+  }
+  for (const w of doc.wires) if (parent.has(key(w.a.p, w.a.pin)) && parent.has(key(w.b.p, w.b.pin))) union(key(w.a.p, w.a.pin), key(w.b.p, w.b.pin));
+  const groups = new Map();
+  for (const k of parent.keys()) {
+    const r = find(k);
+    if (!groups.has(r)) groups.set(r, []);
+    const [pid, pin] = k.split(".");
+    const part = partById(pid);
+    groups.get(r).push({ part, pin, def: pinDef(part, pin) });
+  }
+  const netOf = new Map();
+  for (const [r, members] of groups) for (const m of members) netOf.set(key(m.part.id, m.pin), members);
+  return { groups: [...groups.values()], netOf };
+}
+function netInfo(members) {
+  const esp = members.filter(m => m.part.type === "esp32");
+  return {
+    gpios: esp.filter(m => m.def.t === "gpio"),
+    gnd: members.some(m => m.def.t === "gnd"),
+    v3: members.some(m => m.def.t === "pwr3"),
+    v5: members.some(m => m.def.t === "pwr5"),
+    en: esp.some(m => m.def.t === "en"),
+  };
+}
+
+// =====================================================================
+//  Zeichnen
+// =====================================================================
+function textFix(svgText, r, upright) {
+  if (upright && r) {             // Schrift immer waagrecht
+    return svgText.replace(/<text ([^>]*)data-tx="([-\d.]+)" data-ty="([-\d.]+)">/g,
+      (all, attrs, tx, ty) => `<text ${attrs}transform="rotate(${-r} ${tx} ${+ty - 4})">`);
+  }
+  // Schrift bleibt lesbar: bei 180°/270° Drehung wird sie umgedreht
+  if (r !== 180 && r !== 270) return svgText;
+  return svgText.replace(/<text ([^>]*)data-tx="([-\d.]+)" data-ty="([-\d.]+)">/g, (all, attrs, tx, ty) => {
+    const a = attrs.replace(/text-anchor="(start|end)"/, (_, v) => `text-anchor="${v === "start" ? "end" : "start"}"`);
+    return `<text ${a}transform="rotate(180 ${tx} ${+ty - 4})">`;
+  });
+}
+function wireColor(w, nmap) {
+  if (w.color) return w.color;
+  const n = nmap.get(key(w.a.p, w.a.pin));
+  if (!n) return "#1e6fd9";
+  const i = netInfo(n);
+  if (i.gnd) return "#1d2330";
+  if (i.v3 || i.v5) return "#d32f2f";
+  return "#1e6fd9";
+}
+let lastRoutes = new Map();
+function render() {
+  const { netOf } = nets();
+  const routes = routeAll();
+  lastRoutes = routes;
+  // Kabel
+  let ws = "";
+  const pinUse = new Map();
+  for (const w of doc.wires) {
+    const rt = routes.get(w.id);
+    if (!rt) continue;
+    for (const e of [w.a, w.b]) pinUse.set(key(e.p, e.pin), (pinUse.get(key(e.p, e.pin)) || 0) + 1);
+    const pts = rt.pts.map(p => `${p.x},${p.y}`).join(" ");
+    const isSel = sel && sel.kind === "wire" && sel.id === w.id;
+    const col = wireColor(w, netOf);
+    ws += `<g data-wire="${w.id}" style="cursor:pointer">`;
+    if (isSel) ws += `<polyline points="${pts}" fill="none" stroke="#9cc3ff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" opacity=".7"/>`;
+    ws += `<polyline points="${pts}" fill="none" stroke="transparent" stroke-width="12"/>`;
+    ws += `<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    ws += `</g>`;
+  }
+  $("#layer-wires").innerHTML = ws;
+
+  // Bauteile
+  let ps = "", pins = "";
+  for (const p of doc.parts) {
+    const t = typeOf(p);
+    const isSel = sel && sel.kind === "part" && sel.id === p.id;
+    let inner = "";
+    for (const q of t.pins) {        // Beinchen
+      const [dx, dy] = DIRS[q.side];
+      inner += L(q.x, q.y, q.x - dx * PIN_LEN, q.y - dy * PIN_LEN, 2);
+    }
+    inner += t.draw(p, t);
+    inner = textFix(inner, p.r, t.upright);
+    const b = partBox(p);
+    ps += `<g data-part="${p.id}" style="cursor:move">`;
+    if (isSel) ps += `<rect x="${b.x1 - 6}" y="${b.y1 - 6}" width="${b.x2 - b.x1 + 12}" height="${b.y2 - b.y1 + 12}" rx="6" fill="#e5efff" stroke="#1e6fd9" stroke-width="1.2" stroke-dasharray="4 3"/>`;
+    ps += `<rect x="${b.x1 - 4}" y="${b.y1 - 4}" width="${b.x2 - b.x1 + 8}" height="${b.y2 - b.y1 + 8}" fill="transparent"/>`;
+    ps += `<g transform="translate(${p.x} ${p.y}) rotate(${p.r} ${t.w / 2} ${t.h / 2})">${inner}</g>`;
+    // Name über dem Bauteil (immer waagrecht)
+    let label = p.name;
+    if (p.type === "button") {
+      const f = BUTTON_FUNCS.find(f => f[0] === p.props.func);
+      if (f && f[0]) label += " · " + f[1];
+    }
+    if (!SYMBOLS.includes(p.type)) ps += `<text x="${(b.x1 + b.x2) / 2}" y="${b.y1 - 10}" font-size="12" font-weight="700" text-anchor="middle" fill="#1e3a66" font-family="Segoe UI, Arial, sans-serif">${esc(label)}</text>`;
+    ps += `</g>`;
+    // Pins (eigene Ebene, damit sie nie von einem Bauteil verdeckt werden)
+    for (const q of t.pins) {
+      const w = pinWorld(p, q.id);
+      const k = key(p.id, q.id);
+      const used = pinUse.get(k);
+      const isPend = pending && pending.p === p.id && pending.pin === q.id;
+      const fill = isPend ? "#ffb300" : used ? "#1d2330" : "#fff";
+      pins += `<g data-pin="${p.id}|${q.id}" style="cursor:crosshair"><title>${esc(p.name + " " + q.label)}</title>`
+        + `<circle cx="${w.x}" cy="${w.y}" r="8" fill="transparent"/>`
+        + `<circle cx="${w.x}" cy="${w.y}" r="${isPend ? 5 : 3.6}" fill="${fill}" stroke="${isPend ? "#e65100" : "#1d2330"}" stroke-width="1.6"/></g>`;
+    }
+  }
+  $("#layer-parts").innerHTML = ps;
+  $("#layer-pins").innerHTML = pins;
+
+  // Griffe / Gummiband
+  let top = "";
+  if (sel && sel.kind === "wire" && routes.get(sel.id)) {
+    const h = routes.get(sel.id).handle;
+    top += `<circle data-handle="${sel.id}" cx="${h.x}" cy="${h.y}" r="7" fill="#fff" stroke="#1e6fd9" stroke-width="2.5" style="cursor:${routes.get(sel.id).horiz ? "ew-resize" : "ns-resize"}"/>`;
+  }
+  if (pending) {
+    const pp = partById(pending.p);
+    const a = pp && pinWorld(pp, pending.pin);
+    if (a) top += `<line x1="${a.x}" y1="${a.y}" x2="${mouse.x}" y2="${mouse.y}" stroke="#ff8f00" stroke-width="2" stroke-dasharray="6 4" pointer-events="none"/>`;
+  }
+  $("#layer-top").innerHTML = top;
+  applyView();
+  setStatus();
+}
+function applyView() {
+  const r = svg.getBoundingClientRect();
+  svg.setAttribute("viewBox", `${view.x} ${view.y} ${r.width / view.s} ${r.height / view.s}`);
+}
+function setStatus() {
+  let s;
+  if (pending) {
+    const p = partById(pending.p);
+    s = `Kabel von <b>${esc(p.name)} ${esc(pinDef(p, pending.pin).label)}</b> – jetzt auf den zweiten Pin klicken (Esc = abbrechen)`;
+  } else if (sel && sel.kind === "part") s = `${esc(partById(sel.id).name)} ausgewählt – ziehen zum Verschieben, R = drehen, Entf = löschen`;
+  else if (sel && sel.kind === "wire") s = "Kabel ausgewählt – runden Griff ziehen = Verlauf ändern, Entf = löschen";
+  else if (!doc.parts.length) s = "Bauteil links anklicken, um anzufangen – oder oben „Beispiel: Reax-Test“.";
+  else s = "Pin ○ anklicken, um ein Kabel zu ziehen. Mausrad = Zoom, leere Fläche ziehen = verschieben.";
+  $("#status").innerHTML = s;
+}
+
+// =====================================================================
+//  Maus / Touch
+// =====================================================================
+function toWorld(ev) {
+  const r = svg.getBoundingClientRect();
+  return { x: view.x + (ev.clientX - r.left) / view.s, y: view.y + (ev.clientY - r.top) / view.s };
+}
+let drag = null;
+svg.addEventListener("pointerdown", ev => {
+  if (ev.button !== 0 && ev.pointerType === "mouse") return;
+  const w = toWorld(ev);
+  mouse = w;
+  const pinEl = ev.target.closest("[data-pin]");
+  const handleEl = ev.target.closest("[data-handle]");
+  const partEl = ev.target.closest("[data-part]");
+  const wireEl = ev.target.closest("[data-wire]");
+  svg.setPointerCapture(ev.pointerId);
+
+  if (pinEl) {
+    const [p, pin] = pinEl.dataset.pin.split("|");
+    if (!pending) { pending = { p, pin }; sel = null; render(); refreshSide(); }
+    else {
+      if (!(pending.p === p && pending.pin === pin)) {
+        commit();
+        const nw = addWire(pending, { p, pin });
+        if (!nw) undo.pop();
+        else sel = { kind: "wire", id: nw.id };
+      }
+      pending = null;
+      changed();
+    }
+    drag = null;
+    return;
+  }
+  if (handleEl) {
+    const wr = wireById(handleEl.dataset.handle);
+    drag = { kind: "handle", wire: wr, before: snapshot(), moved: false, horiz: lastRoutes.get(wr.id).horiz };
+    return;
+  }
+  if (pending) { pending = null; render(); }
+  if (partEl) {
+    const p = partById(partEl.dataset.part);
+    sel = { kind: "part", id: p.id };
+    // ausgewähltes Bauteil nach oben holen
+    doc.parts = doc.parts.filter(q => q !== p).concat(p);
+    drag = { kind: "part", part: p, ox: w.x - p.x, oy: w.y - p.y, before: snapshot(), moved: false };
+    render(); refreshSide();
+    return;
+  }
+  if (wireEl) {
+    sel = { kind: "wire", id: wireEl.dataset.wire };
+    drag = null;
+    render(); refreshSide();
+    return;
+  }
+  sel = null;
+  drag = { kind: "pan", sx: ev.clientX, sy: ev.clientY, vx: view.x, vy: view.y };
+  render(); refreshSide();
+});
+svg.addEventListener("pointermove", ev => {
+  const w = toWorld(ev);
+  mouse = w;
+  if (!drag) { if (pending) render(); return; }
+  if (drag.kind === "pan") {
+    view.x = drag.vx - (ev.clientX - drag.sx) / view.s;
+    view.y = drag.vy - (ev.clientY - drag.sy) / view.s;
+    applyView();
+  } else if (drag.kind === "part") {
+    const nx = snap(w.x - drag.ox), ny = snap(w.y - drag.oy);
+    if (nx !== drag.part.x || ny !== drag.part.y) { drag.part.x = nx; drag.part.y = ny; drag.moved = true; render(); }
+  } else if (drag.kind === "handle") {
+    const v = snap(drag.horiz ? w.x : w.y);
+    if (v !== drag.wire.m) { drag.wire.m = v; drag.moved = true; render(); }
+  }
+});
+function endDrag() {
+  if (drag && (drag.kind === "part" || drag.kind === "handle") && drag.moved) {
+    undo.push(drag.before); if (undo.length > 80) undo.shift(); redo = [];
+    changed();
+  }
+  drag = null;
+}
+svg.addEventListener("pointerup", endDrag);
+svg.addEventListener("pointercancel", endDrag);
+svg.addEventListener("dblclick", ev => {
+  if (ev.target.closest("[data-part]")) { showTab("props"); const i = $("#f-name"); if (i) { i.focus(); i.select(); } }
+});
+svg.addEventListener("wheel", ev => {
+  ev.preventDefault();
+  zoomAt(ev.deltaY < 0 ? 1.15 : 1 / 1.15, ev.clientX, ev.clientY);
+}, { passive: false });
+function zoomAt(f, cx, cy) {
+  const r = svg.getBoundingClientRect();
+  if (cx == null) { cx = r.left + r.width / 2; cy = r.top + r.height / 2; }
+  const before = { x: view.x + (cx - r.left) / view.s, y: view.y + (cy - r.top) / view.s };
+  view.s = Math.min(4, Math.max(0.2, view.s * f));
+  view.x = before.x - (cx - r.left) / view.s;
+  view.y = before.y - (cy - r.top) / view.s;
+  applyView();
+}
+function contentBox() {
+  if (!doc.parts.length) return null;
+  let b = { x1: Infinity, y1: Infinity, x2: -Infinity, y2: -Infinity };
+  for (const p of doc.parts) { const q = partBox(p); b = { x1: Math.min(b.x1, q.x1), y1: Math.min(b.y1, q.y1 - 22), x2: Math.max(b.x2, q.x2), y2: Math.max(b.y2, q.y2) }; }
+  for (const rt of lastRoutes.values()) for (const p of rt.pts) { b.x1 = Math.min(b.x1, p.x); b.x2 = Math.max(b.x2, p.x); b.y1 = Math.min(b.y1, p.y); b.y2 = Math.max(b.y2, p.y); }
+  return b;
+}
+function fit() {
+  const b = contentBox();
+  const r = svg.getBoundingClientRect();
+  if (!b || !r.width) { view = { x: -40, y: -40, s: 1 }; applyView(); return; }
+  const pad = 40;
+  view.s = Math.min(2, Math.max(0.2, Math.min(r.width / (b.x2 - b.x1 + 2 * pad), r.height / (b.y2 - b.y1 + 2 * pad))));
+  view.x = (b.x1 + b.x2) / 2 - r.width / view.s / 2;
+  view.y = (b.y1 + b.y2) / 2 - r.height / view.s / 2;
+  applyView();
+}
+window.addEventListener("resize", applyView);
+
+// Tastatur
+document.addEventListener("keydown", ev => {
+  const inField = /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
+  const ctrl = ev.ctrlKey || ev.metaKey;
+  if (ctrl && ev.key.toLowerCase() === "z" && !ev.shiftKey) { if (!inField) { ev.preventDefault(); doUndo(); } return; }
+  if (ctrl && (ev.key.toLowerCase() === "y" || (ev.key.toLowerCase() === "z" && ev.shiftKey))) { if (!inField) { ev.preventDefault(); doRedo(); } return; }
+  if (inField) return;
+  if (ev.key === "Escape") { pending = null; sel = null; render(); refreshSide(); }
+  else if (ev.key === "Delete" || ev.key === "Backspace") { ev.preventDefault(); deleteSel(); }
+  else if (ev.key.toLowerCase() === "r" && !ctrl) rotateSel();
+  else if (ctrl && ev.key.toLowerCase() === "d") { ev.preventDefault(); duplicateSel(); }
+});
+
+// =====================================================================
+//  Aktionen
+// =====================================================================
+function insertPart(type) {
+  if (TYPES[type].single && doc.parts.some(p => p.type === type)) {
+    alert("Es gibt nur einen " + TYPES[type].title + " pro Schaltplan.");
+    return;
+  }
+  commit();
+  const r = svg.getBoundingClientRect();
+  const t = TYPES[type];
+  let x = view.x + r.width / view.s / 2 - t.w / 2, y = view.y + r.height / view.s / 2 - t.h / 2;
+  // nicht genau übereinander stapeln
+  while (doc.parts.some(p => p.x === snap(x) && p.y === snap(y))) { x += 20; y += 20; }
+  const p = addPart(type, x, y);
+  sel = { kind: "part", id: p.id };
+  pending = null;
+  changed();
+  showTab("props");
+}
+function deleteSel() {
+  if (!sel) return;
+  commit();
+  if (sel.kind === "part") {
+    doc.parts = doc.parts.filter(p => p.id !== sel.id);
+    doc.wires = doc.wires.filter(w => w.a.p !== sel.id && w.b.p !== sel.id);
+  } else doc.wires = doc.wires.filter(w => w.id !== sel.id);
+  sel = null;
+  changed();
+}
+function rotateSel() {
+  if (!sel || sel.kind !== "part") return;
+  commit();
+  const p = partById(sel.id);
+  p.r = (p.r + 90) % 360;
+  for (const w of doc.wires) if (w.a.p === p.id || w.b.p === p.id) w.m = null;
+  changed();
+}
+function duplicateSel() {
+  if (!sel || sel.kind !== "part") return;
+  const src = partById(sel.id);
+  if (typeOf(src).single) return;
+  commit();
+  const p = addPart(src.type, src.x + 40, src.y + 40, { r: src.r, props: { ...src.props } });
+  sel = { kind: "part", id: p.id };
+  changed();
+}
+function doUndo() { if (!undo.length) return; redo.push(snapshot()); restore(undo.pop()); }
+function doRedo() { if (!redo.length) return; undo.push(snapshot()); restore(redo.pop()); }
+
+// =====================================================================
+//  Seitenleiste
+// =====================================================================
+let activeTab = "props";
+function showTab(name) {
+  activeTab = name;
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+  document.querySelectorAll(".tabpage").forEach(s => s.classList.toggle("active", s.id === "tab-" + name));
+  refreshSide();
+}
+document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
+
+function refreshSide() {
+  const res = checks();
+  const nErr = res.filter(m => m.lvl === "err").length, nWarn = res.filter(m => m.lvl === "warn").length;
+  const badge = $("#badge");
+  badge.textContent = nErr + nWarn;
+  badge.className = "badge" + (nErr ? " err" : "") + (nErr + nWarn ? "" : " zero");
+  if (activeTab === "props") renderProps();
+  if (activeTab === "conn") renderConn();
+  if (activeTab === "check") renderChecks(res);
+  if (activeTab === "code") renderCode();
+}
+
+function opt(list, val) { return list.map(([v, l]) => `<option value="${esc(v)}"${v === val ? " selected" : ""}>${esc(l)}</option>`).join(""); }
+function renderProps() {
+  const el = $("#tab-props");
+  if (!sel) {
+    el.innerHTML = `<p class="empty">Nichts ausgewählt.</p>
+      <h2>So geht's</h2>
+      <ol class="help">
+        <li>Links ein Bauteil anklicken – es erscheint in der Mitte.</li>
+        <li>Bauteil mit der Maus an die richtige Stelle ziehen.</li>
+        <li>Auf einen <b>Pin ○</b> klicken, dann auf den Pin am ESP32 → Kabel.</li>
+        <li>Unter <b>Prüfen</b> stehen Fehler (z. B. LED ohne Widerstand).</li>
+        <li>Unter <b>Code</b> steht der passende lcdlib-Code zum Kopieren.</li>
+      </ol>
+      <h2>Tasten</h2>
+      <ul class="help">
+        <li><kbd>R</kbd> drehen · <kbd>Entf</kbd> löschen · <kbd>Strg</kbd>+<kbd>D</kbd> verdoppeln</li>
+        <li><kbd>Strg</kbd>+<kbd>Z</kbd> rückgängig · <kbd>Strg</kbd>+<kbd>Y</kbd> wiederholen</li>
+        <li><kbd>Esc</kbd> Kabel abbrechen · Mausrad = Zoom</li>
+      </ul>
+      <p class="pal-hint">Der Plan wird automatisch im Browser gemerkt. Mit „Speichern“ bekommst du eine Datei.</p>`;
+    return;
+  }
+  if (sel.kind === "wire") {
+    const w = wireById(sel.id);
+    const a = partById(w.a.p), b = partById(w.b.p);
+    el.innerHTML = `<h2>Kabel</h2>
+      <p>${esc(a.name)} <b>${esc(pinDef(a, w.a.pin).label)}</b> ↔ ${esc(b.name)} <b>${esc(pinDef(b, w.b.pin).label)}</b></p>
+      <div class="field"><label for="f-color">Farbe</label><select id="f-color">${opt(WIRE_COLORS, w.color || "")}</select></div>
+      <p class="pal-hint">Automatisch: GND schwarz, 3V3/5V rot, Signale blau.</p>
+      <div class="row"><button id="f-reroute">Verlauf zurücksetzen</button><button id="f-del" class="danger">Kabel löschen</button></div>`;
+    $("#f-color").onchange = e => { commit(); w.color = e.target.value; changed(); };
+    $("#f-reroute").onclick = () => { commit(); w.m = null; changed(); };
+    $("#f-del").onclick = deleteSel;
+    return;
+  }
+  const p = partById(sel.id), t = typeOf(p);
+  let h = `<h2>${esc(t.title)}</h2>
+    <div class="field"><label for="f-name">Name</label><input type="text" id="f-name" value="${esc(p.name)}" maxlength="24"></div>`;
+  if (p.type === "resistor") h += `<div class="field"><label for="f-value">Wert</label><input type="text" id="f-value" value="${esc(p.props.value)}" maxlength="12" list="r-values">
+      <datalist id="r-values"><option value="220 Ω"><option value="330 Ω"><option value="1 kΩ"><option value="10 kΩ"></datalist></div>
+      <p class="pal-hint">Für eine LED am ESP32 (3,3 V): 220 Ω bis 330 Ω.</p>`;
+  if (p.type === "led") h += `<div class="field"><label for="f-ledcol">Farbe</label><select id="f-ledcol">${opt(Object.keys(LED_COLORS).map(k => [k, k]), p.props.color)}</select></div>
+      <p class="pal-hint">Langes Bein = <b>+</b> (Anode), kurzes Bein = <b>−</b> (Kathode). Immer mit Vorwiderstand!</p>`;
+  if (p.type === "button") h += `<div class="field"><label for="f-func">Funktion in lcdlib</label><select id="f-func">${opt(BUTTON_FUNCS, p.props.func)}</select></div>
+      <p class="pal-hint">Normal: ein Pin an einen GPIO, der andere an GND.</p>`;
+  if (p.type === "lcd") h += `<div class="field"><label for="f-size">Größe</label><select id="f-size">${opt([["16x2", "16 × 2"], ["20x4", "20 × 4"]], p.props.size)}</select></div>
+      <div class="field"><label for="f-addr">I²C-Adresse</label><select id="f-addr">${opt([["0x27", "0x27 (PCF8574)"], ["0x3F", "0x3F (PCF8574A)"]], p.props.addr)}</select></div>`;
+  if (p.type === "rtc") h += `<div class="field"><label for="f-chip">Chip</label><select id="f-chip">${opt([["DS3231", "DS3231 (empfohlen)"], ["DS1307", "DS1307"], ["PCF8563", "PCF8563"]], p.props.chip)}</select></div>
+      <p class="pal-hint">Hängt an denselben zwei Leitungen (SDA/SCL) wie das LCD.</p>`;
+  if (p.type === "speaker") h += `<p class="msg warn">Nie direkt an einen GPIO! Immer über einen Verstärker (z. B. MAX98357A) oder Transistor.</p>`;
+  // Pin-Belegung dieses Bauteils
+  const { netOf } = nets();
+  h += `<h2>Anschlüsse</h2><table class="conn">`;
+  for (const q of t.pins) {
+    const n = netOf.get(key(p.id, q.id)) || [];
+    const others = n.filter(m => !(m.part.id === p.id && m.pin === q.id));
+    h += `<tr><td><b>${esc(q.label)}</b></td><td>${others.length ? others.map(chipHtml).join("") : '<span class="empty">–</span>'}</td></tr>`;
+  }
+  h += `</table>`;
+  h += `<div class="row"><button id="f-rot">Drehen (R)</button>${t.single ? "" : '<button id="f-dup">Verdoppeln</button>'}<button id="f-del" class="danger">Löschen</button></div>`;
+  el.innerHTML = h;
+  const bind = (id, fn) => { const i = $(id); if (i) i.onchange = e => { commit(); fn(e.target.value); changed(); }; };
+  const nameIn = $("#f-name");
+  nameIn.onfocus = () => { nameIn._before = snapshot(); };
+  nameIn.oninput = e => { p.name = e.target.value; render(); };
+  nameIn.onchange = () => { if (nameIn._before) { undo.push(nameIn._before); redo = []; } nameIn._before = null; save(); updateButtons(); };
+  bind("#f-value", v => p.props.value = v);
+  bind("#f-ledcol", v => p.props.color = v);
+  bind("#f-func", v => p.props.func = v);
+  bind("#f-size", v => p.props.size = v);
+  bind("#f-addr", v => p.props.addr = v);
+  bind("#f-chip", v => p.props.chip = v);
+  $("#f-rot").onclick = rotateSel;
+  $("#f-del").onclick = deleteSel;
+  if ($("#f-dup")) $("#f-dup").onclick = duplicateSel;
+}
+function chipHtml(m) {
+  return `<span class="chip${m.part.type === "esp32" ? " esp" : ""}">${esc(m.part.type === "esp32" ? m.def.label : m.part.name + " " + m.def.label)}</span>`;
+}
+function renderConn() {
+  const el = $("#tab-conn");
+  const { groups } = nets();
+  const used = groups.filter(g => g.length > 1 && !(g.length === 2 && g.every(m => m.part.type === "esp32")));
+  if (!used.length) { el.innerHTML = `<p class="empty">Noch keine Kabel. Auf einen Pin ○ klicken, dann auf einen zweiten.</p>`; return; }
+  // Liste: Bauteil-Pin → ESP32-Pin
+  let h = `<h2>Bauteil → ESP32</h2><table class="conn">`;
+  const rows = [];
+  for (const p of doc.parts) {
+    if (p.type === "esp32" || SYMBOLS.includes(p.type)) continue;
+    for (const q of typeOf(p).pins) {
+      const g = groups.find(g => g.some(m => m.part.id === p.id && m.pin === q.id));
+      const info = netInfo(g);
+      const esp = [...new Set(g.filter(m => m.part.type === "esp32" && m.def.t === "gpio").map(m => m.def.label.split(" ")[0]))];
+      if (info.gnd) esp.push("GND"); else if (info.v3) esp.push("3V3"); else if (info.v5) esp.push("VIN 5V");
+      if (info.en) esp.push("EN");
+      const gnd = false;
+      const via = esp.length || gnd ? "" : viaText(p, q, groups);
+      if (!esp.length && !gnd && !via && q.optional) continue;
+      rows.push(`<tr><td>${esc(p.name)} <b>${esc(q.label)}</b></td><td>${esp.length ? esp.map(e => `<span class="chip esp">${esc(e)}</span>`).join("") : gnd ? '<span class="chip esp">GND</span>' : via || '<span class="empty">nicht angeschlossen</span>'}</td></tr>`);
+    }
+  }
+  h += rows.join("") + `</table>`;
+  h += `<h2 style="margin-top:16px">Alle Netze</h2>`;
+  let free = 0;
+  for (const g of used) {
+    const info = netInfo(g);
+    const name = info.gnd ? "GND" : info.v3 ? "3V3" : info.v5 ? "5V" : info.gpios.length ? info.gpios.map(m => m.def.label.split(" ")[0]).join(" + ") : "Verbindung " + (++free);
+    const shown = g.filter(m => !SYMBOLS.includes(m.part.type) && !(m.part.type === "esp32" && m.pin === "GND2"));
+    h += `<div class="net-head">${esc(name)}</div><div>${shown.map(chipHtml).join("")}</div>`;
+  }
+  el.innerHTML = h;
+}
+function viaText(p, q, groups) {
+  // über einen Widerstand zum ESP32?
+  const g = groups.find(g => g.some(m => m.part.id === p.id && m.pin === q.id));
+  for (const m of g) {
+    if (m.part.type !== "resistor" || m.part.id === p.id) continue;
+    const other = m.pin === "1" ? "2" : "1";
+    const g2 = groups.find(g => g.some(x => x.part.id === m.part.id && x.pin === other));
+    const esp = g2.filter(x => x.part.type === "esp32").map(x => x.def.label.split(" ")[0]);
+    if (esp.length) return `über ${esc(m.part.name)} → ` + esp.map(e => `<span class="chip esp">${esc(e)}</span>`).join("");
+    const i2 = netInfo(g2);
+    if (i2.gnd || i2.v3 || i2.v5) return `über ${esc(m.part.name)} → <span class="chip esp">${i2.gnd ? "GND" : i2.v3 ? "3V3" : "VIN 5V"}</span>`;
+  }
+  const others = g.filter(m => m.part.id !== p.id);
+  return others.length ? others.map(chipHtml).join("") : "";
+}
+
+// =====================================================================
+//  Prüfen
+// =====================================================================
+function gpioThrough(netOf, partId, pinId) {
+  // GPIO direkt oder über genau einen Widerstand
+  const n = netOf.get(key(partId, pinId)) || [];
+  const d = netInfo(n).gpios;
+  if (d.length) return { num: d[0].def.num, via: null };
+  for (const m of n) {
+    if (m.part.type !== "resistor" || m.part.id === partId) continue;
+    const n2 = netOf.get(key(m.part.id, m.pin === "1" ? "2" : "1")) || [];
+    const g = netInfo(n2).gpios;
+    if (g.length) return { num: g[0].def.num, via: m.part };
+  }
+  return null;
+}
+function levelThrough(netOf, partId, pinId) {
+  // "gnd", "v3", "v5" – direkt oder über einen Widerstand
+  const look = n => { const i = netInfo(n); return i.gnd ? "gnd" : i.v3 ? "v3" : i.v5 ? "v5" : null; };
+  const n = netOf.get(key(partId, pinId)) || [];
+  const d = look(n);
+  if (d) return d;
+  for (const m of n) {
+    if (m.part.type !== "resistor" || m.part.id === partId) continue;
+    const l = look(netOf.get(key(m.part.id, m.pin === "1" ? "2" : "1")) || []);
+    if (l) return l;
+  }
+  return null;
+}
+function checks() {
+  const out = [];
+  const add = (lvl, text) => out.push({ lvl, text });
+  if (!doc.parts.length) return out;
+  const esp = doc.parts.find(p => p.type === "esp32");
+  if (!esp) { add("info", "Noch kein ESP32 im Plan – links „ESP32“ einfügen."); }
+  const { groups, netOf } = nets();
+  const G = n => "GPIO" + n;
+
+  for (const g of groups) {
+    const i = netInfo(g);
+    const nonEsp = g.filter(m => m.part.type !== "esp32");
+    if (i.gnd && (i.v3 || i.v5)) add("err", `Kurzschluss! ${i.v3 ? "3V3" : "VIN 5V"} ist direkt mit GND verbunden.`);
+    if (i.v3 && i.v5) add("err", "3V3 und VIN (5V) sind direkt verbunden.");
+    if (i.gpios.length > 1) add("warn", `${i.gpios.map(m => G(m.def.num)).join(" und ")} sind direkt miteinander verbunden.`);
+    for (const gp of i.gpios) {
+      if (i.gnd || i.v3 || i.v5) add("err", `${G(gp.def.num)} hängt direkt an ${i.gnd ? "GND" : i.v3 ? "3V3" : "5V"} – das gibt einen Kurzschluss, wenn der Pin als Ausgang schaltet.`);
+      if (g.some(m => m.def.t === "spk")) add("err", `Lautsprecher/Verstärker-Ausgang direkt an ${G(gp.def.num)}! Nie direkt anschließen – immer über Verstärker oder Transistor.`);
+      if (i.en) add("warn", `${G(gp.def.num)} hängt an EN (Reset).`);
+      // mehrere Bauteile an einem GPIO (I²C-Bus darf geteilt werden)
+      const users = nonEsp.filter(m => m.part.type !== "resistor" && !SYMBOLS.includes(m.part.type));
+      const roles = new Set(users.map(m => m.def.role || m.part.type + ":" + m.part.id));
+      if (users.length > 1 && roles.size > 1) add("warn", `${G(gp.def.num)} wird von mehreren Bauteilen benutzt: ${users.map(m => m.part.name + " " + m.def.label).join(", ")}.`);
+    }
+    if (i.en && (i.gnd)) add("warn", "EN liegt an GND – der ESP32 bleibt dann im Reset.");
+  }
+  // GPIOs prüfen
+  const gpioUses = new Map();
+  for (const g of groups) {
+    const i = netInfo(g);
+    for (const gp of i.gpios) {
+      const users = g.filter(m => m.part.type !== "esp32" && !SYMBOLS.includes(m.part.type));
+      if (users.length) gpioUses.set(gp.def.num, users);
+    }
+  }
+  for (const p of doc.parts) {
+    if (p.type !== "resistor") continue;
+    for (const pin of ["1", "2"]) {
+      const g = netInfo(netOf.get(key(p.id, pin)) || []).gpios;
+      for (const gp of g) {
+        const other = netOf.get(key(p.id, pin === "1" ? "2" : "1")) || [];
+        const users = other.filter(m => m.part.type !== "esp32" && m.part.id !== p.id && !SYMBOLS.includes(m.part.type));
+        if (users.length) gpioUses.set(gp.def.num, (gpioUses.get(gp.def.num) || []).concat(users));
+      }
+    }
+  }
+  for (const [num, users] of gpioUses) {
+    const kinds = new Set(users.map(m => m.part.type));
+    const onlyInput = [34, 35, 36, 39].includes(num);
+    const needsOut = users.some(m => ["led", "piezo", "amp", "sd", "lcd", "rtc", "speaker"].includes(m.part.type));
+    if (onlyInput && needsOut) add("err", `${G(num)} kann nur lesen (Eingang). ${users.filter(m => m.part.type !== "resistor").map(m => m.part.name).join(", ")} braucht einen Ausgang – anderen GPIO nehmen.`);
+    else if (onlyInput && kinds.has("button")) add("warn", `${G(num)} hat keinen eingebauten Pull-up: zusätzlich 10 kΩ von ${G(num)} nach 3V3 einbauen.`);
+    if (num === 1 || num === 3) add("warn", `${G(num)} ist die USB-Verbindung zum PC (${num === 1 ? "TX" : "RX"}). Besser einen anderen GPIO nehmen.`);
+    if (num === 12) add("warn", "GPIO12 muss beim Start LOW sein, sonst startet der ESP32 evtl. nicht. Besser einen anderen GPIO nehmen.");
+    if (num === 2 || num === 15) add("info", `${G(num)} ist ein Boot-Pin. Funktioniert meistens, kann aber beim Hochladen stören.`);
+  }
+  // Bauteile einzeln
+  for (const p of doc.parts) {
+    const t = typeOf(p);
+    const nl = pin => netOf.get(key(p.id, pin)) || [];
+    const connected = pin => nl(pin).length > 1;
+    if (["lcd", "rtc", "sd", "amp"].includes(p.type)) {
+      for (const q of t.pins) {
+        if (q.optional || q.t === "spk") continue;
+        if (!connected(q.id)) { add("warn", `${p.name}: ${q.label} ist nicht angeschlossen.`); continue; }
+        const i = netInfo(nl(q.id));
+        if (q.t === "mgnd" && !i.gnd && !levelThrough(netOf, p.id, q.id)) add("warn", `${p.name}: GND muss an GND vom ESP32.`);
+        if (q.t === "vcc" && !(i.v3 || i.v5)) add("warn", `${p.name}: ${q.label} braucht Strom (3V3 oder VIN 5V).`);
+        if (q.t === "vcc" && i.gnd) add("err", `${p.name}: ${q.label} liegt an GND.`);
+        if (q.t === "sig" && !i.gpios.length && !gpioThrough(netOf, p.id, q.id)) add("warn", `${p.name}: ${q.label} ist mit keinem GPIO verbunden.`);
+      }
+      if (p.type === "lcd" && netInfo(nl("VCC")).v3) add("info", `${p.name}: Die meisten LCDs brauchen 5 V (VIN) für guten Kontrast.`);
+      if (p.type === "rtc" && p.props.chip === "DS1307" && netInfo(nl("VCC")).v5) add("warn", `${p.name}: DS1307 an 5 V zieht SDA/SCL oft auf 5 V – besser DS3231 an 3V3.`);
+      if (p.type === "amp" && (!connected("OUTP") || !connected("OUTN"))) add("warn", `${p.name}: Lautsprecher an + und − anschließen.`);
+    }
+    if (p.type === "led") {
+      const ga = gpioThrough(netOf, p.id, "A"), gk = gpioThrough(netOf, p.id, "K");
+      const la = levelThrough(netOf, p.id, "A"), lk = levelThrough(netOf, p.id, "K");
+      const driveA = netInfo(nl("A")).gpios.length || netInfo(nl("A")).v3 || netInfo(nl("A")).v5;
+      const driveK = netInfo(nl("K")).gpios.length || netInfo(nl("K")).gnd;
+      if (driveA && driveK) add("err", `${p.name}: Vorwiderstand fehlt! Zwischen GPIO und LED gehört ein Widerstand (220–330 Ω), sonst geht die LED oder der ESP32 kaputt.`);
+      if (la === "gnd" || lk === "v3" || lk === "v5") add("err", `${p.name}: LED ist falsch herum. + (langes Bein) Richtung GPIO/3V3, − (kurzes Bein) Richtung GND.`);
+      else if (!connected("A") || !connected("K")) add("warn", `${p.name}: beide Beine anschließen.`);
+      else if (!ga && !gk) add("info", `${p.name}: hängt an keinem GPIO – sie kann nicht geschaltet werden.`);
+    }
+    if (p.type === "button") {
+      const n1 = netInfo(nl("1")), n2 = netInfo(nl("2"));
+      const g = n1.gpios.length || n2.gpios.length;
+      const lvl = n1.gnd || n2.gnd || n1.v3 || n2.v3;
+      if (!connected("1") && !connected("2")) add("warn", `${p.name}: nicht angeschlossen.`);
+      else if (!g) add("warn", `${p.name}: Ein Pin muss an einen GPIO.`);
+      else if (!lvl) add("warn", `${p.name}: Der andere Pin muss an GND (oder 3V3).`);
+      if (n1.v5 || n2.v5) add("err", `${p.name}: Taster an 5V – der ESP32 verträgt an GPIOs nur 3,3 V.`);
+    }
+    if (p.type === "piezo") {
+      if (!gpioThrough(netOf, p.id, "P")) add("warn", `${p.name}: + an einen GPIO anschließen.`);
+      if (!netInfo(nl("N")).gnd) add("warn", `${p.name}: − an GND anschließen.`);
+    }
+    if (p.type === "speaker") {
+      const amp = [...nl("P"), ...nl("N")].some(m => m.part.type === "amp");
+      if (!amp && connected("P")) add("warn", `${p.name}: Lautsprecher an den Verstärker (+/−) anschließen, nicht an den ESP32.`);
+      if (!connected("P") && !connected("N")) add("warn", `${p.name}: nicht angeschlossen – an + und − vom Verstärker.`);
+    }
+  }
+  // Tasten-Funktionen doppelt?
+  const funcs = {};
+  for (const p of doc.parts) if (p.type === "button" && p.props.func) (funcs[p.props.func] = funcs[p.props.func] || []).push(p.name);
+  for (const f in funcs) if (funcs[f].length > 1) add("warn", `Mehrere Taster haben die Funktion ${BUTTON_FUNCS.find(x => x[0] === f)[1]}: ${funcs[f].join(", ")}.`);
+  if (doc.parts.filter(p => p.type === "lcd").length > 1) add("info", "Mehrere LCDs: lcdlib steuert ein LCD. Zweites LCD nur mit anderer Adresse.");
+  // doppelte Meldungen entfernen
+  const seen = new Set();
+  return out.filter(m => !seen.has(m.text) && seen.add(m.text));
+}
+function renderChecks(res) {
+  const el = $("#tab-check");
+  if (!doc.parts.length) { el.innerHTML = `<p class="empty">Noch nichts zu prüfen.</p>`; return; }
+  const order = { err: 0, warn: 1, info: 2 };
+  res = res.slice().sort((a, b) => order[a.lvl] - order[b.lvl]);
+  const icon = { err: "⛔", warn: "⚠️", info: "ℹ️" };
+  let h = res.filter(m => m.lvl !== "info").length ? "" : `<div class="msg ok">✔ Keine Fehler gefunden.</div>`;
+  h += res.map(m => `<div class="msg ${m.lvl}">${icon[m.lvl]} ${esc(m.text)}</div>`).join("");
+  h += `<p class="pal-hint">Die Prüfung hilft bei typischen Fehlern, ersetzt aber keinen Blick auf das echte Datenblatt.</p>`;
+  el.innerHTML = h;
+}
+
+// =====================================================================
+//  Code erzeugen
+// =====================================================================
+function slug(s) {
+  return String(s).toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+    .replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").replace(/^(\d)/, "_$1") || "taste";
+}
+function makeCode() {
+  const { netOf } = nets();
+  const lines = [];
+  const notes = [];
+  const gp = (p, pin) => { const r = gpioThrough(netOf, p.id, pin); return r ? r.num : null; };
+  const lcd = doc.parts.find(p => p.type === "lcd");
+  lines.push("import lcdlib");
+  let lcdPins = null;
+  if (lcd) {
+    const sda = gp(lcd, "SDA"), scl = gp(lcd, "SCL");
+    const [c, r] = (lcd.props.size || "20x4").split("x");
+    if (sda != null && scl != null) {
+      lcdPins = [sda, scl];
+      lines.push("", `lcdlib.init(cols=${c}, rows=${r}, address=${lcd.props.addr || "0x27"}, sda=${sda}, scl=${scl})`);
+    } else {
+      lines.push("", `lcdlib.init(cols=${c}, rows=${r}, address=${lcd.props.addr || "0x27"})   # SDA/SCL im Plan noch nicht an GPIO`);
+    }
+  }
+  // Taster
+  const btn = [];
+  let pull = null;
+  for (const p of doc.parts.filter(p => p.type === "button")) {
+    const n1 = netInfo(netOf.get(key(p.id, "1")) || []), n2 = netInfo(netOf.get(key(p.id, "2")) || []);
+    const g = (n1.gpios[0] || n2.gpios[0]);
+    if (!g) continue;
+    const name = p.props.func || slug(p.name);
+    if (btn.some(b => b[0] === name)) continue;
+    btn.push([name, g.def.num]);
+    if (n1.v3 || n2.v3) pull = "down";
+  }
+  if (btn.length) {
+    const order = ["up", "down", "left", "right", "ok"];
+    btn.sort((a, b) => (order.indexOf(a[0]) + 1 || 99) - (order.indexOf(b[0]) + 1 || 99));
+    lines.push(`lcdlib.buttons(${btn.map(([n, g]) => `${n}=${g}`).join(", ")}${pull ? `, pull="${pull}"` : ""})`);
+  }
+  // Uhrzeitmodul
+  const rtc = doc.parts.find(p => p.type === "rtc");
+  if (rtc) {
+    const sda = gp(rtc, "SDA"), scl = gp(rtc, "SCL");
+    const chip = rtc.props.chip && rtc.props.chip !== "DS3231" ? `chip="${rtc.props.chip}"` : "";
+    lines.push("", "from lcdlib import rtc");
+    if (lcdPins && sda === lcdPins[0] && scl === lcdPins[1]) lines.push(`rtc.init(${chip})            # gleicher I²C-Bus wie das LCD`);
+    else if (sda != null && scl != null) lines.push(`rtc.init(sda=${sda}, scl=${scl}${chip ? ", " + chip : ""})`);
+    else lines.push(`rtc.init(${chip})   # SDA/SCL im Plan noch nicht an GPIO`);
+  }
+  // SD-Karte
+  const sd = doc.parts.find(p => p.type === "sd");
+  if (sd) {
+    const v = ["SCK", "MISO", "MOSI", "CS"].map(k => [k.toLowerCase(), gp(sd, k)]);
+    lines.push("", "from lcdlib import sd");
+    if (v.every(([, g]) => g != null)) lines.push(`sd.init(${v.map(([k, g]) => `${k}=${g}`).join(", ")})`);
+    else lines.push(`sd.init(${v.filter(([, g]) => g != null).map(([k, g]) => `${k}=${g}`).join(", ")})   # nicht alle SD-Pins angeschlossen`);
+  }
+  // Ton
+  const amp = doc.parts.find(p => p.type === "amp");
+  const piezo = doc.parts.find(p => p.type === "piezo");
+  if (amp) {
+    const b = gp(amp, "BCLK"), l = gp(amp, "LRC"), d = gp(amp, "DIN");
+    lines.push("", "from lcdlib import sound");
+    lines.push(b != null && l != null && d != null ? `sound.init(bclk=${b}, lrc=${l}, din=${d})` : `sound.init(bclk=14, lrc=13, din=4)   # Pins im Plan noch nicht fertig`);
+  } else if (piezo) {
+    const g = gp(piezo, "P");
+    lines.push("", "from lcdlib import sound");
+    lines.push(g != null ? `sound.init(pin=${g})` : `sound.init(pin=4)   # Piezo im Plan noch nicht an GPIO`);
+  } else if (doc.parts.some(p => p.type === "speaker")) {
+    notes.push("# Lautsprecher: braucht einen Verstärker (MAX98357A) – siehe docs/HARDWARE.md");
+  }
+  // LEDs
+  const leds = [];
+  for (const p of doc.parts.filter(p => p.type === "led")) {
+    const a = gpioThrough(netOf, p.id, "A"), k = gpioThrough(netOf, p.id, "K");
+    if (a) leds.push([slug(p.name), a.num, false]);
+    else if (k) leds.push([slug(p.name), k.num, true]);
+  }
+  if (leds.length) {
+    lines.push("", "from machine import Pin");
+    for (const [n, g, low] of leds) lines.push(`${n} = Pin(${g}, Pin.OUT)${low ? "   # leuchtet bei " + n + ".value(0)" : "   # " + n + ".value(1) = an, " + n + ".value(0) = aus"}`);
+  }
+  if (lcd) lines.push("", `lcdlib.print_at(0, 0, "SCHALTPLAN OK")`);
+  if (notes.length) lines.push("", ...notes);
+  return lines.join("\n");
+}
+function renderCode() {
+  const el = $("#tab-code");
+  if (!doc.parts.some(p => p.type !== "esp32" && !SYMBOLS.includes(p.type))) { el.innerHTML = `<p class="empty">Erst Bauteile einfügen und an den ESP32 anschließen.</p>`; return; }
+  const code = makeCode();
+  el.innerHTML = `<h2>Passender lcdlib-Code</h2><pre class="code" id="code-out">${esc(code)}</pre>
+    <div class="row"><button class="primary" id="btn-copy">Code kopieren</button></div>
+    <p class="pal-hint">In Thonny in eine neue Datei einfügen und auf dem ESP32 starten. Die Pins kommen direkt aus deinem Schaltplan.</p>`;
+  $("#btn-copy").onclick = async () => {
+    try { await navigator.clipboard.writeText(code); $("#btn-copy").textContent = "✔ Kopiert"; }
+    catch (e) { const r = document.createRange(); r.selectNodeContents($("#code-out")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand("copy"); $("#btn-copy").textContent = "✔ Kopiert"; }
+    setTimeout(() => { const b = $("#btn-copy"); if (b) b.textContent = "Code kopieren"; }, 1500);
+  };
+}
+
+// =====================================================================
+//  Beispiel: Reax-Test (Pins wie docs/HARDWARE.md)
+// =====================================================================
+function loadExample() {
+  if (doc.parts.length && !confirm("Den aktuellen Plan durch das Beispiel ersetzen?")) return;
+  commit();
+  doc = { parts: [], wires: [], next: 1 };
+  const E = addPart("esp32", 420, 100);
+  const W = (a, ap, b, bp, m) => addWire({ p: a.id, pin: ap }, { p: b.id, pin: bp }, m == null ? {} : { m });
+  // Versorgungs-Symbol mit Pin nach rechts (rot 90 = GND, rot 270 = 3V3/5V)
+  const sym = (type, pinX, pinY) => addPart(type, pinX - 40, pinY - 10, { r: type === "gnd" ? 90 : 270 });
+  // ... und mit Pin nach links
+  const symL = (type, pinX, pinY) => addPart(type, pinX + 20, pinY - 10, { r: type === "gnd" ? 270 : 90 });
+  // fünf Taster links, jeder gegen GND
+  [["up", "GPIO32"], ["down", "GPIO33"], ["left", "GPIO25"], ["right", "GPIO26"], ["ok", "GPIO27"]].forEach(([f, pin], i) => {
+    const b = addPart("button", 220, 100 + i * 50, { props: { func: f } });
+    W(b, "2", E, pin);
+    const g = addPart("gnd", 150, 140 + i * 50);
+    W(b, "1", g, "G");
+  });
+  // I2S-Verstärker + Lautsprecher links unten
+  const amp = addPart("amp", 210, 410);
+  const ls = addPart("speaker", 50, 460);
+  W(amp, "LRC", E, "GPIO13"); W(amp, "BCLK", E, "GPIO14"); W(amp, "DIN", E, "GPIO4", 600);
+  W(amp, "GND", symL("gnd", 370, 530), "G");
+  W(amp, "VIN", symL("v5", 370, 550), "V");
+  W(ls, "P", amp, "OUTP"); W(ls, "N", amp, "OUTN");
+  // LCD, Uhrzeitmodul, SD-Karte rechts
+  const lcd = addPart("lcd", 800, 60), rtc = addPart("rtc", 800, 200), sd = addPart("sd", 800, 360);
+  for (const [mod, gy, vy, v] of [[lcd, 80, 100, "v5"], [rtc, 220, 240, "v3"], [sd, 380, 400, "v3"]]) {
+    W(mod, "GND", sym("gnd", 770, gy), "G");
+    W(mod, "VCC", sym(v, 770, vy), "V");
+  }
+  W(lcd, "SDA", E, "GPIO21", 690); W(lcd, "SCL", E, "GPIO22", 700);
+  W(rtc, "SDA", E, "GPIO21", 690); W(rtc, "SCL", E, "GPIO22", 700);
+  W(sd, "CS", E, "GPIO5", 640); W(sd, "SCK", E, "GPIO18", 650);
+  W(sd, "MISO", E, "GPIO19", 660); W(sd, "MOSI", E, "GPIO23", 670);
+  // Reaktions-LED mit Vorwiderstand
+  const r = addPart("resistor", 680, 550, { props: { value: "220 Ω" } });
+  const led = addPart("led", 780, 550, { props: { color: "rot" } });
+  W(r, "1", E, "GPIO16", 620); W(r, "2", led, "A");
+  W(led, "K", symL("gnd", 850, 560), "G");
+  sel = null; pending = null;
+  changed();
+  fit();
+}
+
+// =====================================================================
+//  Speichern / Laden / Export
+// =====================================================================
+function download(name, data, type) {
+  const blob = data instanceof Blob ? data : new Blob([data], { type });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function exportSvgText() {
+  const keepSel = sel, keepPend = pending;
+  sel = null; pending = null; render();
+  const b = contentBox() || { x1: 0, y1: 0, x2: 400, y2: 300 };
+  const pad = 30;
+  const w = b.x2 - b.x1 + 2 * pad, h = b.y2 - b.y1 + 2 * pad;
+  const clone = svg.cloneNode(true);
+  clone.querySelector("#grid-bg").remove();
+  clone.querySelector("defs").remove();
+  clone.querySelectorAll("[style]").forEach(e => e.removeAttribute("style"));
+  clone.querySelectorAll("title").forEach(e => e.remove());
+  clone.querySelectorAll('[fill="transparent"]').forEach(e => e.remove());
+  clone.querySelectorAll('[stroke="transparent"]').forEach(e => e.remove());
+  clone.setAttribute("viewBox", `${b.x1 - pad} ${b.y1 - pad} ${w} ${h}`);
+  clone.setAttribute("width", w); clone.setAttribute("height", h);
+  clone.removeAttribute("id"); clone.removeAttribute("aria-label");
+  const bg = document.createElementNS(SVGNS, "rect");
+  Object.entries({ x: b.x1 - pad, y: b.y1 - pad, width: w, height: h, fill: "#ffffff" }).forEach(([k, v]) => bg.setAttribute(k, v));
+  clone.insertBefore(bg, clone.firstChild);
+  sel = keepSel; pending = keepPend; render();
+  return { text: '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone), w, h };
+}
+$("#btn-svg").onclick = () => { if (!doc.parts.length) return alert("Der Plan ist leer."); download("schaltplan.svg", exportSvgText().text, "image/svg+xml"); };
+$("#btn-png").onclick = () => {
+  if (!doc.parts.length) return alert("Der Plan ist leer.");
+  const { text, w, h } = exportSvgText();
+  const img = new Image();
+  const scale = 2;
+  img.onload = () => {
+    const c = document.createElement("canvas");
+    c.width = w * scale; c.height = h * scale;
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(img, 0, 0, c.width, c.height);
+    c.toBlob(bl => download("schaltplan.png", bl), "image/png");
+  };
+  img.onerror = () => alert("Bild konnte nicht erzeugt werden – bitte SVG nehmen.");
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(text);
+};
+$("#btn-print").onclick = () => { sel = null; pending = null; render(); fit(); setTimeout(() => window.print(), 50); };
+$("#btn-save").onclick = () => download("schaltplan.json", JSON.stringify({ app: "lcdlib-schaltplan", version: 1, ...doc }, null, 1), "application/json");
+$("#btn-load").onclick = () => $("#file-in").click();
+$("#file-in").onchange = ev => {
+  const f = ev.target.files[0];
+  if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const d = JSON.parse(rd.result);
+      if (!Array.isArray(d.parts) || !Array.isArray(d.wires)) throw new Error("keine Schaltplan-Datei");
+      const parts = d.parts.filter(p => TYPES[p.type]);
+      commit();
+      doc = { parts, wires: d.wires.filter(w => parts.some(p => p.id === w.a.p) && parts.some(p => p.id === w.b.p)), next: d.next || 1 };
+      doc.next = Math.max(doc.next, ...doc.parts.map(p => +p.id.slice(1) + 1), ...doc.wires.map(w => +w.id.slice(1) + 1), 1);
+      sel = null; pending = null;
+      changed(); fit();
+    } catch (e) { alert("Datei konnte nicht geöffnet werden: " + e.message); }
+  };
+  rd.readAsText(f);
+  ev.target.value = "";
+};
+$("#btn-new").onclick = () => {
+  if (doc.parts.length && !confirm("Neuen leeren Plan anfangen? (Rückgängig mit Strg+Z möglich)")) return;
+  commit(); doc = { parts: [], wires: [], next: 1 }; sel = null; pending = null; changed(); view = { x: -40, y: -40, s: 1 }; applyView();
+};
+$("#btn-example").onclick = loadExample;
+$("#btn-undo").onclick = doUndo;
+$("#btn-redo").onclick = doRedo;
+$("#z-in").onclick = () => zoomAt(1.25);
+$("#z-out").onclick = () => zoomAt(1 / 1.25);
+$("#z-fit").onclick = fit;
+
+// Palette
+(function buildPalette() {
+  const list = $("#pal-list");
+  for (const type of PALETTE) {
+    const t = TYPES[type];
+    const b = document.createElement("button");
+    b.className = "pal-item";
+    b.title = t.title + " einfügen";
+    const pv = { esp32: [0, 0, 120, 320], lcd: [-20, 0, 240, 100] }[type];
+    const fake = { id: "x", type, r: 0, props: { ...(t.props || {}) } };
+    let inner = t.pins.map(q => L(q.x, q.y, q.x - DIRS[q.side][0] * PIN_LEN, q.y - DIRS[q.side][1] * PIN_LEN)).join("") + t.draw(fake, t);
+    inner = inner.replace(/<text[^>]*>[^<]*<\/text>/g, "");       // Vorschau ohne Schrift
+    const vb = pv || (() => { const bx = partBox({ ...fake, x: 0, y: 0 }); return [bx.x1 - 2, Math.min(bx.y1, -8) - 2, bx.x2 - bx.x1 + 4, Math.max(bx.y2, t.h + 2) - Math.min(bx.y1, -8) + 4]; })();
+    b.innerHTML = `<svg width="38" height="28" viewBox="${vb.join(" ")}" preserveAspectRatio="xMidYMid meet">${inner}</svg><span>${esc(t.title)}</span>`;
+    b.onclick = () => insertPart(type);
+    list.appendChild(b);
+  }
+})();
+
+// Start: gemerkten Plan laden
+(function start() {
+  try {
+    const s = localStorage.getItem(STORE_KEY);
+    if (s) { const d = JSON.parse(s); if (Array.isArray(d.parts)) doc = { parts: d.parts.filter(p => TYPES[p.type]), wires: d.wires || [], next: d.next || 1 }; }
+  } catch (e) { /* nichts gemerkt */ }
+  render(); refreshSide(); updateButtons();
+  requestAnimationFrame(() => { if (doc.parts.length) fit(); else applyView(); });
+})();
+</script>
+</body>
+</html>

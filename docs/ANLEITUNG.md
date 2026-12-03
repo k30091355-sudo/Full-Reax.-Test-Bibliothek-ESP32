@@ -158,6 +158,10 @@ für die Standard-Pins:
 
 Jeder Taster kommt mit dem anderen Bein an **GND**.
 
+> **Tipp:** Im Projektordner liegt **`schaltplan\Schaltplan-Maker.html`**.
+> Doppelklicken, oben auf **„Beispiel: Reax-Test“** klicken – dann siehst
+> du den ganzen Aufbau als Schaltplan. Mehr dazu: [SCHALTPLAN.md](SCHALTPLAN.md).
+
 ---
 
 ### Schritt 8: ESP32 anschließen
