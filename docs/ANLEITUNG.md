@@ -216,7 +216,8 @@ Thonny startet Programme zuerst am PC. So stellst du es auf den ESP32 um:
 Im Fenster **„Thonny Extras“** auf den Reiter **„Interpreter“**:
 
 1. Oben **„MicroPython (ESP32)“** wählen.
-2. Bei „Port oder WebREPL“ deinen ESP32 wählen (der Name aus Schritt 8).
+2. Bei „Port oder WebREPL“ deinen ESP32 wählen – mit der COM-Nummer aus
+   Schritt 8, z. B. **„CP2102 USB to UART Bridge Controller (COM3)“**.
    „Versuche den Port automatisch zu erkennen“ geht meistens auch.
 3. **Noch nicht OK klicken** – zuerst Schritt 10.
 
@@ -256,6 +257,8 @@ es losgeht:
 ### Schritt 11: Prüfen, ob Thonny mit dem ESP32 verbunden ist
 
 Unten in der **„Kommandozeile“** steht jetzt `MicroPython v1.…` und `>>>`.
+Ganz unten rechts steht z. B. **„MicroPython (ESP32) • CP2102 USB to UART
+Bridge Controller @ COM3“**.
 Dort `print("Hallo")` eintippen und **Enter** drücken – der ESP32 antwortet
 `Hallo`.
 
@@ -275,9 +278,13 @@ sich neu. Hilft das nicht: USB-Stecker kurz ziehen, wieder einstecken, STOP.
 Die Bibliothek `lcdlib` enthält alle Befehle für LCD, Tasten, Menüs,
 Tastaturen und so weiter. Sie muss einmal auf den ESP32.
 
-1. Im Menü **„Ansicht“** → **„Dateien“** anklicken. Links erscheinen zwei
-   Bereiche: oben **„Dieser Computer“** (dein PC), unten **„MicroPython
-   device“** (der ESP32).
+1. Oben im Menü auf **„Ansicht“** klicken und dann **„Dateien“** anklicken
+   (dritte Zeile, nach „Assistent“ und „Ausnahme“).
+
+   ![Thonny: Menü Ansicht → Dateien](bilder/35a_thonny_ansicht.svg)
+
+   Links erscheinen zwei Bereiche: oben **„Dieser Computer“** (dein PC),
+   unten **„MicroPython device“** (der ESP32).
 2. Oben bei „Dieser Computer“ zum **Projektordner** gehen: Ordner doppelt
    anklicken öffnet sie; ein Klick auf den Pfad darüber springt zurück.
 3. **`lcdlib`** mit der **rechten** Maustaste anklicken → **„Upload nach /“**.

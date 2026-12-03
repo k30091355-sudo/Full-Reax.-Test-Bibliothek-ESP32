@@ -709,7 +709,7 @@ THONNY_MENU = ["Datei", "Bearbeiten", "Ansicht", "Ausführen", "Werkzeuge", "Hil
 
 
 def thonny(p, x, y, w, h, title="Thonny", files=None, device=None, editor=None, tab=None,
-           shell=None, status="MicroPython (ESP32) • CP210x (COM3)",
+           shell=None, status="MicroPython (ESP32)  •  CP2102 USB to UART Bridge Controller @ COM3",
            folder="...\\Full-Reax.-Test-Bibliothek-ESP32-main"):
     """Thonny-Hauptfenster. Gibt Koordinaten wichtiger Stellen zurück."""
     pos = {}
@@ -874,7 +874,7 @@ def bild_thonny():
     p.badge(590, top + 115, 1)
     p.text(110, top + 162, "Port oder WebREPL", 14)
     p.rect(110, top + 172, 460, 30, fill="#fff", stroke="#8a8a8a", r=4)
-    p.text(120, top + 192, "Silicon Labs CP210x USB to UART Bridge (COM3)", 14)
+    p.text(120, top + 192, "CP2102 USB to UART Bridge Controller (COM3)", 14)
     p.badge(590, top + 187, 2)
     p.text(110, top + 240, "MicroPython installieren oder aktualisieren (esptool)", 13, BLUE)
     p.text(110, top + 262, "(nur beim ersten Mal nötig – siehe nächster Schritt)", 12, "#777")
@@ -888,7 +888,7 @@ def bild_thonny():
 def bild_thonny_esptool():
     p = Pic(760, 420, "Thonny: MicroPython auf den ESP32 installieren")
     top = p.window(110, 16, 540, 390, "Install MicroPython (esptool)")
-    fields = [("Target port", "Silicon Labs CP210x USB to UART Bridge (COM3)"),
+    fields = [("Target port", "CP2102 USB to UART Bridge Controller (COM3)"),
               ("MicroPython family", "ESP32"),
               ("variant", "Espressif • ESP32 / WROOM"),
               ("version", "1.xx.x")]
@@ -916,13 +916,54 @@ def bild_thonny_verbunden():
         ("Hallo", GREEN),
         ">>> "])
     sx, sy = pos["status"]
-    p.ring(sx - 266, sy - 17, 272, 24)
+    p.ring(sx - 432, sy - 17, 438, 24)
     p.note(380, 90, 340, ["So sieht es richtig aus:", "unten „MicroPython v1…“ und „>>>“,",
-                          "unten rechts MicroPython (ESP32)."], GREEN)
+                          "unten rechts MicroPython (ESP32) … @ COM3."], GREEN)
     return p.save("34_thonny_verbunden.svg")
 
 
 PROJEKT_THONNY = ["docs", "examples", "lcdlib", "pc", "tools", "README.md"]
+
+
+THONNY_ANSICHT = ["Assistent", "Ausnahme", "Dateien", "Gliederung", "Heap", "Hilfe",
+                  "✔ Kommandozeile", "Notizen", "Objektinspektor", "Programmbaum", "Stack",
+                  "ToDo", "Variablen", None, "Programm-Argumente", "Drucken", None,
+                  "Schrift vergrößern|Ctrl++", "Schrift verkleinern|Ctrl+-", None,
+                  "Den Cursor im Editor aktivieren|Alt+E", "Den Cursor der Shell aktivieren|Alt+S"]
+
+
+def bild_thonny_ansicht():
+    p = Pic(760, 640, "Thonny: Menü Ansicht → Dateien")
+    pos = thonny(p, 20, 16, 720, 610, editor=[""], shell=[">>> "])
+    mx, my = pos["menu_Ansicht"]
+    p.ring(mx - 6, my - 16, 66, 22)
+    p.badge(mx + 26, my - 30, 1)
+    x0, y0 = mx - 8, my + 8
+    p.rect(x0, y0, 390, 22 + 24 * len(THONNY_ANSICHT) - 40, fill="#f9f9f9", stroke="#b8c0c8", r=2)
+    yy = y0 + 22
+    for item in THONNY_ANSICHT:
+        if item is None:
+            p.line(x0 + 4, yy - 8, x0 + 386, yy - 8, "#c8c8c8")
+            yy += 10
+            continue
+        label, _, key = item.partition("|")
+        if label.startswith("✔ "):
+            p.text(x0 + 12, yy, "✔", 13)
+            label = label[2:]
+        p.text(x0 + 32, yy, label, 14, weight="bold" if label == "Dateien" else "normal")
+        if key:
+            p.text(x0 + 380, yy, key, 13, anchor="end")
+        if label == "Dateien":
+            p.ring(x0 + 4, yy - 17, 180, 24)
+            p.badge(x0 + 198, yy - 5, 2)
+            p.cursor(x0 + 120, yy - 6, click=True)
+        yy += 24
+    p.note(430, 250, 300, ["1  oben auf „Ansicht“ klicken",
+                           "2  „Dateien“ anklicken (3. Zeile)",
+                           "",
+                           "Den Haken bei „Kommandozeile“",
+                           "nicht wegklicken."])
+    return p.save("35a_thonny_ansicht.svg")
 
 
 def bild_thonny_upload():
@@ -1041,7 +1082,7 @@ ALLE = [bild_legende, bild_cmd_oeffnen, bild_python_download, bild_python_instal
         bild_esp32_boot, bild_flashen, bild_install_bat, bild_lcd, bild_editor,
         bild_empfaenger, bild_firewall, bild_excel, bild_thonny_download, bild_thonny_erststart,
         bild_thonny_menue, bild_thonny, bild_thonny_esptool, bild_thonny_verbunden,
-        bild_thonny_upload, bild_thonny_upload_fertig, bild_thonny_starten, bild_thonny_scanner,
+        bild_thonny_ansicht, bild_thonny_upload, bild_thonny_upload_fertig, bild_thonny_starten, bild_thonny_scanner,
         bild_thonny_speichern]
 
 
