@@ -171,9 +171,33 @@ def test_menu_on_16x2(rig):
     rig.keys(lambda: shots.append(rig.screen()), "down", "down",
              lambda: shots.append(rig.screen()), "ok")
     assert m.run() == "SPIELE"
-    assert shots[0][0].startswith("→EINSTELLUNGEN")
-    assert shots[0][1].startswith(" SENSOREN")
+    # Titel angegeben -> Überschrift auch auf 16x2
+    assert "HAUPTMENÜ" in shots[0][0]
+    assert shots[0][1].startswith("→EINSTELLUNGEN")
     assert shots[1][1].startswith("→SPIELE")
+
+
+@pytest.mark.lcd(16, 2)
+def test_menu_without_title_on_16x2(rig):
+    m = lcdlib.Menu()
+    for n in ("EINS", "ZWEI", "DREI"):
+        m.add(n)
+    shots = []
+    rig.keys(lambda: shots.append(rig.screen()), "ok")
+    assert m.run() == "EINS"
+    assert shots[0][0].startswith("→EINS")
+    assert shots[0][1].startswith(" ZWEI")
+
+
+def test_menu_title_only_when_given(rig):
+    for title, first in (("HAUPTMENÜ", "HAUPTMENÜ"), ("", "→A")):
+        m = lcdlib.Menu(title)
+        m.add("A")
+        m.add("B")
+        shots = []
+        rig.keys(lambda: shots.append(rig.screen()), "ok")
+        m.run()
+        assert first in shots[0][0]
 
 
 def test_block_cursor_style(rig):

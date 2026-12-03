@@ -99,7 +99,7 @@ class MenuItem:
 
 
 class Menu(Screen):
-    def __init__(self, title="MENÜ", items=None, mode="scroll", show_title=None,
+    def __init__(self, title="", items=None, mode="scroll", show_title=None,
                  cursor="arrow", wrap=True, back_item="ZURÜCK", align="left",
                  refresh_ms=0, scroll_marks=True, exit_on_left=False):
         Screen.__init__(self)
@@ -108,7 +108,7 @@ class Menu(Screen):
         self.index = 0
         self.top = 0
         self.mode = mode                # "scroll" oder "page"
-        self.show_title = show_title    # None = automatisch (an bei ≥ 4 Zeilen)
+        self.show_title = show_title    # None = automatisch (an, wenn Titel angegeben)
         self.cursor_style = cursor      # "arrow", "block", "custom:<zeichen>"
         self.wrap = wrap                # am Ende wieder oben anfangen
         self.back_item = back_item      # Text des Zurück-Eintrags (None = keiner)
@@ -272,7 +272,7 @@ class Menu(Screen):
 
     def set_show_title(self, on):
         """Überschrift zeigen (True), weglassen (False) oder automatisch
-        (None: an bei 4 Zeilen, aus bei 2 Zeilen). Ohne Überschrift zeigt
+        (None: an, wenn ein Titel angegeben ist). Ohne Überschrift zeigt
         schon die erste Zeile Menüpunkte."""
         self.show_title = on if on is None else bool(on)
         self.refresh()
@@ -318,7 +318,7 @@ class Menu(Screen):
     def _layout(self, lcd):
         title = self.show_title
         if title is None:
-            title = lcd.rows >= 4
+            title = True                # Überschrift nur, wenn angegeben
         if not self.title:
             title = False
         first = 1 if title else 0

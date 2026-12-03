@@ -287,7 +287,7 @@ Schlafmodus filtert `_filter()` den nächsten Tastendruck heraus, weckt mit
 das Aufwecken nie versehentlich eine Menüfunktion aus.
 
 ### `menus/menu.py`
-`Menu` zeigt Einträge (`MenuItem`) mit Titelzeile. Ein Eintrag kann eine
+`Menu` zeigt Einträge (`MenuItem`), mit Titelzeile nur wenn ein Titel angegeben ist. Ein Eintrag kann eine
 Funktion, ein Untermenü oder ein Wert sein; Untermenüs bekommen
 automatisch „ZURÜCK“. **Werte im Menü** (`add_toggle`, `add_list`,
 `add_range`) sind normale `MenuItem`s mit `edit`-Art, aktuellem Wert in

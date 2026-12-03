@@ -121,7 +121,7 @@ menu = lcdlib.Menu("HAUPTMENÜ", mode="scroll", show_title=None, cursor="arrow",
 
 | Befehl | Aufgabe |
 |---|---|
-| `Menu(titel, ...)` | Neues Menü |
+| `Menu(titel, ...)` | Neues Menü. Mit `titel` gibt es eine Überschrift, ohne (`Menu()`) sind alle Zeilen Menüpunkte |
 | `menu.add(name, ziel=None, symbol=None, status=None, enabled=True, value=None, at=None)` | Menüpunkt. `ziel`: Funktion, Untermenü, Seite oder `None` (dann gibt `run()` den Namen/`value` zurück) |
 | `menu.remove(name_oder_nr)` | Menüpunkt entfernen |
 | `menu.clear()` | Menü leeren |
@@ -137,7 +137,7 @@ menu = lcdlib.Menu("HAUPTMENÜ", mode="scroll", show_title=None, cursor="arrow",
 | `menu.set_cursor(name_oder_nr)` | Auswahl setzen |
 | `menu.get_selected()` | Ausgewählter Eintrag |
 | `menu.set_title(text)` | Titel ändern |
-| `menu.set_show_title(True/False/None)` | Überschrift zeigen / weglassen / automatisch. Ohne Überschrift stehen schon in der **ersten Zeile** Menüpunkte |
+| `menu.set_show_title(True/False/None)` | Überschrift zeigen / weglassen / automatisch (an, wenn ein Titel angegeben ist). Ohne Überschrift stehen schon in der **ersten Zeile** Menüpunkte |
 | `menu.set_mode("scroll"/"page")` | Scroll- oder Seitenmodus |
 | `menu.refresh()` | Neu zeichnen |
 | `menu.on_event(ereignis, funktion)` | `"select"`, `"enter"`, `"back"`, `"change"`, `"page_change"` |
@@ -153,13 +153,17 @@ menu = lcdlib.Menu("HAUPTMENÜ", mode="scroll", show_title=None, cursor="arrow",
 - Steht die Auswahl auf einem Wert (`add_toggle/list/range`), ändern ←/→ den Wert
   (statt zurück/öffnen). `on_change(neuer_wert)` wird bei jeder Änderung aufgerufen.
 - Eine Menüfunktion, die `lcdlib.EXIT` zurückgibt, schließt das Menü.
-- Titel: automatisch an bei 4 Zeilen, aus bei 2 Zeilen. `show_title=False` (oder
-  `menu.set_show_title(False)`) = **ohne Überschrift**: Die erste Zeile ist dann
-  schon ein Menüpunkt, auf 20x4 passen 4 statt 3 Punkte auf den Bildschirm.
+- Überschrift: Wird ein Titel angegeben, steht er in der ersten Zeile.
+  Ohne Titel ist die erste Zeile schon ein Menüpunkt (auf 20x4 passen dann
+  4 statt 3 Punkte auf den Bildschirm):
 
   ```python
-  menu = lcdlib.Menu("HAUPTMENÜ", show_title=False)
+  menu = lcdlib.Menu("HAUPTMENÜ")   # mit Überschrift
+  menu = lcdlib.Menu()              # ohne Überschrift
   ```
+
+  Titel angeben, aber trotzdem nicht anzeigen:
+  `show_title=False` oder `menu.set_show_title(False)`.
 - Cursorarten: `"arrow"` (→), `"block"` (blinkender Block), `"custom:*"` (eigenes Zeichen).
 
 ---

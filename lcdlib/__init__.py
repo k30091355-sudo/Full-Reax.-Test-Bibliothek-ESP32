@@ -389,7 +389,7 @@ def reinit():
 
 # ============================================================ Menüs & Co.
 # (Fabrikfunktionen: Module werden erst bei Bedarf geladen)
-def Menu(title="MENÜ", *args, **kw):
+def Menu(title="", *args, **kw):
     from .menus.menu import Menu as _M
     return _M(title, *args, **kw)
 
