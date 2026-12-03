@@ -710,7 +710,7 @@ THONNY_MENU = ["Datei", "Bearbeiten", "Ansicht", "Ausführen", "Werkzeuge", "Hil
 
 def thonny(p, x, y, w, h, title="Thonny", files=None, device=None, editor=None, tab=None,
            shell=None, status="MicroPython (ESP32)  •  CP2102 USB to UART Bridge Controller @ COM3",
-           folder="...\\Full-Reax.-Test-Bibliothek-ESP32"):
+           folder="...\\Full-Reax.-Test-Bibliothek-ESP32-main"):
     """Thonny-Hauptfenster. Gibt Koordinaten wichtiger Stellen zurück."""
     pos = {}
     top = p.window(x, y, w, h, title)
@@ -983,8 +983,9 @@ def bild_thonny_upload():
     p.ring(fx + 116, fy + 14, 238, 26)
     p.badge(fx + 372, fy + 27, 3)
     p.cursor(fx + 300, fy + 28, click=True)
-    p.note(440, 330, 290, ["1  Ansicht → Dateien einblenden",
-                           "2  lcdlib mit RECHTER Maustaste",
+    p.note(440, 316, 290, ["1  Ansicht → Dateien einblenden",
+                           "2  NUR lcdlib mit RECHTER Maustaste",
+                           "    (nicht den ganzen Projektordner!)",
                            "3  „Upload nach /“ (dauert ca. 1 Min.)"])
     return p.save("35_thonny_upload.svg")
 
@@ -1024,6 +1025,56 @@ def bild_thonny_starten():
     p.note(480, 330, 250, ["1  Beispiel doppelt anklicken", "2  ▶ (oder F5) = starten",
                            "3  ■ = stoppen"])
     return p.save("37_thonny_starten.svg")
+
+
+def bild_thonny_examples():
+    p = Pic(760, 440, "Thonny: Ordner examples öffnen")
+    pos = thonny(p, 20, 16, 720, 410, files=PROJEKT_THONNY, device=["boot.py", "lcdlib"],
+                 editor=[], shell=[">>> "])
+    fx, fy = pos["file_examples"]
+    p.rect(fx - 8, fy - 16, 230, 22, fill="#cce4f7", stroke="#99c9ef", r=3)
+    p.text(fx, fy, "📁 examples", 13)
+    p.badge(fx - 8, fy - 5, 1)
+    p.cursor(fx + 70, fy - 6, click=True)
+    p.text(fx + 120, fy, "Doppelklick", 12, RED, "bold")
+    dx, dy = pos["device"]
+    p.ring(dx - 4, dy - 16, 236, 66)
+    p.note(420, 150, 310, ["Links oben bei „Dieser Computer“ steht",
+                           "der Projektordner (wie in Schritt 12).",
+                           "",
+                           "1  examples doppelt anklicken",
+                           "",
+                           "Unten bei „MicroPython device“ sollen",
+                           "boot.py und lcdlib stehen (Schritt 12)."])
+    return p.save("37b_thonny_examples.svg")
+
+
+def bild_thonny_scanner_start():
+    p = Pic(760, 500, "Thonny: I2C-Scanner starten und Adresse ablesen")
+    shell = [">>> %Run -c $EDITOR_CONTENT", "I2C-Geräte gefunden:", "",
+             ("0x27   PCF8574 (LCD-Adapter, Standard)", GREEN), ">>> "]
+    pos = thonny(p, 20, 16, 720, 470,
+                 files=["00_i2c_scanner.py", "01_hallo_welt.py", "02_lcd_befehle.py",
+                        "03_tasten.py", "04_menue.py", "05_tastatur.py"],
+                 editor=["# 00 – I²C-Scanner", "import lcdlib", "",
+                         "lcdlib.scan_i2c(sda=21, scl=22)"],
+                 tab="00_i2c_scanner.py", folder="...\\...-main\\examples", shell=shell)
+    fx, fy = pos["file_00_i2c_scanner.py"]
+    p.rect(fx - 8, fy - 16, 230, 22, fill="#cce4f7", stroke="#99c9ef", r=3)
+    p.text(fx, fy, "📄 00_i2c_scanner.py", 13)
+    p.badge(fx - 8, fy - 5, 2)
+    p.text(fx + 160, fy, "Doppelklick", 10, RED, "bold")
+    rx, ry = pos["run"]
+    p.badge(rx, ry + 34, 3)
+    p.cursor(rx + 8, ry + 8, click=True)
+    sx, sy = pos["shell"]
+    y27 = sy + 20 + 3 * 18
+    p.ring(sx - 2, y27 - 15, 320, 22)
+    p.badge(sx + 330, y27 - 4, 4)
+    p.note(286, 238, 444, ["2  00_i2c_scanner.py doppelt anklicken (öffnet sich in der Mitte)",
+                           "3  grüner Knopf ▶ oben (oder F5) – startet den Scanner",
+                           "4  unten die Adresse ablesen: hier 0x27"])
+    return p.save("37c_thonny_scanner.svg")
 
 
 def bild_thonny_scanner():
@@ -1082,7 +1133,7 @@ ALLE = [bild_legende, bild_cmd_oeffnen, bild_python_download, bild_python_instal
         bild_esp32_boot, bild_flashen, bild_install_bat, bild_lcd, bild_editor,
         bild_empfaenger, bild_firewall, bild_excel, bild_thonny_download, bild_thonny_erststart,
         bild_thonny_menue, bild_thonny, bild_thonny_esptool, bild_thonny_verbunden,
-        bild_thonny_ansicht, bild_thonny_upload, bild_thonny_upload_fertig, bild_thonny_starten, bild_thonny_scanner,
+        bild_thonny_ansicht, bild_thonny_upload, bild_thonny_upload_fertig, bild_thonny_examples, bild_thonny_scanner_start, bild_thonny_starten, bild_thonny_scanner,
         bild_thonny_speichern]
 
 
