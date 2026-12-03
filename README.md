@@ -44,6 +44,7 @@ lcdlib.print_at(0, 0, "LCD FUNKTIONIERT")
 |---|---|
 | **[docs/ANLEITUNG.md](docs/ANLEITUNG.md)** | **Hier anfangen: Windows-Anleitung mit Thonny**, Schritt für Schritt mit Bildern, alles per Maus – Thonny installieren, MicroPython, Bibliothek hochladen, erste Programme, Autostart, WLAN → Excel, Fehlersuche |
 | [docs/ANLEITUNG_CMD.md](docs/ANLEITUNG_CMD.md) | Für Fortgeschrittene: dasselbe mit Befehlen in der Eingabeaufforderung, dazu Simulator, kompilierte Version, Tests |
+| **[docs/MENUE_TASTATUR.md](docs/MENUE_TASTATUR.md)** | **Schritt für Schritt: eigenes Menü und Tastaturen** in einem leeren Programm aufsetzen – mit LCD-Bildern zu jedem Schritt |
 | **[docs/SKIZZEN.md](docs/SKIZZEN.md)** | **Code-Beispiele mit Bildschirm-Skizzen** für jeden Bereich (automatisch aus dem Emulator erzeugt) |
 | **[docs/BEFEHLE.md](docs/BEFEHLE.md)** | Vollständige Befehlsliste |
 | **[docs/HARDWARE.md](docs/HARDWARE.md)** | Verkabelung, Einschränkungen, Hardware-Checkliste |

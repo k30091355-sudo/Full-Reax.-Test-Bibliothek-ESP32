@@ -475,6 +475,11 @@ menu.run()
 Ändern und wieder ▶ – so probierst du schnell aus. Alle Befehle stehen in
 **[BEFEHLE.md](BEFEHLE.md)**.
 
+> **Ausführlich Schritt für Schritt:** Wie du in einer leeren Datei ein
+> Menü mit Untermenü, die Buchstabentastatur und die Zahlentastatur
+> aufsetzt, zeigt **[MENUE_TASTATUR.md](MENUE_TASTATUR.md)** – mit
+> LCD-Bildern zu jedem Schritt.
+
 ---
 
 ### Schritt 17: Programm beim Einschalten automatisch starten
