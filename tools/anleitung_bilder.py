@@ -419,47 +419,112 @@ def bild_pip():
     return p.save("10_pip.svg")
 
 
+GM_KATEGORIEN = ["Audio Processing Objects (APOs)", "Audio, Video und Gamecontroller",
+                 "Audioeingänge und -ausgänge", "Bluetooth", "Computer", "Druckwarteschlangen",
+                 "Eingabegeräte (Human Interface Devices)", "Firmware", "Grafikkarten",
+                 "Laufwerke", "Mäuse und andere Zeigegeräte", "Monitore", "Netzwerkadapter"]
+
+
+def geraete_manager(p, x, y, w, h, offen, rows=12):
+    """Fenster wie der echte Geräte-Manager (Windows 11).
+    offen: Liste (Kategorie, [Einträge]) – wird aufgeklappt eingefügt.
+    Gibt {Text: y} der gezeichneten Zeilen zurück."""
+    top = p.window(x, y, w, h, "Geräte-Manager")
+    for i, m in enumerate(("Datei", "Aktion", "Ansicht", "?")):
+        p.text(x + 12 + i * 66, top + 18, m, 13)
+    p.line(x, top + 26, x + w, top + 26, "#e0e0e0")
+    for i in range(6):                   # Symbolleiste (vereinfacht)
+        p.rect(x + 12 + i * 30, top + 33, 20, 18, fill="#e8eef5", stroke="#9fb3c8", r=2)
+    p.line(x, top + 58, x + w, top + 58, "#c8c8c8")
+    yy = top + 80
+    pos = {}
+    p.text(x + 12, yy, "⌄  🖥  DESKTOP-PC", 14)
+    yy += 26
+    lines = []
+    for name, items in offen:
+        lines.append(("open", name))
+        for it in items:
+            lines.append(("item", it))
+    rest = [k for k in GM_KATEGORIEN if k not in [n for n, _ in offen]]
+    lines += [("closed", k) for k in rest]
+    for kind, t in lines[:rows]:
+        if kind == "item":
+            p.text(x + 74, yy, t, 14)
+        else:
+            p.text(x + 32, yy, ("⌄  " if kind == "open" else "›  ") + t, 14,
+                   weight="bold" if kind == "open" else "normal")
+        pos[t] = yy
+        yy += 26
+    return pos
+
+
+def warn(p, x, y):
+    """Gelbes Warndreieck (Treiber fehlt)."""
+    p.add('<path d="M{0} {1} l8 -14 l8 14 z" fill="#f4c20d" stroke="#7a5b00"/>'.format(x, y))
+    p.text(x + 8, y - 2, "!", 11, "#000", "bold", "middle")
+
+
 def bild_geraete_manager():
-    p = Pic(780, 470, "Geräte-Manager über die Windows-Suche öffnen")
-    sx, sy = taskbar(p, 410)
+    p = Pic(820, 500, "Geräte-Manager über die Windows-Suche öffnen")
+    sx, sy = taskbar(p, 440)
     # Suchfenster (geöffnet über das Suchfeld unten)
-    p.rect(20, 20, 290, 370, fill="#f9f9f9", stroke="#b8c0c8", r=8)
-    p.rect(36, 36, 258, 34, fill="#fff", stroke=BLUE, r=17, sw=2)
-    p.text(54, 59, "🔍  Geräte-Manager", 15)
-    p.text(36, 100, "Höchste Übereinstimmung", 13, "#555", "bold")
-    p.rect(36, 112, 258, 64, fill="#e5eef8", stroke="#c3d7ec", r=6)
-    p.rect(50, 128, 30, 30, fill="#fff", stroke="#888", r=3)
-    p.text(65, 150, "🖥", 16, anchor="middle")
-    p.text(92, 141, "Geräte-Manager", 15, weight="bold")
-    p.text(92, 162, "Systemsteuerung", 13, "#555")
-    p.ring(40, 116, 250, 56)
-    p.text(36, 214, "Weitere Treffer (nicht nötig):", 12, "#777")
-    p.text(50, 240, "⚙  Geräte und Drucker", 13, "#777")
-    p.text(50, 266, "⚙  Bluetooth- und andere Geräte", 13, "#777")
+    p.rect(16, 20, 270, 400, fill="#f9f9f9", stroke="#b8c0c8", r=8)
+    p.rect(30, 36, 242, 34, fill="#fff", stroke=BLUE, r=17, sw=2)
+    p.text(46, 59, "🔍  Geräte-Manager", 15)
+    p.text(30, 100, "Höchste Übereinstimmung", 13, "#555", "bold")
+    p.rect(30, 112, 242, 64, fill="#e5eef8", stroke="#c3d7ec", r=6)
+    p.rect(44, 128, 30, 30, fill="#fff", stroke="#888", r=3)
+    p.text(59, 150, "🖥", 16, anchor="middle")
+    p.text(86, 141, "Geräte-Manager", 15, weight="bold")
+    p.text(86, 162, "Systemsteuerung", 13, "#555")
+    p.ring(34, 116, 234, 56)
     p.badge(sx + 198, sy, 1)
     p.cursor(sx + 120, sy - 4)
-    p.badge(304, 53, 2)
-    p.badge(304, 144, 3)
-    p.cursor(240, 146, click=True)
-    p.note(36, 300, 258, ["1  unten ins Suchfeld klicken", "2  Geräte-Manager tippen",
+    p.badge(282, 53, 2)
+    p.badge(282, 144, 3)
+    p.cursor(222, 146, click=True)
+    p.note(30, 330, 242, ["1  unten ins Suchfeld klicken", "2  Geräte-Manager tippen",
                           "3  Geräte-Manager anklicken"])
-    # Geräte-Manager
-    top = p.window(330, 16, 430, 360, "Geräte-Manager")
-    tree = ["›  Akkus", "›  Anschlüsse (COM & LPT)", "", "›  Audio, Video und Gamecontroller",
-            "›  Bluetooth", "›  Computer", "›  Laufwerke", "›  Monitore", "›  Tastaturen"]
-    for i, t in enumerate(tree):
-        if i == 1:
-            t = "⌄  Anschlüsse (COM & LPT)"
-        p.text(350, top + 34 + i * 28, t, 14, weight="bold" if i == 1 else "normal")
-    p.badge(560, top + 57, 4)
-    p.text(376, top + 90, "🔌 Silicon Labs CP210x USB to UART Bridge (COM3)", 13)
-    p.ring(370, top + 72, 380, 26)
-    p.badge(742, top + 110, 5)
-    p.note(490, top + 150, 260, ["4  Anschlüsse aufklappen",
-                                 "5  Die Zahl hinter COM merken!",
-                                 "    Hier: COM3",
-                                 "    (bei CH340: USB-SERIAL CH340)"])
+    pos = geraete_manager(p, 300, 16, 506, 404,
+                          [("Anschlüsse (COM & LPT)",
+                            ["🔌 Silicon Labs CP210x USB to UART Bridge (COM3)"])], rows=8)
+    ya = pos["Anschlüsse (COM & LPT)"]
+    p.badge(560, ya - 5, 4)
+    yc = pos["🔌 Silicon Labs CP210x USB to UART Bridge (COM3)"]
+    p.ring(364, yc - 19, 434, 27)
+    p.badge(790, yc + 14, 5)
+    p.note(530, 326, 236, ["4  Anschlüsse aufklappen",
+                           "5  Zahl hinter COM merken",
+                           "    hier: COM3"])
     return p.save("11_geraete_manager.svg")
+
+
+def bild_treiber_fehlt():
+    p = Pic(820, 470, "Treiber fehlt: ESP32 unter „Andere Geräte“")
+    pos = geraete_manager(p, 16, 16, 470, 440,
+                          [("Andere Geräte", ["    Bluetooth-Peripheriegerät",
+                                              "    CP2102 USB to UART Bridge Controller"])],
+                          rows=11)
+    yc = pos["    CP2102 USB to UART Bridge Controller"]
+    warn(p, 74, yc + 1)
+    p.ring(66, yc - 19, 360, 27)
+    p.badge(440, yc - 5, 1)
+    p.cursor(395, yc - 6, click=True)
+    # Kontextmenü (Rechtsklick)
+    mx, my = 300, yc + 14
+    p.rect(mx, my, 260, 146, fill="#fff", stroke="#b8c0c8", r=6)
+    for i, t in enumerate(["Treiber aktualisieren", "Gerät deaktivieren", "Gerät deinstallieren",
+                           "Nach geänderter Hardware suchen", "Eigenschaften"]):
+        p.text(mx + 14, my + 26 + i * 27, t, 14, weight="bold" if i == 0 else "normal")
+    p.ring(mx + 6, my + 8, 200, 26)
+    p.badge(mx + 222, my + 21, 2)
+    p.note(574, 40, 232, ["Gelbes Dreieck + „Andere", "Geräte“ = Treiber fehlt.",
+                          "Thonny findet den ESP32", "so NICHT.", "",
+                          "1  Rechtsklick auf CP2102 …", "2  Treiber aktualisieren",
+                          "    (weiter: siehe Text)"])
+    p.note(574, 330, 232, ["Danach steht der ESP32 unter", "„Anschlüsse (COM & LPT)“",
+                           "mit COM-Nummer."], color="#1f883d")
+    return p.save("11b_treiber_fehlt.svg")
 
 
 def bild_micropython_download():
@@ -972,7 +1037,7 @@ def bild_legende():
 
 ALLE = [bild_legende, bild_cmd_oeffnen, bild_python_download, bild_python_installer, bild_python_pruefen,
         bild_github_zip, bild_zip_entpacken, bild_extrahieren_dialog, bild_cmd_im_ordner,
-        bild_cmd_im_ordner_ergebnis, bild_pip, bild_geraete_manager, bild_micropython_download,
+        bild_cmd_im_ordner_ergebnis, bild_pip, bild_geraete_manager, bild_treiber_fehlt, bild_micropython_download,
         bild_esp32_boot, bild_flashen, bild_install_bat, bild_lcd, bild_editor,
         bild_empfaenger, bild_firewall, bild_excel, bild_thonny_download, bild_thonny_erststart,
         bild_thonny_menue, bild_thonny, bild_thonny_esptool, bild_thonny_verbunden,
