@@ -142,6 +142,13 @@ def set_repeat(delay_ms=None, rate_ms=None, enabled=True, hold_ms=None):
     state.buttons.set_repeat(delay_ms, rate_ms, enabled, hold_ms)
 
 
+def step_on_release(on=True):
+    """True (Standard): Menüs, Tastaturen usw. gehen erst beim Loslassen
+    einer Taste weiter; Halten scrollt nicht. False: schon beim Drücken,
+    mit automatischer Wiederholung beim Halten (siehe set_repeat)."""
+    state.buttons.step_on_release(on)
+
+
 def button_pressed(name):
     return state.buttons.pressed(name)
 
@@ -382,7 +389,7 @@ def reinit():
 
 # ============================================================ Menüs & Co.
 # (Fabrikfunktionen: Module werden erst bei Bedarf geladen)
-def Menu(title="MENÜ", *args, **kw):
+def Menu(title="", *args, **kw):
     from .menus.menu import Menu as _M
     return _M(title, *args, **kw)
 

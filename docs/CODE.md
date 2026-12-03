@@ -209,6 +209,19 @@ eigene Zeichen, `command()`, `write()`). Direkte Befehle schalten in einen
 `Buttons.update()` wird regelmäßig aufgerufen (Polling) und erzeugt pro
 Taste Ereignisse in einer Warteschlange:
 
+Standard (`on_release = True`, `lcdlib.step_on_release(True)`):
+
+```
+Taste gedrückt ──(debounce_ms stabil)──► (noch nichts)
+gehalten ≥ hold_ms ─────────────────────► HOLD     (einmal)
+losgelassen ────────────────────────────► PRESS, dann RELEASE
+```
+
+So geht ein Menü genau einen Schritt weiter, wenn die Taste losgelassen
+wird. Langes Halten scrollt nicht.
+
+Mit `lcdlib.step_on_release(False)`:
+
 ```
 Taste gedrückt ──(debounce_ms stabil)──► PRESS
 gehalten ≥ hold_ms ─────────────────────► HOLD     (einmal)
@@ -274,7 +287,7 @@ Schlafmodus filtert `_filter()` den nächsten Tastendruck heraus, weckt mit
 das Aufwecken nie versehentlich eine Menüfunktion aus.
 
 ### `menus/menu.py`
-`Menu` zeigt Einträge (`MenuItem`) mit Titelzeile. Ein Eintrag kann eine
+`Menu` zeigt Einträge (`MenuItem`), mit Titelzeile nur wenn ein Titel angegeben ist. Ein Eintrag kann eine
 Funktion, ein Untermenü oder ein Wert sein; Untermenüs bekommen
 automatisch „ZURÜCK“. **Werte im Menü** (`add_toggle`, `add_list`,
 `add_range`) sind normale `MenuItem`s mit `edit`-Art, aktuellem Wert in

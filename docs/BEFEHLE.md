@@ -20,7 +20,8 @@ Tasten heißen immer `"up"`, `"down"`, `"left"`, `"right"`, `"ok"`.
 | `lcd()` | LCD-Objekt (objektorientierte Nutzung) |
 | `buttons(up, down, left, right, ok, pull="up", active_low=None, debounce=None, **weitere)` | Die fünf Tasten (GPIO-Nummern) **einmal** festlegen. Weitere Tasten z. B. `back=14` |
 | `set_debounce(ms)` | Entprellzeit (Standard 30 ms) |
-| `set_repeat(delay_ms, rate_ms, enabled=True, hold_ms=None)` | Tastenwiederholung beim Halten |
+| `step_on_release(on=True)` | **Standard `True`:** Menüs, Tastaturen usw. gehen erst beim **Loslassen** einer Taste einen Schritt weiter, Halten scrollt nicht. `False` = schon beim Drücken, mit Wiederholung beim Halten |
+| `set_repeat(delay_ms, rate_ms, enabled=True, hold_ms=None)` | Tastenwiederholung beim Halten (wirkt nur bei `step_on_release(False)`) |
 | `set_idle(sekunden, action="backlight", on_wake=None)` | Energiesparen: nach Zeit ohne Taste Licht aus (`"display"` = Display auch aus, oder eigene Funktion). Erster Tastendruck weckt nur. `0` = aus |
 | `is_sleeping()` / `wake()` | Energiesparmodus abfragen / sofort aufwecken |
 
@@ -93,10 +94,10 @@ Tasten heißen immer `"up"`, `"down"`, `"left"`, `"right"`, `"ok"`.
 
 | Befehl | Aufgabe |
 |---|---|
-| `button_pressed(name)` | `True`, wenn seit der letzten Abfrage gedrückt |
+| `button_pressed(name)` | `True`, wenn seit der letzten Abfrage gedrückt (bei `step_on_release(True)` erst nach dem Loslassen) |
 | `button_released(name)` | `True`, wenn losgelassen |
 | `button_held(name, ms=None)` | `True`, solange gedrückt (optional mindestens `ms`) |
-| `button_repeat(name)` | `True` beim Drücken und bei jeder Wiederholung |
+| `button_repeat(name)` | `True` beim Drücken und bei jeder Wiederholung (Wiederholung nur bei `step_on_release(False)`) |
 | `get_button()` | Zuletzt gedrückte Taste oder `None` |
 | `wait_button(names=None, timeout_ms=None)` | Auf Tastendruck warten |
 | `wait_ok(timeout_ms=None)` | Auf OK warten |
@@ -120,7 +121,7 @@ menu = lcdlib.Menu("HAUPTMENÜ", mode="scroll", show_title=None, cursor="arrow",
 
 | Befehl | Aufgabe |
 |---|---|
-| `Menu(titel, ...)` | Neues Menü |
+| `Menu(titel, ...)` | Neues Menü. Mit `titel` gibt es eine Überschrift, ohne (`Menu()`) sind alle Zeilen Menüpunkte |
 | `menu.add(name, ziel=None, symbol=None, status=None, enabled=True, value=None, at=None)` | Menüpunkt. `ziel`: Funktion, Untermenü, Seite oder `None` (dann gibt `run()` den Namen/`value` zurück) |
 | `menu.remove(name_oder_nr)` | Menüpunkt entfernen |
 | `menu.clear()` | Menü leeren |
@@ -136,13 +137,14 @@ menu = lcdlib.Menu("HAUPTMENÜ", mode="scroll", show_title=None, cursor="arrow",
 | `menu.set_cursor(name_oder_nr)` | Auswahl setzen |
 | `menu.get_selected()` | Ausgewählter Eintrag |
 | `menu.set_title(text)` | Titel ändern |
+| `menu.set_show_title(True/False/None)` | Überschrift zeigen / weglassen / automatisch (an, wenn ein Titel angegeben ist). Ohne Überschrift stehen schon in der **ersten Zeile** Menüpunkte |
 | `menu.set_mode("scroll"/"page")` | Scroll- oder Seitenmodus |
 | `menu.refresh()` | Neu zeichnen |
 | `menu.on_event(ereignis, funktion)` | `"select"`, `"enter"`, `"back"`, `"change"`, `"page_change"` |
 | `menu.on(taste, funktion)` | Taste mit eigener Funktion belegen |
 | `menu.add_toggle(name, wert=False, on_change=None, on="AN", off="AUS")` | Schalter direkt im Menü (OK, ← oder → schaltet) |
 | `menu.add_list(name, optionen, wert=None, on_change=None, wrap=True)` | Auswahlliste im Menü (←/→ blättert) |
-| `menu.add_range(name, wert, min_value, max_value, step=1, unit="", on_change=None, decimals=None, wrap=False)` | Zahl im Menü (←/→ ändert, Halten = schnell, OK = großer Zähler-Dialog) |
+| `menu.add_range(name, wert, min_value, max_value, step=1, unit="", on_change=None, decimals=None, wrap=False)` | Zahl im Menü (←/→ ändert, Halten = schnell nur bei `step_on_release(False)`, OK = großer Zähler-Dialog) |
 | `menu.get_value(name)` / `menu.set_value(name, wert)` | Wert eines Schalters/einer Liste/Zahl lesen/setzen |
 | `menu.values()` | Alle Werte als Liste `[(name, wert), ...]` |
 
@@ -151,7 +153,17 @@ menu = lcdlib.Menu("HAUPTMENÜ", mode="scroll", show_title=None, cursor="arrow",
 - Steht die Auswahl auf einem Wert (`add_toggle/list/range`), ändern ←/→ den Wert
   (statt zurück/öffnen). `on_change(neuer_wert)` wird bei jeder Änderung aufgerufen.
 - Eine Menüfunktion, die `lcdlib.EXIT` zurückgibt, schließt das Menü.
-- Titel: automatisch an bei 4 Zeilen, aus bei 2 Zeilen (`show_title=True/False`).
+- Überschrift: Wird ein Titel angegeben, steht er in der ersten Zeile.
+  Ohne Titel ist die erste Zeile schon ein Menüpunkt (auf 20x4 passen dann
+  4 statt 3 Punkte auf den Bildschirm):
+
+  ```python
+  menu = lcdlib.Menu("HAUPTMENÜ")   # mit Überschrift
+  menu = lcdlib.Menu()              # ohne Überschrift
+  ```
+
+  Titel angeben, aber trotzdem nicht anzeigen:
+  `show_title=False` oder `menu.set_show_title(False)`.
 - Cursorarten: `"arrow"` (→), `"block"` (blinkender Block), `"custom:*"` (eigenes Zeichen).
 
 ---
@@ -461,7 +473,7 @@ if h == 7 and m == 0:
 | `rtc.sync_system()` | Systemuhr des ESP32 nach dem Modul stellen |
 | `rtc.chip()` / `rtc.is_ready()` / `rtc.deinit()` | Modulname / gestartet? / beenden |
 
-**Uhr stellen mit den Tasten:** ↑ ↓ ändert den Wert (Halten = schnell),
+**Uhr stellen mit den Tasten:** ↑ ↓ ändert den Wert (Halten = schnell nur bei `lcdlib.step_on_release(False)`),
 → oder OK springt zum nächsten Feld, ← zum vorigen. OK beim letzten Feld
 (Minute) speichert, ← beim ersten Feld (Tag) bricht ab.
 

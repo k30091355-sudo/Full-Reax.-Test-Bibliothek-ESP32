@@ -1,5 +1,6 @@
 # Tests: seltenere Wege durch Menu (Fehlermeldungen, Sonderfälle).
 import lcdlib
+from lcdlib import state
 
 
 def test_menu_items_in_constructor_and_lookup(rig):
@@ -155,3 +156,19 @@ def test_menu_right_long_press_does_nothing(rig):
     m.index = 0
     rig.keys("ok")
     assert m.run() == "A"
+
+
+def test_menu_without_title_uses_first_line(rig):
+    m = lcdlib.Menu("HAUPTMENÜ", show_title=False)
+    for n in ("LICHT", "TON", "UHR", "WLAN", "INFO"):
+        m.add(n, lambda: None)
+    state.nav.open(m)
+    lcdlib.update()
+    assert rig.screen()[0].startswith("→LICHT")
+    assert rig.screen()[3].startswith(" WLAN")
+    m.set_show_title(True)
+    lcdlib.update()
+    assert "HAUPTMENÜ" in rig.screen()[0]
+    assert rig.screen()[1].startswith("→LICHT")
+    m.set_show_title(None)
+    assert m.show_title is None
