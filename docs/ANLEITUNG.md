@@ -361,21 +361,48 @@ jedem Punkt nochmal „Upload nach /“:
 
 ### Schritt 13: LCD-Adresse finden
 
-Jedes LCD hat eine Adresse, meistens `0x27` oder `0x3F`.
+**Worum geht es?** Das LCD und der ESP32 sprechen über zwei Leitungen (SDA
+und SCL) miteinander. Jedes Gerät an diesen Leitungen hat eine eigene
+Nummer, die **Adresse** – beim LCD meistens `0x27` oder `0x3F`. Damit das
+Programm das LCD findet, muss es diese Nummer kennen. Das kleine Programm
+**I2C-Scanner** fragt alle Nummern ab und zeigt, wer antwortet.
 
-1. Oben bei „Dieser Computer“ den Ordner **`examples`** doppelt anklicken.
-2. **`00_i2c_scanner.py`** doppelt anklicken – die Datei öffnet sich in der
-   Mitte.
-3. Auf den grünen **▶**-Knopf klicken (oder **F5**).
+**Vorher:** LCD ist angeschlossen (Schritt 7), unten rechts steht
+**„MicroPython (ESP32)“** und unten in der Kommandozeile **`>>>`** (sonst
+**STOP** drücken).
 
-Unten in der Kommandozeile steht die Adresse:
+1. Links oben bei **„Dieser Computer“** siehst du den Projektordner (wie in
+   Schritt 12). Den Ordner **`examples`** **doppelt** anklicken.
+
+   ![Thonny: Ordner examples öffnen](bilder/37b_thonny_examples.svg)
+
+   Jetzt stehen links die Beispielprogramme: `00_i2c_scanner.py`,
+   `01_hallo_welt.py`, …
+2. **`00_i2c_scanner.py`** **doppelt** anklicken. In der Mitte öffnet sich
+   ein Reiter mit wenigen Zeilen Programm. **Nichts ändern.**
+3. Oben auf den **grünen runden Knopf mit dem weißen Dreieck ▶** klicken
+   (oder die Taste **F5**). Das Programm läuft jetzt auf dem ESP32.
+4. **Unten in der Kommandozeile die Adresse ablesen:** unter
+   `I2C-Geräte gefunden:` steht eine Zeile wie
+   `0x27   PCF8574 (LCD-Adapter, Standard)`. Die Zahl ganz vorne
+   (hier **`0x27`**) ist die Adresse – aufschreiben.
+
+   ![Thonny: I2C-Scanner starten und Adresse ablesen](bilder/37c_thonny_scanner.svg)
+
+**Was bedeutet das Ergebnis?**
+
+| Kommandozeile zeigt | Bedeutung | Was tun? |
+|---|---|---|
+| `0x27   PCF8574 (LCD-Adapter, Standard)` | LCD gefunden, Standard-Adresse | nichts – alle Beispiele benutzen schon `0x27` → weiter mit Schritt 14 |
+| `0x3F   PCF8574A (LCD-Adapter, Standard)` (oder eine andere Zahl mit „LCD-Adapter“) | LCD gefunden, andere Adresse | in jedem Beispiel vor dem Start `address=0x27` durch deine Zahl ersetzen, z. B. `address=0x3F` |
+| zusätzlich `0x68   RTC DS3231/DS1307 (Uhrzeitmodul) …` oder `0x57   EEPROM …` | das ist das **Uhrzeitmodul** (Teil F), nicht das LCD | nichts – das LCD ist die Zeile mit „LCD-Adapter“ |
+| `Keine I2C-Geräte gefunden.` | der ESP32 sieht das LCD nicht | USB ziehen, Kabel prüfen: SDA an GPIO 21, SCL an GPIO 22 (vertauscht?), GND an GND, VCC an VIN; dann neu einstecken, **STOP**, nochmal ▶ |
+
+Fehlermeldungen der Bibliothek erscheinen ebenfalls unten in der
+Kommandozeile und beginnen mit `LCD ERROR:` – sie sagen, was zu tun ist.
+Beispiel: Steht im Programm die falsche Adresse, kommt diese Meldung:
 
 ![Thonny: Ausgabe des I2C-Scanners und Fehlermeldung](bilder/38_thonny_meldungen.svg)
-
-Steht dort nicht `0x27`, musst du in den Beispielen `address=0x27` durch deine
-Adresse ersetzen (direkt in Thonny, vor dem Start). Fehlermeldungen der
-Bibliothek erscheinen ebenfalls unten und beginnen mit `LCD ERROR:` – sie
-sagen, was zu tun ist (unteres Bild).
 
 ---
 
