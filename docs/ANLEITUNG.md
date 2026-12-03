@@ -279,80 +279,83 @@ sich neu. Hilft das nicht: USB-Stecker kurz ziehen, wieder einstecken, STOP.
 Die Bibliothek `lcdlib` enthält alle Befehle für LCD, Tasten, Menüs,
 Tastaturen und so weiter. Sie muss einmal auf den ESP32.
 
-1. Oben im Menü auf **„Ansicht“** klicken und dann **„Dateien“** anklicken
+> ⚠️ **Nur den Ordner `lcdlib` hochladen – nicht den ganzen Projektordner!**
+> Der Projektordner enthält auch Anleitungen, Bilder und Werkzeuge für den
+> PC. Das ist viel zu viel für den kleinen Speicher des ESP32 – das
+> Hochladen bricht dann mitten drin ab.
+
+1. Den roten **STOP**-Knopf drücken, bis unten in der Kommandozeile **`>>>`**
+   steht. So läuft auf dem ESP32 gerade nichts.
+2. Oben im Menü auf **„Ansicht“** klicken und dann **„Dateien“** anklicken
    (dritte Zeile, nach „Assistent“ und „Ausnahme“).
 
    ![Thonny: Menü Ansicht → Dateien](bilder/35a_thonny_ansicht.svg)
 
    Links erscheinen zwei Bereiche: oben **„Dieser Computer“** (dein PC),
    unten **„MicroPython device“** (der ESP32).
-2. Oben bei „Dieser Computer“ zum **Projektordner
-   `Full-Reax.-Test-Bibliothek-ESP32`** gehen (je nach Download heißt er
-   auch `Full-Reax.-Test-Bibliothek-ESP32-main`). Ordner doppelt anklicken
-   öffnet sie; ein Klick auf den Pfad darüber springt zurück. Richtig bist
-   du, wenn du `docs`, `examples`, `lcdlib`, `pc` und `tools` siehst.
-3. **`lcdlib`** mit der **rechten** Maustaste anklicken → **„Upload nach /“**.
+3. Oben bei „Dieser Computer“ den **Projektordner öffnen** – Ordner doppelt
+   anklicken öffnet sie, ein Klick auf den Pfad darüber springt zurück.
+   Meistens geht es so:
+   **Downloads** → **`Full-Reax.-Test-Bibliothek-ESP32-main`** → **noch
+   einmal** **`Full-Reax.-Test-Bibliothek-ESP32-main`** (beim Entpacken
+   entsteht der Ordner oft doppelt).
+   Richtig bist du, wenn du **`docs`, `examples`, `lcdlib`, `pc`** und
+   **`tools`** siehst.
+4. **Genau den Ordner `lcdlib`** mit der **rechten** Maustaste anklicken →
+   **„Upload nach /“**.
 
-> **Wichtig: Nur den Ordner `lcdlib` hochladen – nicht den ganzen
-> Projektordner!** Klickst du mit rechts auf
-> `Full-Reax.-Test-Bibliothek-ESP32-main`, landen auch `docs`, alle Bilder
-> und Beispiele auf dem ESP32. Das ist zu viel für seinen kleinen Speicher –
-> das Hochladen bricht dann mitten drin mit
-> `Could not get raw-paste confirmation` ab.
->
-> **Schon passiert?** So räumst du auf:
-> 1. **STOP** drücken, bis unten `>>>` steht.
-> 2. Unten bei **„MicroPython device“** den falsch hochgeladenen Ordner
->    (`Full-Reax.-Test-Bibliothek-ESP32-main`) mit **rechts** anklicken →
->    **„Löschen“** → bestätigen. Dort sollen danach nur noch `boot.py` (und
->    ggf. `lcdlib`) stehen.
-> 3. Oben bei „Dieser Computer“ den Projektordner **doppelt anklicken**, bis
->    du `docs`, `examples`, **`lcdlib`** … siehst – oft muss man zweimal
->    hinein, weil der Ordner beim Entpacken doppelt angelegt wird
->    (`…-main\…-main`).
-> 4. Jetzt **nur `lcdlib`** mit rechts anklicken → **„Upload nach /“**.
+   ![Thonny: Ordner lcdlib auf den ESP32 hochladen](bilder/35_thonny_upload.svg)
 
-![Thonny: Ordner lcdlib auf den ESP32 hochladen](bilder/35_thonny_upload.svg)
+5. Etwa eine Minute warten. Thonny zeigt dabei, welche Datei gerade kommt –
+   die Namen müssen alle mit **`lcdlib\`** beginnen (z. B.
+   `…\lcdlib\core\lcd.py`). Steht dort `docs\` oder `bilder\`, wird der
+   falsche Ordner hochgeladen → **STOP** und unten
+   [aufräumen](#wenn-das-hochladen-abbricht).
 
-Das Hochladen dauert etwa eine Minute. **Geklappt**, wenn unten bei
-„MicroPython device“ der Ordner `lcdlib` steht:
+**Geklappt**, wenn unten bei „MicroPython device“ **`boot.py`** und
+**`lcdlib`** stehen – sonst nichts:
 
 ![Thonny: lcdlib liegt auf dem ESP32](bilder/36_thonny_upload_fertig.svg)
 
 > Fragt Thonny, ob vorhandene Dateien überschrieben werden sollen (z. B. bei
 > einem Update der Bibliothek): mit **„Ja“** bzw. **„OK“** bestätigen.
 
-**Fehler beim Hochladen: `Could not get raw-paste confirmation`**
+#### Wenn das Hochladen abbricht
 
-Die komplette Meldung sieht so aus:
+Die Meldung sieht so aus:
 
 ```
-PROBLEM IN THONNY'S BACK-END: Exception while handling 'prepare_upload'
+PROBLEM IN THONNY'S BACK-END: Exception while handling 'upload'
 (thonny.plugins.micropython.mp_back.ProtocolError: Could not get raw-paste confirmation).
 ```
 
-**Was bedeutet das?** Thonny wollte die Dateien schicken, aber der ESP32 hat
-nicht geantwortet. Meistens läuft auf dem ESP32 gerade noch ein Programm
-(z. B. eine `main.py`) oder die Verbindung hängt.
+(statt `'upload'` steht manchmal `'prepare_upload'`.)
 
-**Lösung – der Reihe nach probieren, nach jedem Punkt nochmal
-„Upload nach /“:**
-1. Den roten **STOP**-Knopf in Thonny drücken und warten, bis unten in der
-   Kommandozeile **`>>>`** steht.
-2. Klappt es nicht: unten in die **Kommandozeile** klicken, **Strg + C**
-   drücken (beendet ein laufendes Programm), dann nochmal **STOP**.
-3. Klappt es immer noch nicht: am ESP32 die **EN**-Taste (Reset) drücken,
-   kurz warten, dann **STOP** in Thonny.
+**Ursache 1 – der falsche Ordner wurde hochgeladen** (häufigster Fall).
+Zu erkennen daran, dass in Thonnys Liste `docs\`, `bilder\` oder `.svg`
+auftauchen. So räumst du auf:
+1. **STOP** drücken, bis unten `>>>` steht.
+2. Unten bei **„MicroPython device“** den falsch hochgeladenen Ordner
+   (z. B. `Full-Reax.-Test-Bibliothek-ESP32-main`) mit **rechts** anklicken →
+   **„Löschen“** → bestätigen. Danach steht dort nur noch `boot.py`.
+3. Schritt 12 ab **Punkt 3** wiederholen – diesmal nur **`lcdlib`**.
+
+**Ursache 2 – der ESP32 antwortet nicht.** Der Reihe nach probieren, nach
+jedem Punkt nochmal „Upload nach /“:
+1. **STOP** drücken und warten, bis unten **`>>>`** steht.
+2. Unten in die **Kommandozeile** klicken, **Strg + C** drücken (beendet ein
+   laufendes Programm), dann nochmal **STOP**.
+3. Am ESP32 die **EN**-Taste (Reset) drücken, kurz warten, **STOP**.
 4. **USB-Kabel ziehen**, 5 Sekunden warten, wieder einstecken, **STOP**.
-   Andere Programme schließen, die den ESP32 benutzen könnten (Arduino-IDE,
-   ein zweites Thonny-Fenster).
-5. Bricht es wieder ab: die Ordner **einzeln** hochladen. Dafür bei
+   Andere Programme schließen, die den ESP32 benutzen (Arduino-IDE, ein
+   zweites Thonny-Fenster).
+5. Bricht es wieder ab: die Teile **einzeln** hochladen. Unten bei
    „MicroPython device“ mit Rechtsklick → **„Neuer Ordner“** den Ordner
-   `lcdlib` anlegen, ihn doppelt anklicken und dann oben die Unterordner und
-   Dateien aus `lcdlib` nacheinander mit **„Upload nach …“** hochladen.
-6. Hilft nichts davon: ein anderes USB-Kabel oder einen anderen USB-Anschluss
-   am PC nehmen (nicht über einen USB-Hub) und Thonny auf die neueste
-   Version aktualisieren (thonny.org).
+   `lcdlib` anlegen und doppelt anklicken. Dann oben in `lcdlib` hinein und
+   die Unterordner und Dateien nacheinander mit **„Upload nach …“**
+   hochladen.
+6. Hilft nichts davon: anderes USB-Kabel oder anderen USB-Anschluss am PC
+   (keinen USB-Hub) nehmen und Thonny aktualisieren (thonny.org).
 
 ---
 
@@ -766,7 +769,7 @@ Thonnys eigene Meldungen sind teilweise auf Englisch.
 |---|---|
 | `Could not connect` / `Device is busy or does not respond` | roten **STOP**-Knopf drücken; USB kurz ziehen; andere Programme mit Verbindung zum ESP32 (z. B. Arduino-IDE) schließen |
 | `Couldn't find the device automatically` | in Schritt 9 den Port von Hand wählen |
-| `Could not get raw-paste confirmation` (beim Hochladen) | Nur **`lcdlib`** hochladen, nicht den ganzen Projektordner; **STOP** drücken bis `>>>` erscheint, sonst Strg + C, EN-Taste, USB neu einstecken → [Schritt 12](#schritt-12-lcdlib-auf-den-esp32-hochladen) |
+| `Could not get raw-paste confirmation` (beim Hochladen) | Nur **`lcdlib`** hochladen, nicht den ganzen Projektordner; sonst STOP, Strg + C, EN-Taste, USB neu einstecken → [Wenn das Hochladen abbricht](#wenn-das-hochladen-abbricht) |
 | Kein ESP32 in der Port-Liste | Datenkabel und Treiber → [Schritt 8](#schritt-8-esp32-anschließen) |
 | MicroPython-Installation bleibt hängen | BOOT-Taste gedrückt halten → [Schritt 10](#schritt-10-micropython-auf-den-esp32-installieren-nur-einmal) |
 | ▶ startet das Programm am PC statt auf dem ESP32 | unten rechts steht „Lokales Python 3“ → auf „MicroPython (ESP32)“ umstellen |

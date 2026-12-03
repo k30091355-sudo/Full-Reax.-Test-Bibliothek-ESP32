@@ -710,7 +710,7 @@ THONNY_MENU = ["Datei", "Bearbeiten", "Ansicht", "Ausführen", "Werkzeuge", "Hil
 
 def thonny(p, x, y, w, h, title="Thonny", files=None, device=None, editor=None, tab=None,
            shell=None, status="MicroPython (ESP32)  •  CP2102 USB to UART Bridge Controller @ COM3",
-           folder="...\\Full-Reax.-Test-Bibliothek-ESP32"):
+           folder="...\\Full-Reax.-Test-Bibliothek-ESP32-main"):
     """Thonny-Hauptfenster. Gibt Koordinaten wichtiger Stellen zurück."""
     pos = {}
     top = p.window(x, y, w, h, title)
@@ -983,8 +983,9 @@ def bild_thonny_upload():
     p.ring(fx + 116, fy + 14, 238, 26)
     p.badge(fx + 372, fy + 27, 3)
     p.cursor(fx + 300, fy + 28, click=True)
-    p.note(440, 330, 290, ["1  Ansicht → Dateien einblenden",
-                           "2  lcdlib mit RECHTER Maustaste",
+    p.note(440, 316, 290, ["1  Ansicht → Dateien einblenden",
+                           "2  NUR lcdlib mit RECHTER Maustaste",
+                           "    (nicht den ganzen Projektordner!)",
                            "3  „Upload nach /“ (dauert ca. 1 Min.)"])
     return p.save("35_thonny_upload.svg")
 
