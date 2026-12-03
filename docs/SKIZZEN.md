@@ -200,14 +200,14 @@ menu.run()
 ### Menü auf 16×2 (16×2)
 
 ```python
-menu = lcdlib.Menu("MENÜ")
+menu = lcdlib.Menu()              # ohne Titel = ohne Überschrift
 menu.add("TEMPERATUR")
 menu.add("FEUCHTE")
 menu.add("ZURÜCK", lambda: lcdlib.EXIT)
 menu.run()
 ```
 
-*16×2: ohne Titelzeile*
+*Ohne Titel: beide Zeilen sind Menüpunkte*
 ```
 ┌────────────────┐
 │ TEMPERATUR     │
@@ -641,7 +641,7 @@ lcdlib.clock(0, 0, seconds=True, date=True)
 *Ergebnis*
 ```
 ┌────────────────────┐
-│02.12.2026 22:08:29 │
+│03.12.2026 21:52:44 │
 │                    │
 │                    │
 │                    │

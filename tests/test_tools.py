@@ -52,7 +52,7 @@ def test_anleitungen_links():
 
     docs = os.path.join(ROOT, "docs")
     files = {n: open(os.path.join(docs, n), encoding="utf-8").read()
-             for n in ("ANLEITUNG.md", "ANLEITUNG_CMD.md")}
+             for n in os.listdir(docs) if n.endswith(".md")}
     bad = []
     for name, text in files.items():
         for target, anchor in re.findall(r"\]\(([A-Z_]*\.md)?#([^)]+)\)", text):
@@ -63,3 +63,10 @@ def test_anleitungen_links():
             if anchor not in slugs(other):
                 bad.append((name, target, anchor))
     assert not bad, bad
+
+
+def test_anleitung_menue_aktuell():
+    """docs/MENUE_TASTATUR.md: jeder Code-Schritt läuft im Emulator und die
+    Datei passt zum Generator."""
+    r = run("tools/anleitung_menue.py", "--check")
+    assert r.returncode == 0, r.stdout + r.stderr

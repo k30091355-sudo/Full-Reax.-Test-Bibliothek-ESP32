@@ -249,12 +249,12 @@ menu.run()
            "up", "up", "ok", "down", "down", S("Untermenü mit automatischem ZURÜCK"),
            "ok", "up", "up", "up", "up", "up", "ok"], end=None)
 scene("Menü auf 16×2", """\
-menu = lcdlib.Menu("MENÜ")
+menu = lcdlib.Menu()              # ohne Titel = ohne Überschrift
 menu.add("TEMPERATUR")
 menu.add("FEUCHTE")
 menu.add("ZURÜCK", lambda: lcdlib.EXIT)
 menu.run()
-""", keys=["down", S("16×2: ohne Titelzeile"), "down", "ok"], size=(16, 2), end=None)
+""", keys=["down", S("Ohne Titel: beide Zeilen sind Menüpunkte"), "down", "ok"], size=(16, 2), end=None)
 scene("Seitenmodus", """\
 menu = lcdlib.Menu("LISTE", mode="page")
 for i in range(1, 8):
