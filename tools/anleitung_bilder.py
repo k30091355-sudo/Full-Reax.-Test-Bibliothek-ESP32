@@ -710,7 +710,7 @@ THONNY_MENU = ["Datei", "Bearbeiten", "Ansicht", "Ausführen", "Werkzeuge", "Hil
 
 def thonny(p, x, y, w, h, title="Thonny", files=None, device=None, editor=None, tab=None,
            shell=None, status="MicroPython (ESP32)  •  CP2102 USB to UART Bridge Controller @ COM3",
-           folder="...\\Full-Reax.-Test-Bibliothek-ESP32-main"):
+           folder="...\\Full-Reax.-Test-Bibliothek-ESP32"):
     """Thonny-Hauptfenster. Gibt Koordinaten wichtiger Stellen zurück."""
     pos = {}
     top = p.window(x, y, w, h, title)
