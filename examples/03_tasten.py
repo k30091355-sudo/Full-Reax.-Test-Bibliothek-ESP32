@@ -4,7 +4,8 @@ import lcdlib
 lcdlib.init(cols=20, rows=4, address=0x27, sda=21, scl=22)
 lcdlib.buttons(up=32, down=33, left=25, right=26, ok=27)   # gegen GND, interner Pull-up
 lcdlib.set_debounce(30)
-lcdlib.set_repeat(delay_ms=450, rate_ms=120)
+lcdlib.step_on_release(False)   # sofort beim Drücken reagieren (Standard: erst beim Loslassen)
+lcdlib.set_repeat(delay_ms=450, rate_ms=120)   # Halten zählt weiter
 
 wert = 0
 lcdlib.print_at(0, 0, "HOCH/RUNTER: WERT")

@@ -209,6 +209,19 @@ eigene Zeichen, `command()`, `write()`). Direkte Befehle schalten in einen
 `Buttons.update()` wird regelmäßig aufgerufen (Polling) und erzeugt pro
 Taste Ereignisse in einer Warteschlange:
 
+Standard (`on_release = True`, `lcdlib.step_on_release(True)`):
+
+```
+Taste gedrückt ──(debounce_ms stabil)──► (noch nichts)
+gehalten ≥ hold_ms ─────────────────────► HOLD     (einmal)
+losgelassen ────────────────────────────► PRESS, dann RELEASE
+```
+
+So geht ein Menü genau einen Schritt weiter, wenn die Taste losgelassen
+wird. Langes Halten scrollt nicht.
+
+Mit `lcdlib.step_on_release(False)`:
+
 ```
 Taste gedrückt ──(debounce_ms stabil)──► PRESS
 gehalten ≥ hold_ms ─────────────────────► HOLD     (einmal)

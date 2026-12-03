@@ -6,6 +6,10 @@
 #   Menüpunkte.
 # - Ereignisse: "press" (gedrückt), "release" (losgelassen),
 #   "hold" (einmal nach hold_ms gehalten), "repeat" (wiederholt beim Halten)
+# - Standard: Ein Schritt passiert erst beim LOSLASSEN der Taste
+#   ("press" wird beim Loslassen gemeldet, direkt vor "release"). Halten
+#   scrollt dann nicht weiter. Mit step_on_release(False) reagiert alles
+#   wieder sofort beim Drücken (mit Wiederholung beim Halten).
 # - Alle Module (Menüs, Tastaturen, Formulare, Seiten) nutzen DIESE
 #   eine Tastenverwaltung. Es gibt keine zweite.
 #
@@ -85,6 +89,7 @@ class Buttons:
         self.repeat_delay_ms = 450
         self.repeat_rate_ms = 140
         self.repeat_enabled = True
+        self.on_release = True      # Schritt erst beim Loslassen
         self.last = None            # letztes Ereignis (name, art)
         self.waiting = False        # True während wait() läuft
         self.hooks = []             # Funktionen f(now), nach jedem update()
@@ -126,6 +131,11 @@ class Buttons:
             self.hold_ms = int(hold_ms)
         self.repeat_enabled = bool(enabled)
 
+    def step_on_release(self, on=True):
+        """True: Tastendruck zählt erst beim Loslassen (keine Wiederholung
+        beim Halten). False: sofort beim Drücken (mit Wiederholung)."""
+        self.on_release = bool(on)
+
     # -------------------------------------------------------- Abfrage
     def _emit(self, b, kind):
         if kind == PRESS:
@@ -158,15 +168,19 @@ class Buttons:
                 if raw:
                     b.hold_sent = False
                     b.next_repeat = self.repeat_delay_ms
-                    self._emit(b, PRESS)
+                    if not self.on_release:
+                        self._emit(b, PRESS)
                 else:
+                    if self.on_release:
+                        self._emit(b, PRESS)    # Schritt beim Loslassen
                     self._emit(b, RELEASE)
             elif b.down:
                 held = timing.ticks_diff(now, b.down_since)
                 if not b.hold_sent and held >= self.hold_ms:
                     b.hold_sent = True
                     self._emit(b, HOLD)
-                if self.repeat_enabled and held >= b.next_repeat:
+                if (self.repeat_enabled and not self.on_release
+                        and held >= b.next_repeat):
                     b.next_repeat = held + self.repeat_rate_ms
                     self._emit(b, REPEAT)
         for h in self.hooks:        # z. B. Melodie im Hintergrund weiterspielen

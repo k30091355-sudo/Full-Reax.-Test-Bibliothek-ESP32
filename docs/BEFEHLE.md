@@ -20,7 +20,8 @@ Tasten heißen immer `"up"`, `"down"`, `"left"`, `"right"`, `"ok"`.
 | `lcd()` | LCD-Objekt (objektorientierte Nutzung) |
 | `buttons(up, down, left, right, ok, pull="up", active_low=None, debounce=None, **weitere)` | Die fünf Tasten (GPIO-Nummern) **einmal** festlegen. Weitere Tasten z. B. `back=14` |
 | `set_debounce(ms)` | Entprellzeit (Standard 30 ms) |
-| `set_repeat(delay_ms, rate_ms, enabled=True, hold_ms=None)` | Tastenwiederholung beim Halten |
+| `step_on_release(on=True)` | **Standard `True`:** Menüs, Tastaturen usw. gehen erst beim **Loslassen** einer Taste einen Schritt weiter, Halten scrollt nicht. `False` = schon beim Drücken, mit Wiederholung beim Halten |
+| `set_repeat(delay_ms, rate_ms, enabled=True, hold_ms=None)` | Tastenwiederholung beim Halten (wirkt nur bei `step_on_release(False)`) |
 | `set_idle(sekunden, action="backlight", on_wake=None)` | Energiesparen: nach Zeit ohne Taste Licht aus (`"display"` = Display auch aus, oder eigene Funktion). Erster Tastendruck weckt nur. `0` = aus |
 | `is_sleeping()` / `wake()` | Energiesparmodus abfragen / sofort aufwecken |
 
@@ -93,10 +94,10 @@ Tasten heißen immer `"up"`, `"down"`, `"left"`, `"right"`, `"ok"`.
 
 | Befehl | Aufgabe |
 |---|---|
-| `button_pressed(name)` | `True`, wenn seit der letzten Abfrage gedrückt |
+| `button_pressed(name)` | `True`, wenn seit der letzten Abfrage gedrückt (bei `step_on_release(True)` erst nach dem Loslassen) |
 | `button_released(name)` | `True`, wenn losgelassen |
 | `button_held(name, ms=None)` | `True`, solange gedrückt (optional mindestens `ms`) |
-| `button_repeat(name)` | `True` beim Drücken und bei jeder Wiederholung |
+| `button_repeat(name)` | `True` beim Drücken und bei jeder Wiederholung (Wiederholung nur bei `step_on_release(False)`) |
 | `get_button()` | Zuletzt gedrückte Taste oder `None` |
 | `wait_button(names=None, timeout_ms=None)` | Auf Tastendruck warten |
 | `wait_ok(timeout_ms=None)` | Auf OK warten |
