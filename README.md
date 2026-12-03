@@ -15,6 +15,9 @@ Dazu kommen zwei Zusatzmodule:
   speichert `pc/receiver.py` sie als CSV-Datei für Excel.
 - **`lcdlib.sd`**: SD-Karte (SPI, FAT32) mit Datei-, Ordner- und
   CSV-Funktionen, Dateiauswahl und Dateiansicht am LCD.
+- **`lcdlib.rtc`**: Uhrzeitmodul (DS3231, DS1307, PCF8563) – Uhrzeit, die
+  auch ohne Strom weiterläuft, Stellen mit den Tasten oder aus dem Internet,
+  automatische Sommerzeit.
 - **`lcdlib.sound`**: Ton über einen normalen Lautsprecher (I2S-Verstärker
   MAX98357A oder PWM mit Transistor/PAM8403): Piep, Melodien im Hintergrund,
   eingebaute Töne, WAV-Dateien, Tastenklicks.
@@ -237,6 +240,19 @@ print(sd.info())                                 # Speicherplatz
 
 ---
 
+## Uhrzeitmodul
+
+```python
+from lcdlib import rtc
+rtc.init()                         # DS3231/DS1307/PCF8563 am selben Bus wie das LCD
+print(rtc.now_str())               # "03.12.2026 14:30:05"
+rtc.set_with_buttons()             # Uhr mit den Tasten stellen
+rtc.sync_ntp()                     # oder aus dem Internet (WLAN nötig)
+lcdlib.clock(0, 0)                 # zeigt jetzt die richtige Uhrzeit
+```
+
+---
+
 ## Ton
 
 ```python
@@ -298,6 +314,7 @@ Details: [docs/VERGLEICH.md](docs/VERGLEICH.md)
 | `14_umstieg_andere_bibliotheken.py` | python_lcd-, Arduino- und RPLCD-Befehle |
 | `15_einstellungen.py` | Werte direkt im Menü, Energiesparmodus |
 | `16_ton.py` | Piep, Melodien, eingebaute Töne, WAV, Tastenklicks |
+| `17_uhr.py` | Uhrzeitmodul: Uhr anzeigen und stellen, Temperatur |
 
 ## Aufbau des Repositorys
 
@@ -313,6 +330,7 @@ lcdlib/
 ├── utils/             text, timing
 ├── transfer/          wifi, client (WLAN-Übertragung)
 ├── sd/                manager, files, csv, ui, config
+├── rtc/               calendar, chips (DS3231/DS1307/PCF8563), ui (Uhr stellen)
 └── sound/             notes (Melodien), player (PWM/I2S), wav
 pc/                    receiver.py, receiver_config.json, send_test.py
 examples/              Beispielprogramme

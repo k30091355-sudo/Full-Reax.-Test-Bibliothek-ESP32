@@ -55,6 +55,44 @@ Jede Taste zwischen GPIO und **GND** (der interne Pull-up wird eingeschaltet):
 
 Karte mit **FAT32** formatieren (max. 32 GB empfohlen).
 
+### Uhrzeitmodul (RTC)
+
+Ein Uhrzeitmodul läuft mit seiner Knopfzelle weiter, auch wenn der ESP32 aus
+ist. Es hängt **an denselben zwei Leitungen wie das LCD** (I²C-Bus) – einfach
+parallel anschließen.
+
+| Uhrzeitmodul | ESP32 |
+|---|---|
+| VCC | 3V3 |
+| GND | GND |
+| SDA | GPIO 21 (wie LCD-SDA) |
+| SCL | GPIO 22 (wie LCD-SCL) |
+| SQW, 32K | frei lassen |
+
+| Modul | Adresse | Genauigkeit | Besonderheit |
+|---|---|---|---|
+| **DS3231** (empfohlen) | 0x68 | ca. 1 Minute pro Jahr | Temperatursensor |
+| DS1307 | 0x68 | einige Sekunden pro Tag | braucht 5 V – siehe Hinweis unten |
+| PCF8563 | 0x51 | einige Sekunden pro Tag | sehr sparsam |
+
+`lcdlib.scan_i2c()` zeigt das LCD (z. B. 0x27) und das Uhrzeitmodul (0x68
+oder 0x51). Viele DS3231-Module haben zusätzlich einen Speicherchip auf 0x57 –
+das ist normal.
+
+> **Achtung bei manchen DS3231-Modulen (ZS-042):** Sie haben eine
+> Ladeschaltung für einen Akku (LIR2032). Mit einer normalen Knopfzelle
+> CR2032 darf sie nicht laden – dann den Widerstand bzw. die Diode der
+> Ladeschaltung entfernen oder einen LIR2032-Akku einsetzen.
+
+> **DS1307:** Er braucht 5 V an VCC. Viele DS1307-Module ziehen dann auch
+> SDA/SCL auf 5 V – die Pins des ESP32 sind aber nur für 3,3 V gedacht.
+> Deshalb lieber einen DS3231 nehmen (läuft mit 3,3 V und ist genauer).
+
+```python
+from lcdlib import rtc
+rtc.init()
+```
+
 ### Ton (Lautsprecher)
 
 > **Nie einen Lautsprecher direkt an einen GPIO anschließen!** Ein
@@ -177,6 +215,11 @@ Bedienung mit w/a/s/d (oder Pfeiltasten) und Enter.
    oder langen Berechnungen stockt eine PWM-Melodie; über I2S klingt der
    Ton noch ca. 0,1 s weiter und setzt dann aus. WAV-Dateien gehen nur
    über I2S. Lautstärke über PWM ist nur grob einstellbar.
+10. **Uhrzeitmodul:** Jahre 2000 bis 2099. Die automatische Sommerzeit folgt
+   der EU-Regel (Deutschland, Österreich, Schweiz …); für andere Länder
+   `rtc.init(summer_time=False)` verwenden. Die Systemuhr des ESP32 wird alle
+   10 Minuten nachgestellt – dazwischen kann sie um Sekundenbruchteile
+   abweichen.
 
 ---
 
@@ -195,7 +238,8 @@ Bedienung mit w/a/s/d (oder Pfeiltasten) und Enter.
 - Alle Dateien werden mit `mpy-cross` (MicroPython-Compiler) geprüft.
 - **Noch nicht auf echter Hardware getestet:** echtes LCD am ESP32,
   echte Tasten, SD-Karte über SPI, WLAN des ESP32, Ton (PWM und I2S –
-  getestet nur mit simuliertem `PWM`/`I2S`). Bitte die
+  getestet nur mit simuliertem `PWM`/`I2S`), Uhrzeitmodule (getestet mit
+  nachgebauten Registern von DS3231, DS1307 und PCF8563). Bitte die
   Hardwaretests unten durchführen und Probleme melden.
 
 ### Hardware-Checkliste
@@ -211,4 +255,5 @@ Bedienung mit w/a/s/d (oder Pfeiltasten) und Enter.
 - [ ] `11_wlan_transfer.py` + `pc/receiver.py`: CSV öffnet sich in Excel
 - [ ] `12_sd_karte.py`: Dateien und CSV auf der Karte
 - [ ] `15_einstellungen.py`: Werte im Menü ändern, Licht geht nach 30 s aus, Taste weckt
+- [ ] `17_uhr.py`: Modul wird erkannt, Uhr stellen, Zeit läuft nach Aus/Ein weiter
 - [ ] `16_ton.py` mit PWM und mit MAX98357A: Töne sauber, Melodie läuft im Menü weiter, Klick bei Tasten, WAV von SD

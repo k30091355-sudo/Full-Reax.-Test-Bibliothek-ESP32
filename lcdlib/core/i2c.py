@@ -11,8 +11,9 @@ KNOWN = {
     0x3C: "OLED-Display (SSD1306)",
     0x3F: "PCF8574A (LCD-Adapter, Standard)",
     0x48: "ADS1115 / Temperatursensor",
+    0x51: "RTC PCF8563 (Uhrzeitmodul)",
     0x57: "EEPROM (z. B. auf RTC-Modul)",
-    0x68: "RTC DS3231/DS1307 oder MPU6050",
+    0x68: "RTC DS3231/DS1307 (Uhrzeitmodul) oder MPU6050",
     0x76: "BME280/BMP280",
     0x77: "BME280/BMP280/BMP180",
 }

@@ -32,6 +32,7 @@ Bildern `Name` steht, steht bei dir dein Windows-Benutzername.
 | [C – Bibliothek und Programme](#teil-c--bibliothek-und-programme) | 12–17 | immer wieder | wenige Minuten |
 | [D – Messwerte an Excel senden](#teil-d--messwerte-per-wlan-an-excel-senden) | 18 | nach Bedarf | ca. 10 Minuten |
 | [E – Ton mit Lautsprecher](#teil-e--ton-mit-lautsprecher-optional) | 19 | nach Bedarf | ca. 10 Minuten + Verkabeln |
+| [F – Uhrzeitmodul](#teil-f--uhrzeitmodul-optional) | 20 | nach Bedarf | ca. 10 Minuten + Verkabeln |
 | [Auf einem anderen Computer weiterarbeiten](#auf-einem-anderen-computer-weiterarbeiten) | | später | |
 | [Nachschlagen](#nachschlagen) | Knöpfe, Imports, Fehlersuche | | |
 
@@ -496,6 +497,52 @@ Alle Befehle und wie man Melodien schreibt: [BEFEHLE.md → Ton](BEFEHLE.md#13-t
 
 ---
 
+## Teil F – Uhrzeitmodul (optional)
+
+Der ESP32 vergisst die Uhrzeit, sobald er keinen Strom hat. Ein
+**Uhrzeitmodul** (RTC) mit Knopfzelle läuft weiter – Messwerte auf der
+SD-Karte bekommen so immer Datum und Uhrzeit.
+
+### Schritt 20: Uhrzeitmodul anschließen und stellen
+
+**1. Verkabeln** – empfohlen ist ein **DS3231**-Modul (ca. 2–5 €, Knopfzelle
+einsetzen). ESP32 vorher vom USB-Kabel trennen. Das Modul kommt **an
+dieselben Pins wie das LCD** – die Kabel einfach mit auf die Steckplatine
+stecken:
+
+| Uhrzeitmodul | ESP32 |
+|---|---|
+| VCC | 3V3 |
+| GND | GND |
+| SDA | GPIO 21 (wie beim LCD) |
+| SCL | GPIO 22 (wie beim LCD) |
+
+**2. Prüfen** – ESP32 anschließen, unten rechts **„MicroPython (ESP32)“**.
+`examples\00_i2c_scanner.py` öffnen und **▶**. In der Kommandozeile
+erscheint jetzt zusätzlich `0x68` (DS3231/DS1307) oder `0x51` (PCF8563).
+
+**3. Uhr stellen** – `examples\17_uhr.py` öffnen und **▶**.
+- Bei einem neuen Modul erscheint **„UHR STELLEN!“** und danach das Stellen:
+  **↑ ↓** ändert die Zahl, **OK** springt zum nächsten Feld
+  (Tag → Monat → Jahr → Stunde → Minute). **OK** bei der Minute speichert.
+- Danach zeigt das LCD Wochentag, Datum, Uhrzeit und (beim DS3231) die
+  Temperatur. **OK** öffnet das Menü zum Nachstellen.
+- Geklappt, wenn: Du den ESP32 vom USB-Kabel trennst, wieder anschließt,
+  `17_uhr.py` startest – und die Uhrzeit stimmt immer noch.
+
+**4. In deinem Programm**
+```python
+from lcdlib import rtc
+
+rtc.init()                      # einmal am Anfang, nach lcdlib.init(...)
+lcdlib.print_at(0, 0, rtc.time_str())
+```
+Nach `rtc.init()` schreibt auch `sd.log(...)` die richtige Uhrzeit.
+Sommer- und Winterzeit werden automatisch umgestellt.
+Alle Befehle: [BEFEHLE.md → Uhrzeitmodul](BEFEHLE.md#14-uhrzeitmodul--from-lcdlib-import-rtc).
+
+---
+
 # Auf einem anderen Computer weiterarbeiten
 
 Dein fertiges Projekt steckt **im ESP32**, nicht im PC: MicroPython,
@@ -590,6 +637,7 @@ import lcdlib.transfer as transfer              # WLAN + Senden an den PC
 from lcdlib import transfer                     # gleichwertig
 from lcdlib import sd                           # SD-Karte, Dateien, CSV
 from lcdlib import sound                        # Ton: Piep, Melodien, WAV
+from lcdlib import rtc                          # Uhrzeitmodul
 
 # --- Umstieg von anderen Bibliotheken -------------------------------------
 from lcdlib.compat import I2cLcd                # wie python_lcd

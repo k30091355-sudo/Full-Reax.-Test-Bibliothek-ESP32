@@ -413,3 +413,39 @@ stockt der Ton → besser `lcdlib.sleep_ms()` verwenden.
 **WAV-Dateien:** unkomprimiert (PCM), 8 oder 16 Bit, mono oder stereo.
 Am besten **16 Bit, 16000 Hz, mono** (z. B. mit Audacity: *Datei → Exportieren
 → WAV, 16-bit PCM*).
+
+---
+
+## 14. Uhrzeitmodul – `from lcdlib import rtc`
+
+Verkabelung: [HARDWARE.md → Uhrzeitmodul](HARDWARE.md#uhrzeitmodul-rtc). Beispiel: `examples/17_uhr.py`.
+
+| Befehl | Aufgabe |
+|---|---|
+| `rtc.init()` | Modul suchen (DS3231, DS1307 oder PCF8563) am Bus des LCDs, Systemuhr stellen |
+| `rtc.init(sda=…, scl=…, chip="DS3231", summer_time=True, sync=True)` | Mit eigenen Pins / festem Modul; `summer_time=False`: keine Umstellung |
+| `rtc.now()` | `(Jahr, Monat, Tag, Stunde, Minute, Sekunde)` |
+| `rtc.now_str(seconds=True)` | `"03.12.2026 14:30:05"` |
+| `rtc.date_str()` / `rtc.time_str(seconds=True)` | `"03.12.2026"` / `"14:30:05"` |
+| `rtc.weekday()` / `rtc.weekday_name(short=False)` | 0 = Montag … 6 = Sonntag / `"Donnerstag"` oder `"DO"` |
+| `rtc.set(2026, 12, 3, 14, 30)` | Uhr stellen (Zeit wie auf der Wanduhr) |
+| `rtc.set_with_buttons(title="UHR STELLEN")` | Datum und Uhrzeit mit den Tasten stellen |
+| `rtc.sync_ntp(utc_offset=1)` | Uhr aus dem Internet stellen (vorher WLAN verbinden) |
+| `rtc.lost_power()` | `True`: Zeit ungültig (neues Modul, Knopfzelle leer) |
+| `rtc.temperature()` | Temperatur im Modul in °C (nur DS3231) |
+| `rtc.is_summer_time()` | Gilt gerade Sommerzeit? |
+| `rtc.sync_system()` | Systemuhr des ESP32 nach dem Modul stellen |
+| `rtc.chip()` / `rtc.is_ready()` / `rtc.deinit()` | Modulname / gestartet? / beenden |
+
+**Uhr stellen mit den Tasten:** ↑ ↓ ändert den Wert (Halten = schnell),
+→ oder OK springt zum nächsten Feld, ← zum vorigen. OK beim letzten Feld
+(Minute) speichert, ← beim ersten Feld (Tag) bricht ab.
+
+**Sommerzeit:** Das Modul speichert immer die Normalzeit (Winterzeit). Die
+Stunde Sommerzeit wird nach der EU-Regel automatisch dazugerechnet
+(letzter Sonntag im März bis letzter Sonntag im Oktober).
+
+**Systemuhr:** Nach `rtc.init()` stimmen auch `lcdlib.clock()`, `sd.log()`
+und die Datum/Uhrzeit-Spalten in CSV-Dateien. Die Systemuhr wird alle
+10 Minuten automatisch nachgestellt (in Menüs, `lcdlib.update()` und
+`lcdlib.sleep_ms()`).

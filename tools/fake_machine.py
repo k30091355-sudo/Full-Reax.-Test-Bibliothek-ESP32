@@ -208,7 +208,122 @@ class I2C(_I2CBase):
         return len(data)
 
 
+    def readfrom_mem(self, addr, reg, n):
+        dev = _I2CBase.devices.get(addr)
+        if dev is None or not hasattr(dev, "read_mem"):
+            raise OSError(19)
+        return dev.read_mem(reg, n)
+
+    def writeto_mem(self, addr, reg, data):
+        dev = _I2CBase.devices.get(addr)
+        if dev is None or not hasattr(dev, "write_mem"):
+            raise OSError(19)
+        dev.write_mem(reg, bytes(data))
+
+
 SoftI2C = I2C
+
+
+# ---------------------------------------------------------------- Uhrzeitmodul
+def _bcd(n):
+    return ((n // 10) << 4) | (n % 10)
+
+
+def _unbcd(b):
+    return (b >> 4) * 10 + (b & 0x0F)
+
+
+class RTCChipEmu:
+    """DS3231, DS1307 oder PCF8563 mit echten Registern. Die Zeit läuft mit
+    der (simulierten) Uhr der Tests weiter."""
+
+    def __init__(self, kind="DS3231", time=(2026, 12, 3, 14, 30, 0), lost_power=False):
+        import datetime
+        self.kind = kind
+        self.size = {"DS3231": 0x13, "DS1307": 0x40, "PCF8563": 0x10}[kind]
+        self.regs = bytearray(self.size)
+        if kind == "DS1307":
+            for i in range(0x08, 0x40):
+                self.regs[i] = (i * 37 + 11) & 0xFF        # freier Speicher
+        if kind == "DS3231":
+            self.regs[0x0E] = 0x1C
+            self.regs[0x11] = 21
+            self.regs[0x12] = 0x80                          # 21,5 °C
+        self.base = datetime.datetime(*time)
+        self.t0 = _now()
+        self.running = True
+        self.fail = False
+        self.reads = 0
+        self.lost = lost_power
+        if lost_power:
+            self.base = datetime.datetime(2000, 1, 1)
+            if kind == "DS3231":
+                self.regs[0x0F] = 0x80
+            self.running = kind != "DS1307"
+
+    def current(self):
+        import datetime
+        if not self.running:
+            return self.base
+        return self.base + datetime.timedelta(seconds=(_now() - self.t0) // 1000)
+
+    def _time_regs(self):
+        t = self.current()
+        if self.kind == "PCF8563":
+            return 0x02, [_bcd(t.second) | (0x80 if self.lost else 0), _bcd(t.minute),
+                          _bcd(t.hour), _bcd(t.day), (t.weekday() + 1) % 7, _bcd(t.month),
+                          _bcd(t.year - 2000)]
+        return 0x00, [_bcd(t.second) | (0 if self.running else 0x80), _bcd(t.minute),
+                      _bcd(t.hour), t.weekday() + 1, _bcd(t.day), _bcd(t.month),
+                      _bcd(t.year - 2000)]
+
+    def read_mem(self, reg, n):
+        if self.fail:
+            raise OSError(5)
+        self.reads += 1
+        start, vals = self._time_regs()
+        for i, v in enumerate(vals):
+            self.regs[start + i] = v
+        out = bytearray()
+        for i in range(n):
+            out.append(self.regs[(reg + i) % self.size])    # DS3231: fängt bei 0 neu an
+        return bytes(out)
+
+    def write_mem(self, reg, data):
+        import datetime
+        if self.fail:
+            raise OSError(5)
+        for i, b in enumerate(data):
+            self.regs[(reg + i) % self.size] = b
+        start = 0x02 if self.kind == "PCF8563" else 0x00
+        if reg <= start < reg + len(data):
+            r = self.regs
+            if self.kind == "PCF8563":
+                self.lost = bool(r[2] & 0x80)
+                vals = (r[8], r[7] & 0x1F, r[5], r[4], r[3], r[2] & 0x7F)
+            else:
+                self.running = not (self.kind == "DS1307" and r[0] & 0x80)
+                vals = (r[6], r[5] & 0x1F, r[4], r[2] & 0x3F, r[1], r[0] & 0x7F)
+            y, mo, d, h, mi, s = [_unbcd(v) for v in vals]
+            self.base = datetime.datetime(2000 + y, mo, d, h, mi, s)
+            self.t0 = _now()
+
+
+def attach_rtc(kind="DS3231", time=(2026, 12, 3, 14, 30, 0), lost_power=False):
+    """Uhrzeitmodul zusätzlich zum LCD an den Bus hängen."""
+    emu = RTCChipEmu(kind, time, lost_power)
+    _I2CBase.devices[0x51 if kind == "PCF8563" else 0x68] = emu
+    return emu
+
+
+class RTC:
+    """machine.RTC: Systemuhr des ESP32."""
+    value = None
+
+    def datetime(self, t=None):
+        if t is None:
+            return RTC.value
+        RTC.value = tuple(t)
 
 
 def attach_lcd(cols=20, rows=4, address=0x27, pin_map=None, backlight_active_low=False):
@@ -224,6 +339,7 @@ def reset():
     PWM.log = []
     PWM.active = {}
     I2S.instances = []
+    RTC.value = None
 
 
 def _now():

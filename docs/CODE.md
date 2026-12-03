@@ -21,6 +21,7 @@ suchen wollen.
 13. [Eine eigene Ansicht bauen](#13-eine-eigene-ansicht-bauen)
 14. [Regeln für MicroPython im Code](#14-regeln-für-micropython-im-code)
 15. [sound – Ton](#15-sound--ton)
+16. [rtc – Uhrzeitmodul](#16-rtc--uhrzeitmodul)
 
 ---
 
@@ -85,6 +86,7 @@ lcdlib/
 ├── utils/timing.py    ticks_ms, sleep_ms, Datum/Uhrzeit (PC + ESP32)
 ├── transfer/          wifi.py, client.py
 ├── sd/                manager.py, files.py, csv.py, ui.py, config.py
+├── rtc/               calendar.py, chips.py, ui.py
 └── sound/             notes.py, player.py, wav.py
 ```
 
@@ -501,3 +503,27 @@ Damit alles auf dem ESP32 läuft, hält sich der Code an diese Regeln
   lösen die Klick- und Fehlertöne aus.
 - Tests: `tests/test_sound.py` mit simuliertem `PWM`/`I2S` aus
   `tools/fake_machine.py` (prüft Frequenzen, Zeiten, Sinus-Bytes, WAV-Bytes).
+
+---
+
+## 16. rtc – Uhrzeitmodul
+
+- `rtc/calendar.py`: Datum rechnen ohne `datetime` (fehlt in MicroPython):
+  Tage seit 1970 hin und zurück, Wochentag, Schaltjahre, Prüfung eines
+  Zeit-Tupels mit deutschem Fehlertext, EU-Sommerzeit
+  (`standard_to_local`, `local_to_standard`).
+- `rtc/chips.py`: Treiber für DS3231, DS1307 und PCF8563 über
+  `readfrom_mem`/`writeto_mem` (BCD-Register). `detect()` unterscheidet
+  DS3231 und DS1307 (beide 0x68): Der DS3231 hat nur 19 Register und
+  beginnt danach wieder bei 0 – bei 22 gelesenen Bytes wiederholen sich
+  also die ersten drei.
+- `rtc/ui.py`: `SetClockScreen` (Felder Tag, Monat, Jahr, Stunde, Minute;
+  der Tag wird gekürzt, wenn der Monat weniger Tage hat).
+- `rtc/__init__.py`: öffentliche Befehle. Das Modul speichert immer die
+  **Normalzeit**; `now()` rechnet die Sommerzeit dazu, `set()` wieder ab.
+  So stimmt die Umstellung auch, wenn der ESP32 in dieser Nacht aus war.
+- **Systemuhr:** `sync_system()` stellt `machine.RTC()`; ein Haken in
+  `state.buttons.hooks` stellt sie alle 10 Minuten nach.
+- Tests: `tests/test_rtc.py` mit `RTCChipEmu` aus `tools/fake_machine.py`
+  (echte Registerbelegung, Zeit läuft mit der Testuhr); der Kalender wird
+  gegen Pythons `datetime` für 1999–2101 geprüft.
