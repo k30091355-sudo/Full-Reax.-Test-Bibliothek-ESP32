@@ -114,8 +114,9 @@ Die Datei `Full-Reax.-Test-Bibliothek-ESP32-main.zip` landet im Ordner
 
 ![Dialog ZIP-komprimierte Ordner extrahieren](bilder/07_extrahieren.svg)
 
-Es öffnet sich ein Ordner `Full-Reax.-Test-Bibliothek-ESP32-main`. Liegt darin
-**noch einmal** ein Ordner mit demselben Namen, diesen doppelt anklicken. Du
+Es öffnet sich ein Ordner `Full-Reax.-Test-Bibliothek-ESP32-main` (oder
+`Full-Reax.-Test-Bibliothek-ESP32`). Liegt darin **noch einmal** ein Ordner
+mit diesem Namen, diesen doppelt anklicken. Du
 bist richtig, wenn du `docs`, `examples`, `lcdlib`, `pc` und `tools` siehst.
 Das ist ab jetzt der **Projektordner**.
 
@@ -285,8 +286,11 @@ Tastaturen und so weiter. Sie muss einmal auf den ESP32.
 
    Links erscheinen zwei Bereiche: oben **„Dieser Computer“** (dein PC),
    unten **„MicroPython device“** (der ESP32).
-2. Oben bei „Dieser Computer“ zum **Projektordner** gehen: Ordner doppelt
-   anklicken öffnet sie; ein Klick auf den Pfad darüber springt zurück.
+2. Oben bei „Dieser Computer“ zum **Projektordner
+   `Full-Reax.-Test-Bibliothek-ESP32`** gehen (je nach Download heißt er
+   auch `Full-Reax.-Test-Bibliothek-ESP32-main`). Ordner doppelt anklicken
+   öffnet sie; ein Klick auf den Pfad darüber springt zurück. Richtig bist
+   du, wenn du `docs`, `examples`, `lcdlib`, `pc` und `tools` siehst.
 3. **`lcdlib`** mit der **rechten** Maustaste anklicken → **„Upload nach /“**.
 
 ![Thonny: Ordner lcdlib auf den ESP32 hochladen](bilder/35_thonny_upload.svg)
