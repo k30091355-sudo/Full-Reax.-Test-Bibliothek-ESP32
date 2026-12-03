@@ -280,29 +280,54 @@ def bild_python_pruefen():
 
 
 def bild_github_zip():
-    p = Pic(760, 440, "Projekt auf GitHub als ZIP herunterladen")
-    top = p.browser(20, 16, 720, 400, "github.com/k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32")
-    p.text(44, top + 30, "📁 Full-Reax.-Test-Bibliothek-ESP32", 17, weight="bold")
-    p.rect(44, top + 50, 90, 28, fill="#f6f8fa", stroke="#d0d7de", r=6)
-    p.text(56, top + 69, "main ▾", 13)
-    p.rect(560, top + 50, 100, 30, fill="#1f883d", stroke="#1f883d", r=6)
-    p.text(610, top + 70, "<>  Code ▾", 14, "#fff", "bold", "middle")
-    p.badge(676, top + 65, 1)
-    for i, s in enumerate(["docs", "examples", "lcdlib", "pc", "tests", "tools", "README.md"]):
-        p.text(60, top + 116 + i * 26, ("📁 " if "." not in s else "📄 ") + s, 14)
-    p.rect(340, top + 88, 370, 240, fill="#fff", stroke="#d0d7de", r=8)
-    p.text(360, top + 116, "Local", 14, weight="bold")
-    p.text(420, top + 116, "Codespaces", 14, "#666")
-    p.line(340, top + 128, 710, top + 128, "#d0d7de")
-    p.text(360, top + 154, "Clone  ·  HTTPS", 13, "#555")
-    p.rect(360, top + 164, 330, 26, fill="#f6f8fa", stroke="#d0d7de", r=6)
-    p.text(370, top + 182, "https://github.com/k30091355-sudo/...", 12, "#555")
-    p.text(360, top + 226, "🖥  Open with GitHub Desktop", 14)
-    p.line(340, top + 246, 710, top + 246, "#d0d7de")
-    p.text(360, top + 284, "🗜  Download ZIP", 15, weight="bold")
-    p.ring(350, top + 262, 200, 32)
-    p.badge(566, top + 278, 2)
-    p.cursor(520, top + 282, click=True)
+    # nach dem echten GitHub-Fenster (Stand Dezember 2026, englische Oberfläche)
+    p = Pic(820, 540, "Projekt auf GitHub als ZIP herunterladen")
+    top = p.browser(20, 16, 780, 510, "github.com/k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32")
+    p.text(44, top + 30, "Full-Reax.-Test-Bibliothek-ESP32", 17, weight="bold")
+    p.rect(330, top + 15, 50, 20, fill="#fff", stroke="#d0d7de", r=10)
+    p.text(355, top + 29, "Public", 11, "#59636e", anchor="middle")
+    p.line(40, top + 48, 780, top + 48, "#d0d7de")
+    # Zeile mit main / Branches / Go to file / Add file / Code
+    p.rect(44, top + 62, 86, 30, fill="#f6f8fa", stroke="#d0d7de", r=6)
+    p.text(56, top + 82, "⑂ main ▾", 13)
+    p.text(146, top + 82, "⑂ 2 Branches   ◇ 0 Tags", 13, "#59636e")
+    p.rect(392, top + 62, 160, 30, fill="#fff", stroke="#d0d7de", r=6)
+    p.text(404, top + 82, "🔍 Go to file", 13, "#59636e")
+    p.rect(560, top + 62, 84, 30, fill="#f6f8fa", stroke="#d0d7de", r=6)
+    p.text(602, top + 82, "Add file ▾", 13, anchor="middle")
+    p.rect(652, top + 62, 104, 30, fill="#1f883d", stroke="#1f883d", r=6)
+    p.text(704, top + 82, "<>  Code ▾", 14, "#fff", "bold", "middle")
+    p.badge(770, top + 77, 1)
+    # Dateiliste
+    files = ["docs", "examples", "lcdlib", "pc", "tests", "tools", ".gitattributes",
+             ".gitignore", "README.md", "package.json"]
+    p.rect(44, top + 104, 360, 30 + 26 * len(files), fill="#fff", stroke="#d0d7de", r=6)
+    p.text(58, top + 124, "k30091355-sudo  Merge pull request …", 12, "#59636e")
+    for i, f in enumerate(files):
+        folder = i < 6
+        p.text(60, top + 154 + i * 26, ("📁 " if folder else "📄 ") + f, 14)
+    # aufgeklapptes Menü
+    mx, my, mw = 420, top + 98, 350
+    p.rect(mx, my, mw, 300, fill="#fff", stroke="#d0d7de", r=8)
+    p.text(mx + 18, my + 28, "Local", 14, weight="bold")
+    p.line(mx + 14, my + 38, mx + 62, my + 38, "#fd8c73", 2)
+    p.text(mx + 80, my + 28, "Codespaces", 14)
+    p.line(mx, my + 40, mx + mw, my + 40, "#d0d7de")
+    p.text(mx + 18, my + 66, ">_  Clone", 14, weight="bold")
+    p.text(mx + mw - 22, my + 66, "?", 14, "#59636e", anchor="middle")
+    p.rect(mx + 18, my + 78, 214, 28, fill="#f6f8fa", stroke="#d0d7de", r=6)
+    p.text(mx + 28, my + 97, "HTTPS     SSH     GitHub CLI", 13)
+    p.rect(mx + 18, my + 114, 290, 28, fill="#fff", stroke="#d0d7de", r=6)
+    p.text(mx + 28, my + 133, "https://github.com/k30091355-sudo/…", 12, "#59636e")
+    p.text(mx + 326, my + 133, "⧉", 15, "#59636e", anchor="middle")
+    p.text(mx + 18, my + 164, "Clone using the web URL.", 12, "#59636e")
+    p.line(mx, my + 180, mx + mw, my + 180, "#d0d7de")
+    p.text(mx + 18, my + 208, "◉  Open in GitHub Copilot app", 14)
+    p.text(mx + 18, my + 238, "🖥  Open with GitHub Desktop", 14)
+    p.text(mx + 18, my + 274, "🗜  Download ZIP", 15, weight="bold")
+    p.ring(mx + 8, my + 252, 166, 32)
+    p.badge(mx + 230, my + 268, 2)
+    p.cursor(mx + 158, my + 268, click=True)
     return p.save("05_github_zip.svg")
 
 
@@ -394,32 +419,112 @@ def bild_pip():
     return p.save("10_pip.svg")
 
 
+GM_KATEGORIEN = ["Audio Processing Objects (APOs)", "Audio, Video und Gamecontroller",
+                 "Audioeingänge und -ausgänge", "Bluetooth", "Computer", "Druckwarteschlangen",
+                 "Eingabegeräte (Human Interface Devices)", "Firmware", "Grafikkarten",
+                 "Laufwerke", "Mäuse und andere Zeigegeräte", "Monitore", "Netzwerkadapter"]
+
+
+def geraete_manager(p, x, y, w, h, offen, rows=12):
+    """Fenster wie der echte Geräte-Manager (Windows 11).
+    offen: Liste (Kategorie, [Einträge]) – wird aufgeklappt eingefügt.
+    Gibt {Text: y} der gezeichneten Zeilen zurück."""
+    top = p.window(x, y, w, h, "Geräte-Manager")
+    for i, m in enumerate(("Datei", "Aktion", "Ansicht", "?")):
+        p.text(x + 12 + i * 66, top + 18, m, 13)
+    p.line(x, top + 26, x + w, top + 26, "#e0e0e0")
+    for i in range(6):                   # Symbolleiste (vereinfacht)
+        p.rect(x + 12 + i * 30, top + 33, 20, 18, fill="#e8eef5", stroke="#9fb3c8", r=2)
+    p.line(x, top + 58, x + w, top + 58, "#c8c8c8")
+    yy = top + 80
+    pos = {}
+    p.text(x + 12, yy, "⌄  🖥  DESKTOP-PC", 14)
+    yy += 26
+    lines = []
+    for name, items in offen:
+        lines.append(("open", name))
+        for it in items:
+            lines.append(("item", it))
+    rest = [k for k in GM_KATEGORIEN if k not in [n for n, _ in offen]]
+    lines += [("closed", k) for k in rest]
+    for kind, t in lines[:rows]:
+        if kind == "item":
+            p.text(x + 74, yy, t, 14)
+        else:
+            p.text(x + 32, yy, ("⌄  " if kind == "open" else "›  ") + t, 14,
+                   weight="bold" if kind == "open" else "normal")
+        pos[t] = yy
+        yy += 26
+    return pos
+
+
+def warn(p, x, y):
+    """Gelbes Warndreieck (Treiber fehlt)."""
+    p.add('<path d="M{0} {1} l8 -14 l8 14 z" fill="#f4c20d" stroke="#7a5b00"/>'.format(x, y))
+    p.text(x + 8, y - 2, "!", 11, "#000", "bold", "middle")
+
+
 def bild_geraete_manager():
-    p = Pic(760, 470, "COM-Port im Geräte-Manager finden")
-    sx, sy = taskbar(p, 410)
-    p.rect(40, 150, 230, 250, fill="#f9f9f9", stroke="#b8c0c8", r=8)
-    for i, s in enumerate(["Apps und Features", "Energieoptionen", "Ereignisanzeige", "System",
-                           "Geräte-Manager", "Netzwerkverbindungen", "Datenträgerverwaltung"]):
-        p.text(58, 180 + i * 30, s, 14, weight="bold" if i == 4 else "normal")
-    p.ring(48, 282, 214, 28)
-    p.badge(sx - 26, sy, 1)
-    p.badge(282, 296, 2)
-    p.cursor(232, 296, click=True)
-    top = p.window(310, 16, 430, 360, "Geräte-Manager")
-    tree = ["›  Akkus", "›  Anschlüsse (COM & LPT)", "", "›  Audio, Video und Gamecontroller",
-            "›  Bluetooth", "›  Computer", "›  Laufwerke", "›  Monitore", "›  Tastaturen"]
-    for i, s in enumerate(tree):
-        if i == 1:
-            s = "⌄  Anschlüsse (COM & LPT)"
-        p.text(330, top + 34 + i * 28, s, 14, weight="bold" if i == 1 else "normal")
-    p.text(356, top + 90, "🔌 Silicon Labs CP210x USB to UART Bridge (COM3)", 13)
-    p.ring(350, top + 72, 380, 26)
-    p.badge(722, top + 110, 3)
-    p.note(470, top + 150, 260, ["3  Die Zahl hinter COM merken!",
-                                 "    Hier: COM3",
-                                 "    (bei CH340: USB-SERIAL CH340)"])
-    p.text(40, 140, "1  RECHTSKLICK auf Start", 13, RED, "bold")
+    p = Pic(820, 500, "Geräte-Manager über die Windows-Suche öffnen")
+    sx, sy = taskbar(p, 440)
+    # Suchfenster (geöffnet über das Suchfeld unten)
+    p.rect(16, 20, 270, 400, fill="#f9f9f9", stroke="#b8c0c8", r=8)
+    p.rect(30, 36, 242, 34, fill="#fff", stroke=BLUE, r=17, sw=2)
+    p.text(46, 59, "🔍  Geräte-Manager", 15)
+    p.text(30, 100, "Höchste Übereinstimmung", 13, "#555", "bold")
+    p.rect(30, 112, 242, 64, fill="#e5eef8", stroke="#c3d7ec", r=6)
+    p.rect(44, 128, 30, 30, fill="#fff", stroke="#888", r=3)
+    p.text(59, 150, "🖥", 16, anchor="middle")
+    p.text(86, 141, "Geräte-Manager", 15, weight="bold")
+    p.text(86, 162, "Systemsteuerung", 13, "#555")
+    p.ring(34, 116, 234, 56)
+    p.badge(sx + 198, sy, 1)
+    p.cursor(sx + 120, sy - 4)
+    p.badge(282, 53, 2)
+    p.badge(282, 144, 3)
+    p.cursor(222, 146, click=True)
+    p.note(30, 330, 242, ["1  unten ins Suchfeld klicken", "2  Geräte-Manager tippen",
+                          "3  Geräte-Manager anklicken"])
+    pos = geraete_manager(p, 300, 16, 506, 404,
+                          [("Anschlüsse (COM & LPT)",
+                            ["🔌 Silicon Labs CP210x USB to UART Bridge (COM3)"])], rows=8)
+    ya = pos["Anschlüsse (COM & LPT)"]
+    p.badge(560, ya - 5, 4)
+    yc = pos["🔌 Silicon Labs CP210x USB to UART Bridge (COM3)"]
+    p.ring(364, yc - 19, 434, 27)
+    p.badge(790, yc + 14, 5)
+    p.note(530, 326, 236, ["4  Anschlüsse aufklappen",
+                           "5  Zahl hinter COM merken",
+                           "    hier: COM3"])
     return p.save("11_geraete_manager.svg")
+
+
+def bild_treiber_fehlt():
+    p = Pic(820, 470, "Treiber fehlt: ESP32 unter „Andere Geräte“")
+    pos = geraete_manager(p, 16, 16, 470, 440,
+                          [("Andere Geräte", ["    Bluetooth-Peripheriegerät",
+                                              "    CP2102 USB to UART Bridge Controller"])],
+                          rows=11)
+    yc = pos["    CP2102 USB to UART Bridge Controller"]
+    warn(p, 74, yc + 1)
+    p.ring(66, yc - 19, 360, 27)
+    p.badge(440, yc - 5, 1)
+    p.cursor(395, yc - 6, click=True)
+    # Kontextmenü (Rechtsklick)
+    mx, my = 300, yc + 14
+    p.rect(mx, my, 260, 146, fill="#fff", stroke="#b8c0c8", r=6)
+    for i, t in enumerate(["Treiber aktualisieren", "Gerät deaktivieren", "Gerät deinstallieren",
+                           "Nach geänderter Hardware suchen", "Eigenschaften"]):
+        p.text(mx + 14, my + 26 + i * 27, t, 14, weight="bold" if i == 0 else "normal")
+    p.ring(mx + 6, my + 8, 200, 26)
+    p.badge(mx + 222, my + 21, 2)
+    p.note(574, 40, 232, ["Gelbes Dreieck + „Andere", "Geräte“ = Treiber fehlt.",
+                          "Thonny findet den ESP32", "so NICHT.", "",
+                          "1  Rechtsklick auf CP2102 …", "2  Treiber aktualisieren",
+                          "    (weiter: siehe Text)"])
+    p.note(574, 330, 232, ["Danach steht der ESP32 unter", "„Anschlüsse (COM & LPT)“",
+                           "mit COM-Nummer."], color="#1f883d")
+    return p.save("11b_treiber_fehlt.svg")
 
 
 def bild_micropython_download():
@@ -604,7 +709,7 @@ THONNY_MENU = ["Datei", "Bearbeiten", "Ansicht", "Ausführen", "Werkzeuge", "Hil
 
 
 def thonny(p, x, y, w, h, title="Thonny", files=None, device=None, editor=None, tab=None,
-           shell=None, status="MicroPython (ESP32) • CP210x (COM3)",
+           shell=None, status="MicroPython (ESP32)  •  CP2102 USB to UART Bridge Controller @ COM3",
            folder="...\\Full-Reax.-Test-Bibliothek-ESP32-main"):
     """Thonny-Hauptfenster. Gibt Koordinaten wichtiger Stellen zurück."""
     pos = {}
@@ -769,7 +874,7 @@ def bild_thonny():
     p.badge(590, top + 115, 1)
     p.text(110, top + 162, "Port oder WebREPL", 14)
     p.rect(110, top + 172, 460, 30, fill="#fff", stroke="#8a8a8a", r=4)
-    p.text(120, top + 192, "Silicon Labs CP210x USB to UART Bridge (COM3)", 14)
+    p.text(120, top + 192, "CP2102 USB to UART Bridge Controller (COM3)", 14)
     p.badge(590, top + 187, 2)
     p.text(110, top + 240, "MicroPython installieren oder aktualisieren (esptool)", 13, BLUE)
     p.text(110, top + 262, "(nur beim ersten Mal nötig – siehe nächster Schritt)", 12, "#777")
@@ -783,7 +888,7 @@ def bild_thonny():
 def bild_thonny_esptool():
     p = Pic(760, 420, "Thonny: MicroPython auf den ESP32 installieren")
     top = p.window(110, 16, 540, 390, "Install MicroPython (esptool)")
-    fields = [("Target port", "Silicon Labs CP210x USB to UART Bridge (COM3)"),
+    fields = [("Target port", "CP2102 USB to UART Bridge Controller (COM3)"),
               ("MicroPython family", "ESP32"),
               ("variant", "Espressif • ESP32 / WROOM"),
               ("version", "1.xx.x")]
@@ -811,13 +916,54 @@ def bild_thonny_verbunden():
         ("Hallo", GREEN),
         ">>> "])
     sx, sy = pos["status"]
-    p.ring(sx - 266, sy - 17, 272, 24)
+    p.ring(sx - 432, sy - 17, 438, 24)
     p.note(380, 90, 340, ["So sieht es richtig aus:", "unten „MicroPython v1…“ und „>>>“,",
-                          "unten rechts MicroPython (ESP32)."], GREEN)
+                          "unten rechts MicroPython (ESP32) … @ COM3."], GREEN)
     return p.save("34_thonny_verbunden.svg")
 
 
 PROJEKT_THONNY = ["docs", "examples", "lcdlib", "pc", "tools", "README.md"]
+
+
+THONNY_ANSICHT = ["Assistent", "Ausnahme", "Dateien", "Gliederung", "Heap", "Hilfe",
+                  "✔ Kommandozeile", "Notizen", "Objektinspektor", "Programmbaum", "Stack",
+                  "ToDo", "Variablen", None, "Programm-Argumente", "Drucken", None,
+                  "Schrift vergrößern|Ctrl++", "Schrift verkleinern|Ctrl+-", None,
+                  "Den Cursor im Editor aktivieren|Alt+E", "Den Cursor der Shell aktivieren|Alt+S"]
+
+
+def bild_thonny_ansicht():
+    p = Pic(760, 640, "Thonny: Menü Ansicht → Dateien")
+    pos = thonny(p, 20, 16, 720, 610, editor=[""], shell=[">>> "])
+    mx, my = pos["menu_Ansicht"]
+    p.ring(mx - 6, my - 16, 66, 22)
+    p.badge(mx + 26, my - 30, 1)
+    x0, y0 = mx - 8, my + 8
+    p.rect(x0, y0, 390, 22 + 24 * len(THONNY_ANSICHT) - 40, fill="#f9f9f9", stroke="#b8c0c8", r=2)
+    yy = y0 + 22
+    for item in THONNY_ANSICHT:
+        if item is None:
+            p.line(x0 + 4, yy - 8, x0 + 386, yy - 8, "#c8c8c8")
+            yy += 10
+            continue
+        label, _, key = item.partition("|")
+        if label.startswith("✔ "):
+            p.text(x0 + 12, yy, "✔", 13)
+            label = label[2:]
+        p.text(x0 + 32, yy, label, 14, weight="bold" if label == "Dateien" else "normal")
+        if key:
+            p.text(x0 + 380, yy, key, 13, anchor="end")
+        if label == "Dateien":
+            p.ring(x0 + 4, yy - 17, 180, 24)
+            p.badge(x0 + 198, yy - 5, 2)
+            p.cursor(x0 + 120, yy - 6, click=True)
+        yy += 24
+    p.note(430, 250, 300, ["1  oben auf „Ansicht“ klicken",
+                           "2  „Dateien“ anklicken (3. Zeile)",
+                           "",
+                           "Den Haken bei „Kommandozeile“",
+                           "nicht wegklicken."])
+    return p.save("35a_thonny_ansicht.svg")
 
 
 def bild_thonny_upload():
@@ -932,11 +1078,11 @@ def bild_legende():
 
 ALLE = [bild_legende, bild_cmd_oeffnen, bild_python_download, bild_python_installer, bild_python_pruefen,
         bild_github_zip, bild_zip_entpacken, bild_extrahieren_dialog, bild_cmd_im_ordner,
-        bild_cmd_im_ordner_ergebnis, bild_pip, bild_geraete_manager, bild_micropython_download,
+        bild_cmd_im_ordner_ergebnis, bild_pip, bild_geraete_manager, bild_treiber_fehlt, bild_micropython_download,
         bild_esp32_boot, bild_flashen, bild_install_bat, bild_lcd, bild_editor,
         bild_empfaenger, bild_firewall, bild_excel, bild_thonny_download, bild_thonny_erststart,
         bild_thonny_menue, bild_thonny, bild_thonny_esptool, bild_thonny_verbunden,
-        bild_thonny_upload, bild_thonny_upload_fertig, bild_thonny_starten, bild_thonny_scanner,
+        bild_thonny_ansicht, bild_thonny_upload, bild_thonny_upload_fertig, bild_thonny_starten, bild_thonny_scanner,
         bild_thonny_speichern]
 
 

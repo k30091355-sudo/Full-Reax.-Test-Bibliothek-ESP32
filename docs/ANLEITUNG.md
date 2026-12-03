@@ -88,8 +88,11 @@ Python musst du **nicht** extra installieren – Thonny bringt es mit.
 
 1. Im Browser öffnen:
    **https://github.com/k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32**
-2. Auf den grünen Knopf **„<> Code“** klicken.
-3. **„Download ZIP“** anklicken.
+2. Rechts über der Dateiliste auf den grünen Knopf **„<> Code“** klicken
+   (neben „Go to file“ und „Add file“). Ein Menü klappt auf.
+3. Ganz **unten** im Menü **„Download ZIP“** anklicken.
+   Alles darüber („Clone“, HTTPS/SSH/GitHub CLI, „Open in GitHub Copilot
+   app“, „Open with GitHub Desktop“) brauchst du nicht.
 
 ![Projekt auf GitHub als ZIP herunterladen](bilder/05_github_zip.svg)
 
@@ -161,21 +164,43 @@ Jeder Taster kommt mit dem anderen Bein an **GND**.
 ESP32 mit dem USB-Kabel an den PC stecken.
 
 **Prüfen, ob Windows ihn erkennt:**
-1. Mit der **rechten** Maustaste auf das **Start-Symbol** klicken.
-2. **„Geräte-Manager“** wählen.
-3. **„Anschlüsse (COM & LPT)“** aufklappen.
+1. Unten in der Taskleiste in das **Suchfeld 🔍 „Suche“** klicken (oder die
+   **Windows-Taste** drücken).
+2. **`Geräte-Manager`** eintippen.
+3. Oben bei **„Höchste Übereinstimmung“** auf **„Geräte-Manager“** klicken.
+4. Im Geräte-Manager **„Anschlüsse (COM & LPT)“** aufklappen (auf das **›**
+   davor klicken).
 
-![COM-Port im Geräte-Manager finden](bilder/11_geraete_manager.svg)
+![Geräte-Manager über die Windows-Suche öffnen und COM-Port finden](bilder/11_geraete_manager.svg)
 
 Dort steht z. B. **„Silicon Labs CP210x USB to UART Bridge (COM3)“** oder
 **„USB-SERIAL CH340 (COM5)“**. Dann ist alles gut – Geräte-Manager schließen.
 
-**Kein solcher Eintrag?**
-- Ein anderes USB-Kabel probieren (das ist der häufigste Grund).
-- Treiber installieren – auf dem kleinen Chip neben dem USB-Anschluss steht,
-  welcher: `CP2102` → im Browser nach „CP210x VCP Driver Silicon Labs“
-  suchen; `CH340` → nach „CH340 Driver WCH“ suchen. Installieren, ESP32 aus-
-  und wieder einstecken.
+**Steht dort „CP2102 USB to UART Bridge Controller“ mit gelbem Dreieck
+unter „Andere Geräte“?** Dann fehlt der **Treiber** – Thonny findet den ESP32
+so nicht. So installierst du ihn (einmal pro PC):
+
+![Treiber fehlt: ESP32 unter „Andere Geräte“](bilder/11b_treiber_fehlt.svg)
+
+1. Im Browser nach **„CP210x Universal Windows Driver“** suchen und bei
+   **silabs.com** (Silicon Labs) die ZIP-Datei herunterladen.
+2. Die ZIP-Datei im Ordner **Downloads** entpacken (Rechtsklick →
+   **„Alle extrahieren…“** → **„Extrahieren“**, wie in Schritt 5).
+3. Zurück im Geräte-Manager: **Rechtsklick** auf **„CP2102 USB to UART Bridge
+   Controller“** → **„Treiber aktualisieren“**.
+4. **„Auf meinem Computer nach Treibern suchen“** → **„Durchsuchen…“** → den
+   entpackten Ordner (z. B. `Downloads\CP210x_Universal_Windows_Driver`)
+   wählen → **„OK“** → **„Weiter“**.
+5. Fertig, wenn Windows „Der Treiber wurde erfolgreich aktualisiert“ meldet.
+   Der ESP32 steht jetzt unter **„Anschlüsse (COM & LPT)“** mit einer
+   COM-Nummer.
+
+Steht auf dem kleinen Chip neben dem USB-Anschluss **CH340** statt CP2102,
+im Browser nach **„CH340 Driver WCH“** suchen, die Datei `CH341SER.EXE`
+herunterladen, starten und **„INSTALL“** klicken.
+
+**Gar kein Eintrag** (auch nicht unter „Andere Geräte“)? Ein anderes
+USB-Kabel probieren – viele Kabel laden nur und übertragen keine Daten.
 
 ---
 
@@ -191,7 +216,8 @@ Thonny startet Programme zuerst am PC. So stellst du es auf den ESP32 um:
 Im Fenster **„Thonny Extras“** auf den Reiter **„Interpreter“**:
 
 1. Oben **„MicroPython (ESP32)“** wählen.
-2. Bei „Port oder WebREPL“ deinen ESP32 wählen (der Name aus Schritt 8).
+2. Bei „Port oder WebREPL“ deinen ESP32 wählen – mit der COM-Nummer aus
+   Schritt 8, z. B. **„CP2102 USB to UART Bridge Controller (COM3)“**.
    „Versuche den Port automatisch zu erkennen“ geht meistens auch.
 3. **Noch nicht OK klicken** – zuerst Schritt 10.
 
@@ -231,6 +257,8 @@ es losgeht:
 ### Schritt 11: Prüfen, ob Thonny mit dem ESP32 verbunden ist
 
 Unten in der **„Kommandozeile“** steht jetzt `MicroPython v1.…` und `>>>`.
+Ganz unten rechts steht z. B. **„MicroPython (ESP32) • CP2102 USB to UART
+Bridge Controller @ COM3“**.
 Dort `print("Hallo")` eintippen und **Enter** drücken – der ESP32 antwortet
 `Hallo`.
 
@@ -250,9 +278,13 @@ sich neu. Hilft das nicht: USB-Stecker kurz ziehen, wieder einstecken, STOP.
 Die Bibliothek `lcdlib` enthält alle Befehle für LCD, Tasten, Menüs,
 Tastaturen und so weiter. Sie muss einmal auf den ESP32.
 
-1. Im Menü **„Ansicht“** → **„Dateien“** anklicken. Links erscheinen zwei
-   Bereiche: oben **„Dieser Computer“** (dein PC), unten **„MicroPython
-   device“** (der ESP32).
+1. Oben im Menü auf **„Ansicht“** klicken und dann **„Dateien“** anklicken
+   (dritte Zeile, nach „Assistent“ und „Ausnahme“).
+
+   ![Thonny: Menü Ansicht → Dateien](bilder/35a_thonny_ansicht.svg)
+
+   Links erscheinen zwei Bereiche: oben **„Dieser Computer“** (dein PC),
+   unten **„MicroPython device“** (der ESP32).
 2. Oben bei „Dieser Computer“ zum **Projektordner** gehen: Ordner doppelt
    anklicken öffnet sie; ein Klick auf den Pfad darüber springt zurück.
 3. **`lcdlib`** mit der **rechten** Maustaste anklicken → **„Upload nach /“**.

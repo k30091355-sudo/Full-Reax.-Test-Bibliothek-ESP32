@@ -131,8 +131,8 @@ Die Eingabeaufforderung kannst du jetzt mit dem **✕** schließen.
 
 1. Im Browser öffnen:
    **https://github.com/k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32**
-2. Auf den grünen Knopf **„<> Code“** klicken.
-3. **„Download ZIP“** anklicken.
+2. Rechts über der Dateiliste auf den grünen Knopf **„<> Code“** klicken.
+3. Ganz **unten** im Menü **„Download ZIP“** anklicken.
 
 ![Projekt auf GitHub als ZIP herunterladen](bilder/05_github_zip.svg)
 
@@ -234,21 +234,41 @@ Der PC spricht mit dem ESP32 über einen **COM-Port** (z. B. `COM3`). Diese
 Nummer brauchst du gleich.
 
 1. ESP32 mit dem USB-Kabel an den PC stecken.
-2. Mit der **rechten** Maustaste auf das **Start-Symbol** klicken.
-3. **„Geräte-Manager“** wählen.
+2. Unten in der Taskleiste in das **Suchfeld 🔍 „Suche“** klicken (oder die
+   **Windows-Taste** drücken) und **`Geräte-Manager`** eintippen.
+3. Bei **„Höchste Übereinstimmung“** auf **„Geräte-Manager“** klicken.
 4. Auf **„Anschlüsse (COM & LPT)“** klicken, damit es aufklappt.
 
-![COM-Port im Geräte-Manager finden](bilder/11_geraete_manager.svg)
+![Geräte-Manager über die Windows-Suche öffnen und COM-Port finden](bilder/11_geraete_manager.svg)
 
 Der Eintrag heißt z. B. **„Silicon Labs CP210x USB to UART Bridge (COM3)“**
 oder **„USB-SERIAL CH340 (COM5)“**. Die Zahl hinter `COM` aufschreiben.
 
-**Kein solcher Eintrag?**
-- Ein anderes USB-Kabel probieren (das ist der häufigste Grund).
-- Treiber installieren – auf dem Chip neben dem USB-Anschluss steht, welcher:
-  `CP2102` → im Browser nach „CP210x VCP Driver Silicon Labs“ suchen;
-  `CH340` → nach „CH340 Driver WCH“ suchen. Installieren, ESP32 aus- und
-  wieder einstecken.
+**Steht dort „CP2102 USB to UART Bridge Controller“ mit gelbem Dreieck
+unter „Andere Geräte“?** Dann fehlt der **Treiber** – Thonny findet den ESP32
+so nicht. So installierst du ihn (einmal pro PC):
+
+![Treiber fehlt: ESP32 unter „Andere Geräte“](bilder/11b_treiber_fehlt.svg)
+
+1. Im Browser nach **„CP210x Universal Windows Driver“** suchen und bei
+   **silabs.com** (Silicon Labs) die ZIP-Datei herunterladen.
+2. Die ZIP-Datei im Ordner **Downloads** entpacken (Rechtsklick →
+   **„Alle extrahieren…“** → **„Extrahieren“**, wie in Schritt 6).
+3. Zurück im Geräte-Manager: **Rechtsklick** auf **„CP2102 USB to UART Bridge
+   Controller“** → **„Treiber aktualisieren“**.
+4. **„Auf meinem Computer nach Treibern suchen“** → **„Durchsuchen…“** → den
+   entpackten Ordner (z. B. `Downloads\CP210x_Universal_Windows_Driver`)
+   wählen → **„OK“** → **„Weiter“**.
+5. Fertig, wenn Windows „Der Treiber wurde erfolgreich aktualisiert“ meldet.
+   Der ESP32 steht jetzt unter **„Anschlüsse (COM & LPT)“** mit einer
+   COM-Nummer.
+
+Steht auf dem kleinen Chip neben dem USB-Anschluss **CH340** statt CP2102,
+im Browser nach **„CH340 Driver WCH“** suchen, die Datei `CH341SER.EXE`
+herunterladen, starten und **„INSTALL“** klicken.
+
+**Gar kein Eintrag** (auch nicht unter „Andere Geräte“)? Ein anderes
+USB-Kabel probieren – viele Kabel laden nur und übertragen keine Daten.
 
 Es geht auch ohne Geräte-Manager, in der Eingabeaufforderung:
 ```bat
