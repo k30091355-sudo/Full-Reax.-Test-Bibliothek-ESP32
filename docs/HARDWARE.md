@@ -61,13 +61,13 @@ Ein Uhrzeitmodul läuft mit seiner Knopfzelle weiter, auch wenn der ESP32 aus
 ist. Es hängt **an denselben zwei Leitungen wie das LCD** (I²C-Bus) – einfach
 parallel anschließen.
 
-| Uhrzeitmodul | ESP32 |
-|---|---|
-| VCC | 3V3 |
-| GND | GND |
-| SDA | GPIO 21 (wie LCD-SDA) |
-| SCL | GPIO 22 (wie LCD-SCL) |
-| SQW, 32K | frei lassen |
+| Uhrzeitmodul | Kleines DS3231-Modul („for Pi“) | ESP32 |
+|---|---|---|
+| VCC | **+** | 3V3 |
+| GND | **−** | GND |
+| SDA | **D** | GPIO 21 (wie LCD-SDA) |
+| SCL | **C** | GPIO 22 (wie LCD-SCL) |
+| SQW, 32K | **NC** | frei lassen |
 
 | Modul | Adresse | Genauigkeit | Besonderheit |
 |---|---|---|---|

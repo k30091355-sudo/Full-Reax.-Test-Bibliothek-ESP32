@@ -39,6 +39,7 @@ SCRIPTS = {
     "14_umstieg_andere_bibliotheken.py": [],
     "15_einstellungen.py": ["ok", "down", "right", "down", "right", "right",
                             "down", "down", "ok"],
+    "18_uhr_einfach.py": [],
     "16_ton.py": [("wait", 1000), "ok", ("wait", 500), "down", "ok", ("wait", 3000),
                   "down", "ok", ("wait", 2000), "down", "ok", ("wait", 8000),
                   "down", "left", "left", "down", "ok", ("wait", 300), "ok",
@@ -52,11 +53,15 @@ def test_example_runs(name, rig, monkeypatch, capsys):
     monkeypatch.setattr(time, "sleep", lambda s: timing.sleep_ms(int(s * 1000)))
     # Beispiele rufen init() mit Standardwerten auf – Emulator ist 20x4 an 0x27
     rig.keys(*SCRIPTS[name])
+    if "uhr" in name:
+        from tools import fake_machine
+        fake_machine.attach_rtc("DS3231", (2026, 12, 3, 14, 30, 0))
     try:
         runpy.run_path(os.path.join(EX, name), run_name="__main__")
     finally:
-        from lcdlib import sound
+        from lcdlib import rtc, sound
         sound.deinit()
+        rtc.deinit()
     assert rig.script == [] or all(isinstance(x, tuple) for x in rig.script), rig.script
 
 

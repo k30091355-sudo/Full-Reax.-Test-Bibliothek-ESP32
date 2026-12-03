@@ -243,13 +243,18 @@ print(sd.info())                                 # Speicherplatz
 ## Uhrzeitmodul
 
 ```python
-from lcdlib import rtc
-rtc.init()                         # DS3231/DS1307/PCF8563 am selben Bus wie das LCD
-print(rtc.now_str())               # "03.12.2026 14:30:05"
-rtc.set_with_buttons()             # Uhr mit den Tasten stellen
-rtc.sync_ntp()                     # oder aus dem Internet (WLAN nötig)
-lcdlib.clock(0, 0)                 # zeigt jetzt die richtige Uhrzeit
+from lcdlib import rtc             # DS3231/DS1307/PCF8563 am selben Bus wie das LCD
+rtc.seth(14)                       # Stunde stellen
+rtc.setm(30)                       # Minute stellen
+rtc.sets(0)                        # Sekunde stellen
+h = rtc.geth()                     # Stunde lesen
+m = rtc.getm()                     # Minute lesen
+s = rtc.gets()                     # Sekunde lesen
 ```
+
+Optional: `rtc.now_str()`, `rtc.set_with_buttons()` (Stellen mit den Tasten),
+`rtc.sync_ntp()` (aus dem Internet), automatische Sommerzeit – siehe
+[BEFEHLE.md](docs/BEFEHLE.md#14-uhrzeitmodul--from-lcdlib-import-rtc).
 
 ---
 
@@ -315,6 +320,7 @@ Details: [docs/VERGLEICH.md](docs/VERGLEICH.md)
 | `15_einstellungen.py` | Werte direkt im Menü, Energiesparmodus |
 | `16_ton.py` | Piep, Melodien, eingebaute Töne, WAV, Tastenklicks |
 | `17_uhr.py` | Uhrzeitmodul: Uhr anzeigen und stellen, Temperatur |
+| `18_uhr_einfach.py` | Uhrzeitmodul mit `seth`/`geth` … ganz einfach |
 
 ## Aufbau des Repositorys
 

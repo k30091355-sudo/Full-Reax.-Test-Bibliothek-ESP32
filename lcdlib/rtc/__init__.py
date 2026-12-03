@@ -2,6 +2,15 @@
 #
 #   from lcdlib import rtc
 #
+#   Die einfachsten Befehle (das Modul wird automatisch gesucht):
+#   rtc.seth(14)                      # Stunde stellen
+#   rtc.setm(30)                      # Minute stellen
+#   rtc.sets(0)                       # Sekunde stellen
+#   h = rtc.geth()                    # Stunde lesen  -> 14
+#   m = rtc.getm()                    # Minute lesen  -> 30
+#   s = rtc.gets()                    # Sekunde lesen -> 5
+#
+#   Weitere Befehle (optional):
 #   rtc.init()                        # Modul suchen (am selben Bus wie das LCD)
 #   print(rtc.now())                  # (2026, 12, 3, 14, 30, 5)
 #   print(rtc.now_str())              # "03.12.2026 14:30:05"
@@ -97,10 +106,10 @@ def chip():
 
 
 def _chip():
-    c = _s["chip"]
-    if c is None:
-        report("Uhrzeitmodul ist noch nicht gestartet.\nZuerst rtc.init() aufrufen.")
-    return c
+    """Treiber holen; beim ersten Mal wird das Modul automatisch gesucht."""
+    if _s["chip"] is None:
+        init()                  # meldet selbst, wenn nichts gefunden wird
+    return _s["chip"]
 
 
 def _hook():
@@ -201,6 +210,60 @@ def temperature():
         report("Temperatur gibt es nur beim DS3231 (dieses Modul: {}).".format(c.name))
         return None
     return c.temperature()
+
+
+# ================================================================ Einfach
+def geth():
+    """Stunde (0..23) lesen, z. B. h = rtc.geth()."""
+    return _part(3)
+
+
+def getm():
+    """Minute (0..59) lesen, z. B. m = rtc.getm()."""
+    return _part(4)
+
+
+def gets():
+    """Sekunde (0..59) lesen, z. B. s = rtc.gets()."""
+    return _part(5)
+
+
+def seth(hour):
+    """Stunde stellen (0..23), z. B. rtc.seth(14). Minute und Sekunde bleiben."""
+    return _set_part(3, hour, 23, "seth", "Stunde")
+
+
+def setm(minute):
+    """Minute stellen (0..59), z. B. rtc.setm(30)."""
+    return _set_part(4, minute, 59, "setm", "Minute")
+
+
+def sets(second):
+    """Sekunde stellen (0..59), z. B. rtc.sets(0)."""
+    return _set_part(5, second, 59, "sets", "Sekunde")
+
+
+def _part(i):
+    t = now()
+    return t[i] if t else None
+
+
+def _set_part(i, value, top, name, label):
+    try:
+        v = int(value)
+    except (TypeError, ValueError):
+        return report("rtc.{}(): {} als Zahl angeben, z. B. rtc.{}({}).".format(
+            name, label, name, 12 if i == 3 else 30))
+    if not 0 <= v <= top:
+        return report("rtc.{}({}): {} muss 0 bis {} sein.".format(name, value, label, top))
+    t = now()
+    if t is None:
+        return False
+    if cal.check(t):                    # Modul neu: Datum noch Unsinn
+        t = (2026, 1, 1, 0, 0, 0)
+    t = list(t)
+    t[i] = v
+    return set(t)
 
 
 # ================================================================ Stellen

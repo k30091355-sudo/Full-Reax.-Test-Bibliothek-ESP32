@@ -161,6 +161,10 @@ def main():
     a = p.parse_args()
     cols, rows = (int(x) for x in a.size.lower().split("x"))
     emu = fake_machine.attach_lcd(cols, rows, int(a.address, 16))
+    # Uhrzeitmodul (DS3231) mit der Uhrzeit des PCs (Normalzeit, wie im echten Modul)
+    import time as _t
+    _std = _t.gmtime(_t.time() + 3600)
+    fake_machine.attach_rtc("DS3231", tuple(_std[:6]))
     # Beispiele rufen lcdlib.init(cols=20, rows=4 ...) auf: Größe anpassen
     import lcdlib
     _orig_init = lcdlib.init

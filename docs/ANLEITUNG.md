@@ -510,12 +510,13 @@ einsetzen). ESP32 vorher vom USB-Kabel trennen. Das Modul kommt **an
 dieselben Pins wie das LCD** – die Kabel einfach mit auf die Steckplatine
 stecken:
 
-| Uhrzeitmodul | ESP32 |
-|---|---|
-| VCC | 3V3 |
-| GND | GND |
-| SDA | GPIO 21 (wie beim LCD) |
-| SCL | GPIO 22 (wie beim LCD) |
+| Uhrzeitmodul | kleines DS3231-Modul | ESP32 |
+|---|---|---|
+| VCC | **+** | 3V3 |
+| GND | **−** | GND |
+| SDA | **D** | GPIO 21 (wie beim LCD) |
+| SCL | **C** | GPIO 22 (wie beim LCD) |
+| | **NC** | nichts (frei lassen) |
 
 **2. Prüfen** – ESP32 anschließen, unten rechts **„MicroPython (ESP32)“**.
 `examples\00_i2c_scanner.py` öffnen und **▶**. In der Kommandozeile
@@ -530,14 +531,21 @@ erscheint jetzt zusätzlich `0x68` (DS3231/DS1307) oder `0x51` (PCF8563).
 - Geklappt, wenn: Du den ESP32 vom USB-Kabel trennst, wieder anschließt,
   `17_uhr.py` startest – und die Uhrzeit stimmt immer noch.
 
-**4. In deinem Programm**
+**4. In deinem Programm** – sechs einfache Befehle:
 ```python
 from lcdlib import rtc
 
-rtc.init()                      # einmal am Anfang, nach lcdlib.init(...)
-lcdlib.print_at(0, 0, rtc.time_str())
+rtc.seth(14)        # Stunde stellen
+rtc.setm(30)        # Minute stellen
+rtc.sets(0)         # Sekunde stellen
+
+h = rtc.geth()      # Stunde lesen
+m = rtc.getm()      # Minute lesen
+s = rtc.gets()      # Sekunde lesen
 ```
-Nach `rtc.init()` schreibt auch `sd.log(...)` die richtige Uhrzeit.
+Zum Ausprobieren: `examples\18_uhr_einfach.py` öffnen und **▶**. Die Uhr
+nur **einmal** stellen – danach merkt sich das Modul die Zeit.
+Nach dem ersten `rtc`-Befehl schreibt auch `sd.log(...)` die richtige Uhrzeit.
 Sommer- und Winterzeit werden automatisch umgestellt.
 Alle Befehle: [BEFEHLE.md → Uhrzeitmodul](BEFEHLE.md#14-uhrzeitmodul--from-lcdlib-import-rtc).
 

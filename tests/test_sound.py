@@ -381,3 +381,20 @@ def test_sound_files_compile_for_micropython():
     for name in ("__init__.py", "notes.py", "player.py", "wav.py"):
         src = open(os.path.join(here, "lcdlib", "sound", name), encoding="utf-8").read()
         assert "{:.{" not in src and "os.path" not in src
+
+
+def test_i2s_never_writes_more_than_buffer(snd, tmp_path):
+    """44,1 kHz stereo: 100 ms wären mehr als der I2S-Puffer -> begrenzen,
+    damit write() nie wartet und das Menü flüssig bleibt."""
+    p = str(tmp_path / "cd.wav")
+    write_wav(p, rate=44100, channels=2, frames=44100)
+    sound.init(bclk=14, lrc=13, din=15)
+    sound.play_wav(p, wait=False)
+    dev = i2s()
+    bpms = 44100 * 4 / 1000
+    for _ in range(40):
+        lcdlib.update()
+        played = (snd.clock.t - sound._s["player"].start_t) * bpms
+        assert len(dev.data) - played <= dev.ibuf * 3 // 4 + 2048
+        snd.clock.t += 10
+    sound.stop()

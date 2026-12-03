@@ -59,7 +59,7 @@ class I2SOut:
     kind = "i2s"
     RATE = 16000            # Abtastrate für Töne (Hz)
 
-    def __init__(self, bclk, lrc, din, i2s_id=0, ibuf=8000):
+    def __init__(self, bclk, lrc, din, i2s_id=0, ibuf=20000):
         from machine import I2S, Pin
         self.I2S = I2S
         self.Pin = Pin
@@ -312,7 +312,10 @@ class Player:
                     self._finish()
             return
         bpms = out.bytes_per_ms()
-        target = (timing.ticks_diff(now, self.start_t) + ahead_ms) * bpms
+        # nie mehr vorausschreiben, als in den I2S-Puffer passt – sonst
+        # wartet write() und das Menü würde kurz hängen
+        ahead = min(ahead_ms * bpms, out.ibuf * 3 // 4)
+        target = timing.ticks_diff(now, self.start_t) * bpms + ahead
         while self.written < target:
             try:
                 chunk = next(self.stream)

@@ -418,7 +418,31 @@ Am besten **16 Bit, 16000 Hz, mono** (z. B. mit Audacity: *Datei → Exportieren
 
 ## 14. Uhrzeitmodul – `from lcdlib import rtc`
 
-Verkabelung: [HARDWARE.md → Uhrzeitmodul](HARDWARE.md#uhrzeitmodul-rtc). Beispiel: `examples/17_uhr.py`.
+Verkabelung: [HARDWARE.md → Uhrzeitmodul](HARDWARE.md#uhrzeitmodul-rtc).
+Beispiele: `examples/18_uhr_einfach.py` (nur die sechs Befehle), `examples/17_uhr.py` (Anzeige + Stellen mit Tasten).
+
+**Die sechs einfachen Befehle** – mehr braucht man meistens nicht. Das Modul
+wird beim ersten Befehl automatisch gesucht.
+
+| Befehl | Aufgabe | Beispiel |
+|---|---|---|
+| `rtc.seth(stunde)` | Stunde stellen (0–23) | `rtc.seth(14)` |
+| `rtc.setm(minute)` | Minute stellen (0–59) | `rtc.setm(30)` |
+| `rtc.sets(sekunde)` | Sekunde stellen (0–59) | `rtc.sets(0)` |
+| `rtc.geth()` | Stunde lesen | `h = rtc.geth()` |
+| `rtc.getm()` | Minute lesen | `m = rtc.getm()` |
+| `rtc.gets()` | Sekunde lesen | `s = rtc.gets()` |
+
+```python
+from lcdlib import rtc
+h = rtc.geth()
+m = rtc.getm()
+lcdlib.print_at(0, 0, "{:02d}:{:02d}".format(h, m))
+if h == 7 and m == 0:
+    print("Aufstehen!")
+```
+
+**Weitere Befehle (optional):**
 
 | Befehl | Aufgabe |
 |---|---|

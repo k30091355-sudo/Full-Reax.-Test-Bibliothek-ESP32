@@ -99,7 +99,7 @@ def test_chip_given_explicitly_and_wrong(clk):
 def test_not_found(clk):
     msg = raises(rtc.init)
     assert "Kein Uhrzeitmodul" in msg and "0x27" in msg
-    assert "noch nicht gestartet" in raises(rtc.now)
+    assert "Kein Uhrzeitmodul" in raises(rtc.now)
 
 
 def test_twelve_hour_register():
@@ -248,3 +248,54 @@ def test_clock_widget_uses_system_time(clk):
     rtc.init()
     lcdlib.clock(0, 0)
     assert ":" in clk.screen()[0]
+
+
+# ================================================================ Einfache Befehle
+def test_simple_commands_auto_init(clk):
+    chip = fake_machine.attach_rtc("DS3231", (2026, 12, 3, 14, 30, 5))
+    assert not rtc.is_ready()
+    h = rtc.geth()                       # sucht das Modul selbst
+    m = rtc.getm()
+    s = rtc.gets()
+    assert (h, m, s) == (14, 30, 5) and rtc.chip() == "DS3231"
+    assert rtc.seth(9) is True
+    assert rtc.setm(15) is True
+    assert rtc.sets(0) is True
+    assert chip.current() == datetime.datetime(2026, 12, 3, 9, 15, 0)
+    assert (rtc.geth(), rtc.getm(), rtc.gets()) == (9, 15, 0)
+    clk.clock.t += 61000
+    assert (rtc.geth(), rtc.getm(), rtc.gets()) == (9, 16, 1)
+
+
+def test_simple_commands_summer_time(clk):
+    chip = fake_machine.attach_rtc("DS3231", (2026, 7, 1, 11, 0, 0))   # Normalzeit
+    assert rtc.geth() == 12                                            # Wanduhr
+    rtc.seth(20)
+    assert chip.current().hour == 19
+    assert rtc.geth() == 20
+
+
+def test_simple_commands_new_module(clk):
+    chip = fake_machine.attach_rtc("DS1307", lost_power=True)
+    rtc.seth(7)
+    rtc.setm(45)
+    assert (rtc.geth(), rtc.getm()) == (7, 45)
+    assert chip.running and not rtc.lost_power()
+
+
+def test_simple_commands_errors(clk):
+    fake_machine.attach_rtc("PCF8563")
+    assert "0 bis 23" in raises(rtc.seth, 24)
+    assert "0 bis 59" in raises(rtc.setm, 60)
+    assert "0 bis 59" in raises(rtc.sets, -1)
+    assert "als Zahl" in raises(rtc.seth, "zwei")
+    rtc.deinit()
+    fake_machine._I2CBase.devices.pop(0x51)
+    assert "Kein Uhrzeitmodul" in raises(rtc.geth)
+    assert rtc.geth() is None                       # ohne raise: None
+
+
+def test_simple_commands_without_lcd(clk):
+    lcdlib.deinit(clear=False)
+    fake_machine.attach_rtc("DS3231", (2026, 12, 3, 8, 0, 0))
+    assert rtc.geth() == 8
