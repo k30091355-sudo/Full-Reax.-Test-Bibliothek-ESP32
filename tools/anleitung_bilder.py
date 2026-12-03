@@ -280,29 +280,54 @@ def bild_python_pruefen():
 
 
 def bild_github_zip():
-    p = Pic(760, 440, "Projekt auf GitHub als ZIP herunterladen")
-    top = p.browser(20, 16, 720, 400, "github.com/k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32")
-    p.text(44, top + 30, "📁 Full-Reax.-Test-Bibliothek-ESP32", 17, weight="bold")
-    p.rect(44, top + 50, 90, 28, fill="#f6f8fa", stroke="#d0d7de", r=6)
-    p.text(56, top + 69, "main ▾", 13)
-    p.rect(560, top + 50, 100, 30, fill="#1f883d", stroke="#1f883d", r=6)
-    p.text(610, top + 70, "<>  Code ▾", 14, "#fff", "bold", "middle")
-    p.badge(676, top + 65, 1)
-    for i, s in enumerate(["docs", "examples", "lcdlib", "pc", "tests", "tools", "README.md"]):
-        p.text(60, top + 116 + i * 26, ("📁 " if "." not in s else "📄 ") + s, 14)
-    p.rect(340, top + 88, 370, 240, fill="#fff", stroke="#d0d7de", r=8)
-    p.text(360, top + 116, "Local", 14, weight="bold")
-    p.text(420, top + 116, "Codespaces", 14, "#666")
-    p.line(340, top + 128, 710, top + 128, "#d0d7de")
-    p.text(360, top + 154, "Clone  ·  HTTPS", 13, "#555")
-    p.rect(360, top + 164, 330, 26, fill="#f6f8fa", stroke="#d0d7de", r=6)
-    p.text(370, top + 182, "https://github.com/k30091355-sudo/...", 12, "#555")
-    p.text(360, top + 226, "🖥  Open with GitHub Desktop", 14)
-    p.line(340, top + 246, 710, top + 246, "#d0d7de")
-    p.text(360, top + 284, "🗜  Download ZIP", 15, weight="bold")
-    p.ring(350, top + 262, 200, 32)
-    p.badge(566, top + 278, 2)
-    p.cursor(520, top + 282, click=True)
+    # nach dem echten GitHub-Fenster (Stand Dezember 2026, englische Oberfläche)
+    p = Pic(820, 540, "Projekt auf GitHub als ZIP herunterladen")
+    top = p.browser(20, 16, 780, 510, "github.com/k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32")
+    p.text(44, top + 30, "Full-Reax.-Test-Bibliothek-ESP32", 17, weight="bold")
+    p.rect(330, top + 15, 50, 20, fill="#fff", stroke="#d0d7de", r=10)
+    p.text(355, top + 29, "Public", 11, "#59636e", anchor="middle")
+    p.line(40, top + 48, 780, top + 48, "#d0d7de")
+    # Zeile mit main / Branches / Go to file / Add file / Code
+    p.rect(44, top + 62, 86, 30, fill="#f6f8fa", stroke="#d0d7de", r=6)
+    p.text(56, top + 82, "⑂ main ▾", 13)
+    p.text(146, top + 82, "⑂ 2 Branches   ◇ 0 Tags", 13, "#59636e")
+    p.rect(392, top + 62, 160, 30, fill="#fff", stroke="#d0d7de", r=6)
+    p.text(404, top + 82, "🔍 Go to file", 13, "#59636e")
+    p.rect(560, top + 62, 84, 30, fill="#f6f8fa", stroke="#d0d7de", r=6)
+    p.text(602, top + 82, "Add file ▾", 13, anchor="middle")
+    p.rect(652, top + 62, 104, 30, fill="#1f883d", stroke="#1f883d", r=6)
+    p.text(704, top + 82, "<>  Code ▾", 14, "#fff", "bold", "middle")
+    p.badge(770, top + 77, 1)
+    # Dateiliste
+    files = ["docs", "examples", "lcdlib", "pc", "tests", "tools", ".gitattributes",
+             ".gitignore", "README.md", "package.json"]
+    p.rect(44, top + 104, 360, 30 + 26 * len(files), fill="#fff", stroke="#d0d7de", r=6)
+    p.text(58, top + 124, "k30091355-sudo  Merge pull request …", 12, "#59636e")
+    for i, f in enumerate(files):
+        folder = i < 6
+        p.text(60, top + 154 + i * 26, ("📁 " if folder else "📄 ") + f, 14)
+    # aufgeklapptes Menü
+    mx, my, mw = 420, top + 98, 350
+    p.rect(mx, my, mw, 300, fill="#fff", stroke="#d0d7de", r=8)
+    p.text(mx + 18, my + 28, "Local", 14, weight="bold")
+    p.line(mx + 14, my + 38, mx + 62, my + 38, "#fd8c73", 2)
+    p.text(mx + 80, my + 28, "Codespaces", 14)
+    p.line(mx, my + 40, mx + mw, my + 40, "#d0d7de")
+    p.text(mx + 18, my + 66, ">_  Clone", 14, weight="bold")
+    p.text(mx + mw - 22, my + 66, "?", 14, "#59636e", anchor="middle")
+    p.rect(mx + 18, my + 78, 214, 28, fill="#f6f8fa", stroke="#d0d7de", r=6)
+    p.text(mx + 28, my + 97, "HTTPS     SSH     GitHub CLI", 13)
+    p.rect(mx + 18, my + 114, 290, 28, fill="#fff", stroke="#d0d7de", r=6)
+    p.text(mx + 28, my + 133, "https://github.com/k30091355-sudo/…", 12, "#59636e")
+    p.text(mx + 326, my + 133, "⧉", 15, "#59636e", anchor="middle")
+    p.text(mx + 18, my + 164, "Clone using the web URL.", 12, "#59636e")
+    p.line(mx, my + 180, mx + mw, my + 180, "#d0d7de")
+    p.text(mx + 18, my + 208, "◉  Open in GitHub Copilot app", 14)
+    p.text(mx + 18, my + 238, "🖥  Open with GitHub Desktop", 14)
+    p.text(mx + 18, my + 274, "🗜  Download ZIP", 15, weight="bold")
+    p.ring(mx + 8, my + 252, 166, 32)
+    p.badge(mx + 230, my + 268, 2)
+    p.cursor(mx + 158, my + 268, click=True)
     return p.save("05_github_zip.svg")
 
 

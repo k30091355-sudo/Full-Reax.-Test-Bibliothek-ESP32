@@ -88,8 +88,11 @@ Python musst du **nicht** extra installieren – Thonny bringt es mit.
 
 1. Im Browser öffnen:
    **https://github.com/k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32**
-2. Auf den grünen Knopf **„<> Code“** klicken.
-3. **„Download ZIP“** anklicken.
+2. Rechts über der Dateiliste auf den grünen Knopf **„<> Code“** klicken
+   (neben „Go to file“ und „Add file“). Ein Menü klappt auf.
+3. Ganz **unten** im Menü **„Download ZIP“** anklicken.
+   Alles darüber („Clone“, HTTPS/SSH/GitHub CLI, „Open in GitHub Copilot
+   app“, „Open with GitHub Desktop“) brauchst du nicht.
 
 ![Projekt auf GitHub als ZIP herunterladen](bilder/05_github_zip.svg)
 
