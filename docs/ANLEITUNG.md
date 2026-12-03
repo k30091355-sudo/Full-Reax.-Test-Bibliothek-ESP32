@@ -293,6 +293,25 @@ Tastaturen und so weiter. Sie muss einmal auf den ESP32.
    du, wenn du `docs`, `examples`, `lcdlib`, `pc` und `tools` siehst.
 3. **`lcdlib`** mit der **rechten** Maustaste anklicken → **„Upload nach /“**.
 
+> **Wichtig: Nur den Ordner `lcdlib` hochladen – nicht den ganzen
+> Projektordner!** Klickst du mit rechts auf
+> `Full-Reax.-Test-Bibliothek-ESP32-main`, landen auch `docs`, alle Bilder
+> und Beispiele auf dem ESP32. Das ist zu viel für seinen kleinen Speicher –
+> das Hochladen bricht dann mitten drin mit
+> `Could not get raw-paste confirmation` ab.
+>
+> **Schon passiert?** So räumst du auf:
+> 1. **STOP** drücken, bis unten `>>>` steht.
+> 2. Unten bei **„MicroPython device“** den falsch hochgeladenen Ordner
+>    (`Full-Reax.-Test-Bibliothek-ESP32-main`) mit **rechts** anklicken →
+>    **„Löschen“** → bestätigen. Dort sollen danach nur noch `boot.py` (und
+>    ggf. `lcdlib`) stehen.
+> 3. Oben bei „Dieser Computer“ den Projektordner **doppelt anklicken**, bis
+>    du `docs`, `examples`, **`lcdlib`** … siehst – oft muss man zweimal
+>    hinein, weil der Ordner beim Entpacken doppelt angelegt wird
+>    (`…-main\…-main`).
+> 4. Jetzt **nur `lcdlib`** mit rechts anklicken → **„Upload nach /“**.
+
 ![Thonny: Ordner lcdlib auf den ESP32 hochladen](bilder/35_thonny_upload.svg)
 
 Das Hochladen dauert etwa eine Minute. **Geklappt**, wenn unten bei
@@ -747,7 +766,7 @@ Thonnys eigene Meldungen sind teilweise auf Englisch.
 |---|---|
 | `Could not connect` / `Device is busy or does not respond` | roten **STOP**-Knopf drücken; USB kurz ziehen; andere Programme mit Verbindung zum ESP32 (z. B. Arduino-IDE) schließen |
 | `Couldn't find the device automatically` | in Schritt 9 den Port von Hand wählen |
-| `Could not get raw-paste confirmation` (beim Hochladen) | **STOP** drücken bis `>>>` erscheint, sonst Strg + C, EN-Taste, USB neu einstecken → [Schritt 12](#schritt-12-lcdlib-auf-den-esp32-hochladen) |
+| `Could not get raw-paste confirmation` (beim Hochladen) | Nur **`lcdlib`** hochladen, nicht den ganzen Projektordner; **STOP** drücken bis `>>>` erscheint, sonst Strg + C, EN-Taste, USB neu einstecken → [Schritt 12](#schritt-12-lcdlib-auf-den-esp32-hochladen) |
 | Kein ESP32 in der Port-Liste | Datenkabel und Treiber → [Schritt 8](#schritt-8-esp32-anschließen) |
 | MicroPython-Installation bleibt hängen | BOOT-Taste gedrückt halten → [Schritt 10](#schritt-10-micropython-auf-den-esp32-installieren-nur-einmal) |
 | ▶ startet das Programm am PC statt auf dem ESP32 | unten rechts steht „Lokales Python 3“ → auf „MicroPython (ESP32)“ umstellen |
