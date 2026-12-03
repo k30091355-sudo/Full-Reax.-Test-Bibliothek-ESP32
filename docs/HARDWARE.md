@@ -55,6 +55,84 @@ Jede Taste zwischen GPIO und **GND** (der interne Pull-up wird eingeschaltet):
 
 Karte mit **FAT32** formatieren (max. 32 GB empfohlen).
 
+### Uhrzeitmodul (RTC)
+
+Ein Uhrzeitmodul läuft mit seiner Knopfzelle weiter, auch wenn der ESP32 aus
+ist. Es hängt **an denselben zwei Leitungen wie das LCD** (I²C-Bus) – einfach
+parallel anschließen.
+
+| Uhrzeitmodul | Kleines DS3231-Modul („for Pi“) | ESP32 |
+|---|---|---|
+| VCC | **+** | 3V3 |
+| GND | **−** | GND |
+| SDA | **D** | GPIO 21 (wie LCD-SDA) |
+| SCL | **C** | GPIO 22 (wie LCD-SCL) |
+| SQW, 32K | **NC** | frei lassen |
+
+| Modul | Adresse | Genauigkeit | Besonderheit |
+|---|---|---|---|
+| **DS3231** (empfohlen) | 0x68 | ca. 1 Minute pro Jahr | Temperatursensor |
+| DS1307 | 0x68 | einige Sekunden pro Tag | braucht 5 V – siehe Hinweis unten |
+| PCF8563 | 0x51 | einige Sekunden pro Tag | sehr sparsam |
+
+`lcdlib.scan_i2c()` zeigt das LCD (z. B. 0x27) und das Uhrzeitmodul (0x68
+oder 0x51). Viele DS3231-Module haben zusätzlich einen Speicherchip auf 0x57 –
+das ist normal.
+
+> **Achtung bei manchen DS3231-Modulen (ZS-042):** Sie haben eine
+> Ladeschaltung für einen Akku (LIR2032). Mit einer normalen Knopfzelle
+> CR2032 darf sie nicht laden – dann den Widerstand bzw. die Diode der
+> Ladeschaltung entfernen oder einen LIR2032-Akku einsetzen.
+
+> **DS1307:** Er braucht 5 V an VCC. Viele DS1307-Module ziehen dann auch
+> SDA/SCL auf 5 V – die Pins des ESP32 sind aber nur für 3,3 V gedacht.
+> Deshalb lieber einen DS3231 nehmen (läuft mit 3,3 V und ist genauer).
+
+```python
+from lcdlib import rtc
+rtc.init()
+```
+
+### Ton (Lautsprecher)
+
+> **Nie einen Lautsprecher direkt an einen GPIO anschließen!** Ein
+> Lautsprecher (4–8 Ω) zieht viel zu viel Strom und kann den ESP32
+> beschädigen. Immer ein Verstärkermodul oder einen Transistor dazwischen.
+
+**Variante B – empfohlen für normale Lautsprecher: I2S-Verstärker MAX98357A**
+(guter Klang, Melodien als Sinuston, WAV-Dateien, ca. 3 W an 4 Ω)
+
+| MAX98357A | ESP32 |
+|---|---|
+| VIN | 5V (VIN) |
+| GND | GND |
+| BCLK | GPIO 14 |
+| LRC | GPIO 13 |
+| DIN | GPIO 4 |
+| GAIN, SD | frei lassen |
+| + / − | Lautsprecher 4–8 Ω |
+
+```python
+sound.init(bclk=14, lrc=13, din=4)
+```
+
+**Variante A – einfach: PWM über einen kleinen Verstärker oder Transistor**
+(Rechteckton, Töne und Melodien, keine WAV-Dateien)
+
+| Bauteil | Anschluss |
+|---|---|
+| PAM8403-Modul | L-IN ← GPIO 4, GND ← GND, 5V ← 5V, L-OUT +/− → Lautsprecher |
+| *oder* Transistor (z. B. BC337 / 2N2222) | GPIO 4 → 1 kΩ → Basis; Emitter → GND; Lautsprecher (8 Ω) mit 33-Ω-Widerstand zwischen 5V und Kollektor; Freilaufdiode 1N4148 parallel zum Lautsprecher |
+| *oder* Piezo-Summer (passiv) | + an GPIO 4, − an GND (darf direkt) |
+
+```python
+sound.init(pin=4)
+```
+
+Freie Pins: Die Ton-Pins 4, 13 und 14 kollidieren nicht mit LCD (21/22),
+Tasten (25/26/27/32/33) und SD-Karte (5/18/19/23). `sound.init()` meldet es,
+wenn ein Pin schon von Tasten oder dem LCD benutzt wird.
+
 ---
 
 ## Installation auf dem ESP32
@@ -132,6 +210,16 @@ Bedienung mit w/a/s/d (oder Pfeiltasten) und Enter.
    `[("Temperatur", 22.5), ("Feuchte", 48)]`.
 8. **SD-Karte:** `sd.format()` benötigt eine echte Karte (nicht im
    Ordner-Modus). Vor dem Herausziehen `sd.deinit()` aufrufen.
+9. **Ton im Hintergrund** wird beim Abfragen der Tasten weitergespielt
+   (Menüs, `lcdlib.update()`, `lcdlib.sleep_ms()`). Während `time.sleep()`
+   oder langen Berechnungen stockt eine PWM-Melodie; über I2S klingt der
+   Ton noch ca. 0,1 s weiter und setzt dann aus. WAV-Dateien gehen nur
+   über I2S. Lautstärke über PWM ist nur grob einstellbar.
+10. **Uhrzeitmodul:** Jahre 2000 bis 2099. Die automatische Sommerzeit folgt
+   der EU-Regel (Deutschland, Österreich, Schweiz …); für andere Länder
+   `rtc.init(summer_time=False)` verwenden. Die Systemuhr des ESP32 wird alle
+   10 Minuten nachgestellt – dazwischen kann sie um Sekundenbruchteile
+   abweichen.
 
 ---
 
@@ -149,7 +237,9 @@ Bedienung mit w/a/s/d (oder Pfeiltasten) und Enter.
   kaputte Daten.
 - Alle Dateien werden mit `mpy-cross` (MicroPython-Compiler) geprüft.
 - **Noch nicht auf echter Hardware getestet:** echtes LCD am ESP32,
-  echte Tasten, SD-Karte über SPI, WLAN des ESP32. Bitte die
+  echte Tasten, SD-Karte über SPI, WLAN des ESP32, Ton (PWM und I2S –
+  getestet nur mit simuliertem `PWM`/`I2S`), Uhrzeitmodule (getestet mit
+  nachgebauten Registern von DS3231, DS1307 und PCF8563). Bitte die
   Hardwaretests unten durchführen und Probleme melden.
 
 ### Hardware-Checkliste
@@ -165,3 +255,5 @@ Bedienung mit w/a/s/d (oder Pfeiltasten) und Enter.
 - [ ] `11_wlan_transfer.py` + `pc/receiver.py`: CSV öffnet sich in Excel
 - [ ] `12_sd_karte.py`: Dateien und CSV auf der Karte
 - [ ] `15_einstellungen.py`: Werte im Menü ändern, Licht geht nach 30 s aus, Taste weckt
+- [ ] `17_uhr.py`: Modul wird erkannt, Uhr stellen, Zeit läuft nach Aus/Ein weiter
+- [ ] `16_ton.py` mit PWM und mit MAX98357A: Töne sauber, Melodie läuft im Menü weiter, Klick bei Tasten, WAV von SD

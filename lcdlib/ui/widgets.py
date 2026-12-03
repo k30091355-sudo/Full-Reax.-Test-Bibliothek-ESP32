@@ -70,12 +70,16 @@ def message(text, seconds=2.0, title=None):
 
 def alert(text, title="WARNUNG", seconds=None):
     """Warnmeldung (wartet standardmäßig auf einen Tastendruck)."""
-    return state.require_nav().run(MessageScreen(text, "! " + title + " !", seconds))
+    nav = state.require_nav()
+    state.notify("warnung")
+    return nav.run(MessageScreen(text, "! " + title + " !", seconds))
 
 
 def error(text, title="FEHLER", seconds=None):
     """Fehlermeldung (wartet standardmäßig auf einen Tastendruck)."""
-    return state.require_nav().run(MessageScreen(text, "X " + title + " X", seconds))
+    nav = state.require_nav()
+    state.notify("fehler")
+    return nav.run(MessageScreen(text, "X " + title + " X", seconds))
 
 
 # =============================================================== Ja/Nein

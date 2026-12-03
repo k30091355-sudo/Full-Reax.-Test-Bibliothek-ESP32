@@ -87,6 +87,8 @@ class Buttons:
         self.repeat_enabled = True
         self.last = None            # letztes Ereignis (name, art)
         self.waiting = False        # True während wait() läuft
+        self.hooks = []             # Funktionen f(now), nach jedem update()
+        self.on_event = None        # Funktion f(name, art), bei jedem Ereignis
 
     # ------------------------------------------------------ Einrichtung
     def setup(self, up=None, down=None, left=None, right=None, ok=None,
@@ -138,6 +140,8 @@ class Buttons:
         if len(self.queue) >= self.max_queue:
             self.queue.pop(0)           # ältestes Ereignis verwerfen
         self.queue.append((b.name, kind))
+        if self.on_event is not None:
+            self.on_event(b.name, kind)     # z. B. Tastenklick
 
     def update(self):
         """Alle Tasten einlesen und Ereignisse erzeugen."""
@@ -165,6 +169,8 @@ class Buttons:
                 if self.repeat_enabled and held >= b.next_repeat:
                     b.next_repeat = held + self.repeat_rate_ms
                     self._emit(b, REPEAT)
+        for h in self.hooks:        # z. B. Melodie im Hintergrund weiterspielen
+            h(now)
 
     def event(self):
         """Nächstes Ereignis (name, art) aus der Warteschlange oder None."""

@@ -39,6 +39,11 @@ SCRIPTS = {
     "14_umstieg_andere_bibliotheken.py": [],
     "15_einstellungen.py": ["ok", "down", "right", "down", "right", "right",
                             "down", "down", "ok"],
+    "18_uhr_einfach.py": [],
+    "16_ton.py": [("wait", 1000), "ok", ("wait", 500), "down", "ok", ("wait", 3000),
+                  "down", "ok", ("wait", 2000), "down", "ok", ("wait", 8000),
+                  "down", "left", "left", "down", "ok", ("wait", 300), "ok",
+                  "down", "ok", "down", "ok", ("wait", 1000)],
 }
 
 
@@ -48,7 +53,15 @@ def test_example_runs(name, rig, monkeypatch, capsys):
     monkeypatch.setattr(time, "sleep", lambda s: timing.sleep_ms(int(s * 1000)))
     # Beispiele rufen init() mit Standardwerten auf – Emulator ist 20x4 an 0x27
     rig.keys(*SCRIPTS[name])
-    runpy.run_path(os.path.join(EX, name), run_name="__main__")
+    if "uhr" in name:
+        from tools import fake_machine
+        fake_machine.attach_rtc("DS3231", (2026, 12, 3, 14, 30, 0))
+    try:
+        runpy.run_path(os.path.join(EX, name), run_name="__main__")
+    finally:
+        from lcdlib import rtc, sound
+        sound.deinit()
+        rtc.deinit()
     assert rig.script == [] or all(isinstance(x, tuple) for x in rig.script), rig.script
 
 
@@ -72,3 +85,35 @@ def test_examples_compile():
     for f in os.listdir(EX):
         if f.endswith(".py"):
             compile(open(os.path.join(EX, f), encoding="utf-8").read(), f, "exec")
+
+
+def test_example_17_uhr(rig, monkeypatch):
+    """Eigene Hauptschleife: Tasten außerhalb von Menüs selbst einspeisen."""
+    from lcdlib import rtc
+    from lcdlib.utils import timing
+    from tools import fake_machine
+    chip = fake_machine.attach_rtc("DS3231", lost_power=True)
+    outer = [(3000, "ok"), (20000, "left")]          # (ab ms, Taste) in der Uhr-Schleife
+    t0 = rig.clock.t
+    seen = []
+
+    def sleep(ms):
+        rig.fake_sleep(ms)
+        if outer and not state.nav.running and rig.clock.t - t0 >= outer[0][0]:
+            seen.append(rig.screen())
+            state.buttons.inject(outer.pop(0)[1])
+
+    monkeypatch.setattr(timing, "sleep_ms", sleep)
+    monkeypatch.setattr(timing, "localtime", lambda: (2000, 1, 1, 0, 0, 0))   # ESP32 ohne Zeit
+    # Uhr stellen (Modul neu): Tag +1, dann bis zum Ende OK; danach Menü -> STELLEN -> ←
+    rig.keys(("wait", 1500), "up", "ok", "ok", "ok", "ok", "ok",
+             ("wait", 3000), "ok", "left", "down", "down", "ok")
+    try:
+        runpy.run_path(os.path.join(EX, "17_uhr.py"), run_name="__main__")
+    finally:
+        rtc.deinit()
+    assert outer == [] and rig.script == []
+    assert seen[0][0].startswith("FREITAG")
+    assert seen[0][1].strip() == "02.01.2026"
+    assert seen[0][3].endswith("21.5°C     OK=MENÜ")
+    assert chip.current().date().isoformat() == "2026-01-02"

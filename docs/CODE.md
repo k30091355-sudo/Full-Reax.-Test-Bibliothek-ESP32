@@ -20,6 +20,8 @@ suchen wollen.
 12. [tools und tests – Entwickeln ohne Hardware](#12-tools-und-tests)
 13. [Eine eigene Ansicht bauen](#13-eine-eigene-ansicht-bauen)
 14. [Regeln für MicroPython im Code](#14-regeln-für-micropython-im-code)
+15. [sound – Ton](#15-sound--ton)
+16. [rtc – Uhrzeitmodul](#16-rtc--uhrzeitmodul)
 
 ---
 
@@ -83,7 +85,9 @@ lcdlib/
 ├── utils/text.py      center, truncate, wrap …
 ├── utils/timing.py    ticks_ms, sleep_ms, Datum/Uhrzeit (PC + ESP32)
 ├── transfer/          wifi.py, client.py
-└── sd/                manager.py, files.py, csv.py, ui.py, config.py
+├── sd/                manager.py, files.py, csv.py, ui.py, config.py
+├── rtc/               calendar.py, chips.py, ui.py
+└── sound/             notes.py, player.py, wav.py
 ```
 
 ---
@@ -466,3 +470,60 @@ Damit alles auf dem ESP32 läuft, hält sich der Code an diese Regeln
 - Zeit nur über `utils/timing.py` (`ticks_ms`/`ticks_diff`), damit
   Überläufe des Zählers richtig behandelt werden.
 - Daten für I²C als `bytearray` sammeln und in einem Stück senden.
+
+---
+
+## 15. sound – Ton
+
+- `sound/notes.py`: wandelt Notenschrift (`"C4 E4 G4:2"`) und RTTTL in eine
+  Liste `[(Hz, ms), ...]` um; 0 Hz = Pause. Enthält die eingebauten Töne
+  (`EFFECTS`).
+- `sound/player.py`: zwei Ausgänge mit gleicher Schnittstelle –
+  `PWMOut` (Rechteck über `machine.PWM`, Lautstärke über das
+  Tastverhältnis) und `I2SOut` (`machine.I2S`, 16 Bit). `Player` spielt
+  eine Tonfolge ab:
+  - **PWM:** zu jedem Notenende wird die nächste Frequenz gesetzt. Das
+    Notenende wird aus dem vorigen Ende berechnet, nicht aus „jetzt“ –
+    so läuft das Tempo nicht weg, auch wenn die Abfrage mal später kommt.
+  - **I2S:** aus der Tonfolge werden Sinus-Blöcke erzeugt (eine passende
+    Anzahl Perioden, die sich ohne Knacken wiederholen lässt). Es werden
+    nur ca. 100 ms im Voraus in den I2S-Puffer geschrieben, damit
+    `write()` nicht blockiert und `stop()` sofort wirkt.
+- `sound/wav.py`: liest den RIFF-Kopf (überspringt unbekannte Teile) und
+  liefert die Daten in 2-KB-Stücken. 8-Bit-Dateien werden auf 16 Bit
+  umgerechnet, die Lautstärke bei 16 Bit mit `I2S.shift()` gesenkt.
+- `sound/__init__.py`: öffentliche Befehle, Prüfung der Pins (auch gegen
+  Tasten und LCD) und `feedback()`.
+- **Hintergrund:** `Buttons.update()` ruft am Ende alle Funktionen aus
+  `state.buttons.hooks` auf. `sound` trägt dort `sound.update` ein. Weil
+  alle Menüs, `lcdlib.update()` und `lcdlib.sleep_ms()` die Tasten
+  abfragen, läuft der Ton überall mit, ohne Timer oder Threads.
+- **Rückmeldung:** `Buttons.on_event` (Tastendruck), `state.notify()`
+  (aus `alert()`/`error()`) und der Haken in `core/errors.report()`
+  lösen die Klick- und Fehlertöne aus.
+- Tests: `tests/test_sound.py` mit simuliertem `PWM`/`I2S` aus
+  `tools/fake_machine.py` (prüft Frequenzen, Zeiten, Sinus-Bytes, WAV-Bytes).
+
+---
+
+## 16. rtc – Uhrzeitmodul
+
+- `rtc/calendar.py`: Datum rechnen ohne `datetime` (fehlt in MicroPython):
+  Tage seit 1970 hin und zurück, Wochentag, Schaltjahre, Prüfung eines
+  Zeit-Tupels mit deutschem Fehlertext, EU-Sommerzeit
+  (`standard_to_local`, `local_to_standard`).
+- `rtc/chips.py`: Treiber für DS3231, DS1307 und PCF8563 über
+  `readfrom_mem`/`writeto_mem` (BCD-Register). `detect()` unterscheidet
+  DS3231 und DS1307 (beide 0x68): Der DS3231 hat nur 19 Register und
+  beginnt danach wieder bei 0 – bei 22 gelesenen Bytes wiederholen sich
+  also die ersten drei.
+- `rtc/ui.py`: `SetClockScreen` (Felder Tag, Monat, Jahr, Stunde, Minute;
+  der Tag wird gekürzt, wenn der Monat weniger Tage hat).
+- `rtc/__init__.py`: öffentliche Befehle. Das Modul speichert immer die
+  **Normalzeit**; `now()` rechnet die Sommerzeit dazu, `set()` wieder ab.
+  So stimmt die Umstellung auch, wenn der ESP32 in dieser Nacht aus war.
+- **Systemuhr:** `sync_system()` stellt `machine.RTC()`; ein Haken in
+  `state.buttons.hooks` stellt sie alle 10 Minuten nach.
+- Tests: `tests/test_rtc.py` mit `RTCChipEmu` aus `tools/fake_machine.py`
+  (echte Registerbelegung, Zeit läuft mit der Testuhr); der Kalender wird
+  gegen Pythons `datetime` für 1999–2101 geprüft.
