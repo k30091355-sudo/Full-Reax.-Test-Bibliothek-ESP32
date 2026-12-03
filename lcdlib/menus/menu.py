@@ -270,6 +270,13 @@ class Menu(Screen):
         self.title = title
         self.refresh()
 
+    def set_show_title(self, on):
+        """Überschrift zeigen (True), weglassen (False) oder automatisch
+        (None: an bei 4 Zeilen, aus bei 2 Zeilen). Ohne Überschrift zeigt
+        schon die erste Zeile Menüpunkte."""
+        self.show_title = on if on is None else bool(on)
+        self.refresh()
+
     def set_mode(self, mode):
         """"scroll" (Liste scrollt) oder "page" (Seiten mit ←/→)."""
         if mode not in ("scroll", "page"):

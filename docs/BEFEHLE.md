@@ -137,13 +137,14 @@ menu = lcdlib.Menu("HAUPTMENÜ", mode="scroll", show_title=None, cursor="arrow",
 | `menu.set_cursor(name_oder_nr)` | Auswahl setzen |
 | `menu.get_selected()` | Ausgewählter Eintrag |
 | `menu.set_title(text)` | Titel ändern |
+| `menu.set_show_title(True/False/None)` | Überschrift zeigen / weglassen / automatisch. Ohne Überschrift stehen schon in der **ersten Zeile** Menüpunkte |
 | `menu.set_mode("scroll"/"page")` | Scroll- oder Seitenmodus |
 | `menu.refresh()` | Neu zeichnen |
 | `menu.on_event(ereignis, funktion)` | `"select"`, `"enter"`, `"back"`, `"change"`, `"page_change"` |
 | `menu.on(taste, funktion)` | Taste mit eigener Funktion belegen |
 | `menu.add_toggle(name, wert=False, on_change=None, on="AN", off="AUS")` | Schalter direkt im Menü (OK, ← oder → schaltet) |
 | `menu.add_list(name, optionen, wert=None, on_change=None, wrap=True)` | Auswahlliste im Menü (←/→ blättert) |
-| `menu.add_range(name, wert, min_value, max_value, step=1, unit="", on_change=None, decimals=None, wrap=False)` | Zahl im Menü (←/→ ändert, Halten = schnell, OK = großer Zähler-Dialog) |
+| `menu.add_range(name, wert, min_value, max_value, step=1, unit="", on_change=None, decimals=None, wrap=False)` | Zahl im Menü (←/→ ändert, Halten = schnell nur bei `step_on_release(False)`, OK = großer Zähler-Dialog) |
 | `menu.get_value(name)` / `menu.set_value(name, wert)` | Wert eines Schalters/einer Liste/Zahl lesen/setzen |
 | `menu.values()` | Alle Werte als Liste `[(name, wert), ...]` |
 
@@ -152,7 +153,13 @@ menu = lcdlib.Menu("HAUPTMENÜ", mode="scroll", show_title=None, cursor="arrow",
 - Steht die Auswahl auf einem Wert (`add_toggle/list/range`), ändern ←/→ den Wert
   (statt zurück/öffnen). `on_change(neuer_wert)` wird bei jeder Änderung aufgerufen.
 - Eine Menüfunktion, die `lcdlib.EXIT` zurückgibt, schließt das Menü.
-- Titel: automatisch an bei 4 Zeilen, aus bei 2 Zeilen (`show_title=True/False`).
+- Titel: automatisch an bei 4 Zeilen, aus bei 2 Zeilen. `show_title=False` (oder
+  `menu.set_show_title(False)`) = **ohne Überschrift**: Die erste Zeile ist dann
+  schon ein Menüpunkt, auf 20x4 passen 4 statt 3 Punkte auf den Bildschirm.
+
+  ```python
+  menu = lcdlib.Menu("HAUPTMENÜ", show_title=False)
+  ```
 - Cursorarten: `"arrow"` (→), `"block"` (blinkender Block), `"custom:*"` (eigenes Zeichen).
 
 ---
@@ -462,7 +469,7 @@ if h == 7 and m == 0:
 | `rtc.sync_system()` | Systemuhr des ESP32 nach dem Modul stellen |
 | `rtc.chip()` / `rtc.is_ready()` / `rtc.deinit()` | Modulname / gestartet? / beenden |
 
-**Uhr stellen mit den Tasten:** ↑ ↓ ändert den Wert (Halten = schnell),
+**Uhr stellen mit den Tasten:** ↑ ↓ ändert den Wert (Halten = schnell nur bei `lcdlib.step_on_release(False)`),
 → oder OK springt zum nächsten Feld, ← zum vorigen. OK beim letzten Feld
 (Minute) speichert, ← beim ersten Feld (Tag) bricht ab.
 
