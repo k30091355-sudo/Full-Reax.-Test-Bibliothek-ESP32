@@ -15,6 +15,9 @@ Dazu kommen zwei Zusatzmodule:
   speichert `pc/receiver.py` sie als CSV-Datei für Excel.
 - **`lcdlib.sd`**: SD-Karte (SPI, FAT32) mit Datei-, Ordner- und
   CSV-Funktionen, Dateiauswahl und Dateiansicht am LCD.
+- **`lcdlib.sound`**: Ton über einen normalen Lautsprecher (I2S-Verstärker
+  MAX98357A oder PWM mit Transistor/PAM8403): Piep, Melodien im Hintergrund,
+  eingebaute Töne, WAV-Dateien, Tastenklicks.
 
 Bedient wird alles mit **fünf Tasten**: ↑ ↓ ← → OK. Sie werden **einmal**
 festgelegt und gelten für alle Module.
@@ -234,6 +237,23 @@ print(sd.info())                                 # Speicherplatz
 
 ---
 
+## Ton
+
+```python
+from lcdlib import sound
+sound.init(bclk=14, lrc=13, din=4)     # MAX98357A + Lautsprecher (oder: sound.init(pin=4))
+sound.beep()                           # kurzer Piep
+sound.effect("ok")                     # eingebaute Töne: sound.effects()
+sound.play("C4 E4 G4 C5:2")            # Melodie läuft im Hintergrund weiter
+sound.play_wav("/sd/ding.wav")         # WAV von der SD-Karte (nur I2S)
+sound.feedback()                       # Klick bei jedem Tastendruck
+```
+
+Verkabelung: [docs/HARDWARE.md](docs/HARDWARE.md#ton-lautsprecher) –
+**nie einen Lautsprecher direkt an einen GPIO.**
+
+---
+
 ## Umstieg von anderen LCD-Bibliotheken
 
 Vorhandener Code läuft weiter – nur der Import ändert sich:
@@ -277,6 +297,7 @@ Details: [docs/VERGLEICH.md](docs/VERGLEICH.md)
 | `13_komplett_app.py` | Komplette Messstation |
 | `14_umstieg_andere_bibliotheken.py` | python_lcd-, Arduino- und RPLCD-Befehle |
 | `15_einstellungen.py` | Werte direkt im Menü, Energiesparmodus |
+| `16_ton.py` | Piep, Melodien, eingebaute Töne, WAV, Tastenklicks |
 
 ## Aufbau des Repositorys
 
@@ -291,7 +312,8 @@ lcdlib/
 ├── ui/                widgets (Dialoge, Fortschritt, Status, Timer …)
 ├── utils/             text, timing
 ├── transfer/          wifi, client (WLAN-Übertragung)
-└── sd/                manager, files, csv, ui, config
+├── sd/                manager, files, csv, ui, config
+└── sound/             notes (Melodien), player (PWM/I2S), wav
 pc/                    receiver.py, receiver_config.json, send_test.py
 examples/              Beispielprogramme
 docs/                  ANLEITUNG, ANLEITUNG_CMD, SKIZZEN, BEFEHLE, HARDWARE, CODE, VERGLEICH

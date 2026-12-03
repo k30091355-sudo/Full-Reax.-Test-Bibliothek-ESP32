@@ -365,3 +365,51 @@ Am PC: `python pc/receiver.py` (siehe README).
 
 Alle Befehle und Übersetzungstabellen: [VERGLEICH.md](VERGLEICH.md).
 Danach funktionieren zusätzlich alle lcdlib-Befehle.
+
+---
+
+## 13. Ton – `from lcdlib import sound`
+
+Verkabelung: [HARDWARE.md → Ton](HARDWARE.md#ton-lautsprecher). Beispiel: `examples/16_ton.py`.
+
+| Befehl | Aufgabe |
+|---|---|
+| `sound.init(pin=4, volume=7)` | Einfacher Lautsprecher (über Transistor/PAM8403) oder Piezo – PWM |
+| `sound.init(bclk=14, lrc=13, din=4)` | I2S-Verstärker MAX98357A + normaler Lautsprecher (besserer Klang, WAV) |
+| `sound.deinit()` / `sound.is_ready()` / `sound.kind()` | Beenden / gestartet? / `"pwm"` oder `"i2s"` |
+| `sound.beep(hz=1000, ms=100)` | Kurzer Piep (wartet) |
+| `sound.tone(hz, ms=None, wait=False)` | Ton; ohne `ms` Dauerton bis `stop()` |
+| `sound.no_tone()` / `sound.stop()` | Ton/Melodie/WAV sofort aus |
+| `sound.play(melodie, tempo=120, wait=False, loop=False)` | Melodie, läuft im Hintergrund weiter |
+| `sound.effect(name, wait=False)` | Eingebauter Ton, Namen: `sound.effects()` |
+| `sound.play_wav(datei, wait=True)` | WAV-Datei (nur I2S), z. B. `"/sd/ding.wav"` |
+| `sound.wav_info(datei)` | `(Abtastrate, Bit, Kanäle, Sekunden)` |
+| `sound.is_playing()` / `sound.wait()` | Läuft noch? / Warten bis fertig |
+| `sound.volume(0..10)` / `sound.volume()` | Lautstärke setzen / abfragen |
+| `sound.mute()` / `sound.mute(False)` / `sound.is_muted()` | Stumm |
+| `sound.feedback(on=True, keys=True, errors=True)` | Klick bei Tastendruck, Ton bei Fehlern und Warnungen |
+| `sound.update()` | Nur in eigenen Schleifen mit `time.sleep()` nötig |
+
+**Melodien schreiben:** Noten mit Leerzeichen getrennt, nach `:` der Notenwert.
+
+| Schreibweise | Bedeutung |
+|---|---|
+| `C4 D4 E4` | Note + Oktave (A4 = 440 Hz), Standard: Viertelnote |
+| `C5:2` / `C5:8` | Halbe / Achtel (1, 2, 4, 8, 16, 32) |
+| `G4:4.` | Punktiert (1,5-fach so lang) |
+| `C#4`, `Eb4` | Kreuz und b |
+| `H4` = `B4` | deutsches H, englisches B |
+| `P:4` oder `-:4` | Pause |
+| `440:8` | direkt eine Frequenz in Hz |
+| `"Name:d=4,o=5,b=120:8c,8e,8g,2c6"` | RTTTL-Klingelton (wie alte Handys) |
+
+**Eingebaute Töne:** `piep`, `klick`, `taste`, `ok`, `fehler`, `warnung`,
+`start`, `fertig`, `aus`, `alarm`.
+
+**Hintergrund:** Melodien und WAV laufen weiter, solange das Programm Menüs,
+`lcdlib.update()` oder `lcdlib.sleep_ms()` benutzt. Bei `time.sleep()`
+stockt der Ton → besser `lcdlib.sleep_ms()` verwenden.
+
+**WAV-Dateien:** unkomprimiert (PCM), 8 oder 16 Bit, mono oder stereo.
+Am besten **16 Bit, 16000 Hz, mono** (z. B. mit Audacity: *Datei → Exportieren
+→ WAV, 16-bit PCM*).

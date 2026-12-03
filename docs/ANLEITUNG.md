@@ -31,6 +31,7 @@ Bildern `Name` steht, steht bei dir dein Windows-Benutzername.
 | [B – ESP32 vorbereiten](#teil-b--esp32-vorbereiten) | 7–11 | einmal pro ESP32 | ca. 10 Minuten + Verkabeln |
 | [C – Bibliothek und Programme](#teil-c--bibliothek-und-programme) | 12–17 | immer wieder | wenige Minuten |
 | [D – Messwerte an Excel senden](#teil-d--messwerte-per-wlan-an-excel-senden) | 18 | nach Bedarf | ca. 10 Minuten |
+| [E – Ton mit Lautsprecher](#teil-e--ton-mit-lautsprecher-optional) | 19 | nach Bedarf | ca. 10 Minuten + Verkabeln |
 | [Auf einem anderen Computer weiterarbeiten](#auf-einem-anderen-computer-weiterarbeiten) | | später | |
 | [Nachschlagen](#nachschlagen) | Knöpfe, Imports, Fehlersuche | | |
 
@@ -435,6 +436,66 @@ Der ESP32 kann nur **2,4-GHz-WLAN** (nicht 5 GHz).
 
 ---
 
+## Teil E – Ton mit Lautsprecher (optional)
+
+### Schritt 19: Lautsprecher anschließen und Töne abspielen
+
+> **Wichtig:** Einen Lautsprecher **nie direkt** an einen Pin des ESP32
+> anschließen – das kann den ESP32 kaputt machen. Immer ein Verstärkermodul
+> dazwischen.
+
+**1. Verkabeln** – empfohlen ist das Verstärkermodul **MAX98357A** (ca. 3–6 €)
+mit einem normalen Lautsprecher (4–8 Ω). ESP32 vorher vom USB-Kabel trennen.
+
+| MAX98357A | ESP32 |
+|---|---|
+| VIN | 5V (VIN) |
+| GND | GND |
+| BCLK | GPIO 14 |
+| LRC | GPIO 13 |
+| DIN | GPIO 4 |
+| + und − | an den Lautsprecher |
+
+Andere Möglichkeiten (kleiner Verstärker PAM8403, Transistor oder
+Piezo-Summer): [HARDWARE.md → Ton](HARDWARE.md#ton-lautsprecher).
+
+**2. Ausprobieren**
+- ESP32 wieder anschließen, unten rechts **„MicroPython (ESP32)“** wählen.
+- Auf dem ESP32 muss der Ordner `lcdlib/sound` sein. Hast du lcdlib vor
+  dem Einbau des Tons hochgeladen, Schritt 12 einmal wiederholen.
+- **Datei → Neu**, diesen Text hineinkopieren und **▶** drücken:
+  ```python
+  from lcdlib import sound
+
+  sound.init(bclk=14, lrc=13, din=4)   # mit PAM8403/Transistor/Piezo: sound.init(pin=4)
+  sound.beep()
+  sound.effect("ok", wait=True)
+  sound.play("C4 E4 G4 C5:2", wait=True)
+  ```
+- Es piept, dann kommt ein kurzer „OK“-Ton und eine kleine Melodie.
+- Zu leise oder zu laut? `sound.init(bclk=14, lrc=13, din=4, volume=4)` –
+  von 0 (still) bis 10 (laut).
+
+**3. Komplettes Beispiel** – `examples\16_ton.py` öffnen und **▶**: ein Menü
+mit Piep, Tonleiter, Klingelton, allen eingebauten Tönen und
+Lautstärke-Regler. Jede Taste macht einen leisen Klick.
+In `16_ton.py` steht `sound.init(pin=4)`. Mit dem MAX98357A die Zeile darunter
+benutzen (das `#` davor entfernen und vor die andere Zeile setzen).
+
+**4. Eigene Töne in deinem Programm**
+```python
+sound.play("C4 D4 E4 F4 G4:2")        # Melodie, läuft im Hintergrund weiter
+sound.play_wav("/sd/ding.wav")        # WAV-Datei von der SD-Karte (nur MAX98357A)
+sound.feedback()                      # Klick bei jedem Tastendruck
+```
+Alle Befehle und wie man Melodien schreibt: [BEFEHLE.md → Ton](BEFEHLE.md#13-ton--from-lcdlib-import-sound).
+
+> Melodien laufen weiter, solange dein Programm Menüs, `lcdlib.update()` oder
+> `lcdlib.sleep_ms()` benutzt. Mit `time.sleep()` stockt der Ton – dann
+> lieber `lcdlib.sleep_ms(1000)` statt `time.sleep(1)` schreiben.
+
+---
+
 # Auf einem anderen Computer weiterarbeiten
 
 Dein fertiges Projekt steckt **im ESP32**, nicht im PC: MicroPython,
@@ -528,6 +589,7 @@ from lcdlib import PRESS, RELEASE, HOLD, REPEAT # Ereignisarten der Tasten
 import lcdlib.transfer as transfer              # WLAN + Senden an den PC
 from lcdlib import transfer                     # gleichwertig
 from lcdlib import sd                           # SD-Karte, Dateien, CSV
+from lcdlib import sound                        # Ton: Piep, Melodien, WAV
 
 # --- Umstieg von anderen Bibliotheken -------------------------------------
 from lcdlib.compat import I2cLcd                # wie python_lcd

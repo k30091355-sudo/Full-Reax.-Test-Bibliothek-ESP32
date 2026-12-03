@@ -8,7 +8,14 @@ from .input.buttons import Buttons
 lcd = None
 buttons = Buttons()
 nav = None
+sound_event = None      # vom Modul lcdlib.sound gesetzt: f("fehler") usw.
 _warned = [False]
+
+
+def notify(name):
+    """Melde-Ton auslösen, falls lcdlib.sound mit feedback() aktiv ist."""
+    if sound_event is not None:
+        sound_event(name)
 
 
 def require_lcd():

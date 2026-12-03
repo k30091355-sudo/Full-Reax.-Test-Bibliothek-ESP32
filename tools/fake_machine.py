@@ -221,6 +221,104 @@ def attach_lcd(cols=20, rows=4, address=0x27, pin_map=None, backlight_active_low
 def reset():
     _I2CBase.devices = {}
     Pin._levels = {}
+    PWM.log = []
+    PWM.active = {}
+    I2S.instances = []
+
+
+def _now():
+    from lcdlib.utils import timing
+    return timing.ticks_ms()
+
+
+class PWM:
+    """PWM-Nachbau. PWM.log: (Zeit_ms, Pin, Frequenz, duty_u16) bei jeder Änderung."""
+    log = []
+    active = {}
+
+    def __init__(self, pin, freq=None, duty_u16=None):
+        self.pin = pin.num
+        self._freq = freq or 1000
+        self._duty = duty_u16 or 0
+        self.deinited = False
+        PWM.active[self.pin] = self
+        self._log()
+
+    def _log(self):
+        PWM.log.append((_now(), self.pin, self._freq, self._duty))
+
+    def freq(self, f=None):
+        if f is None:
+            return self._freq
+        if not 1 <= f <= 40000000:
+            raise ValueError("freq")
+        self._freq = int(f)
+        self._log()
+
+    def duty_u16(self, d=None):
+        if d is None:
+            return self._duty
+        if not 0 <= d <= 65535:
+            raise ValueError("duty")
+        self._duty = int(d)
+        self._log()
+
+    def deinit(self):
+        self.deinited = True
+        self._duty = 0
+        PWM.active.pop(self.pin, None)
+
+    @classmethod
+    def sounding(cls, pin=None):
+        """(Frequenz) des gerade hörbaren Tons oder 0."""
+        for p, obj in cls.active.items():
+            if (pin is None or p == pin) and obj._duty > 0:
+                return obj._freq
+        return 0
+
+
+class I2S:
+    """I2S-Nachbau. Schreibt sofort; merkt sich Format und alle Daten."""
+    TX = 0
+    RX = 1
+    MONO = 0
+    STEREO = 1
+    instances = []
+
+    def __init__(self, id, sck=None, ws=None, sd=None, mode=None, bits=16, format=None,
+                 rate=16000, ibuf=8000):
+        if bits not in (8, 16, 32):
+            raise ValueError("bits")
+        self.id = id
+        self.pins = (sck.num, ws.num, sd.num)
+        self.bits = bits
+        self.format = format
+        self.rate = rate
+        self.ibuf = ibuf
+        self.data = bytearray()
+        self.writes = []            # (Zeit_ms, Anzahl Bytes)
+        self.deinited = False
+        I2S.instances.append(self)
+
+    def write(self, buf):
+        if self.deinited:
+            raise OSError("I2S beendet")
+        b = bytes(buf)
+        self.data += b
+        self.writes.append((_now(), len(b)))
+        return len(b)
+
+    def deinit(self):
+        self.deinited = True
+
+    @staticmethod
+    def shift(buf, bits, shift):
+        import array
+        a = array.array("h" if bits == 16 else "i")
+        a.frombytes(bytes(buf))
+        for i in range(len(a)):
+            a[i] = a[i] << shift if shift > 0 else a[i] >> -shift
+        buf[:] = a.tobytes()
 
 
 class SPI:

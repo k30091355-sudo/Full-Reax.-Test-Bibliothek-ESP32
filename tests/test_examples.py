@@ -39,6 +39,10 @@ SCRIPTS = {
     "14_umstieg_andere_bibliotheken.py": [],
     "15_einstellungen.py": ["ok", "down", "right", "down", "right", "right",
                             "down", "down", "ok"],
+    "16_ton.py": [("wait", 1000), "ok", ("wait", 500), "down", "ok", ("wait", 3000),
+                  "down", "ok", ("wait", 2000), "down", "ok", ("wait", 8000),
+                  "down", "left", "left", "down", "ok", ("wait", 300), "ok",
+                  "down", "ok", "down", "ok", ("wait", 1000)],
 }
 
 
@@ -48,7 +52,11 @@ def test_example_runs(name, rig, monkeypatch, capsys):
     monkeypatch.setattr(time, "sleep", lambda s: timing.sleep_ms(int(s * 1000)))
     # Beispiele rufen init() mit Standardwerten auf – Emulator ist 20x4 an 0x27
     rig.keys(*SCRIPTS[name])
-    runpy.run_path(os.path.join(EX, name), run_name="__main__")
+    try:
+        runpy.run_path(os.path.join(EX, name), run_name="__main__")
+    finally:
+        from lcdlib import sound
+        sound.deinit()
     assert rig.script == [] or all(isinstance(x, tuple) for x in rig.script), rig.script
 
 

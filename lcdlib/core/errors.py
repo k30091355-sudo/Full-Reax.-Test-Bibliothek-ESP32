@@ -18,7 +18,7 @@ class LCDError(Exception):
         self.message = message
 
 
-_state = {"mode": "print"}
+_state = {"mode": "print", "hook": None}   # hook: f() bei jeder Meldung (z. B. Ton)
 
 
 def set_error_mode(mode):
@@ -34,6 +34,11 @@ def get_error_mode():
 
 def report(message):
     """Leichten Fehler melden. Gibt False zurück (für 'return report(...)')."""
+    if _state["hook"] is not None:
+        try:
+            _state["hook"]()
+        except Exception:
+            pass
     if _state["mode"] == "raise":
         raise LCDError(message)
     print("LCD ERROR:")

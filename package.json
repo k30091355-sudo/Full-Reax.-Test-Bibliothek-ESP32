@@ -110,6 +110,22 @@
       "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/sd/ui.py"
     ],
     [
+      "lcdlib/sound/__init__.py",
+      "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/sound/__init__.py"
+    ],
+    [
+      "lcdlib/sound/notes.py",
+      "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/sound/notes.py"
+    ],
+    [
+      "lcdlib/sound/player.py",
+      "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/sound/player.py"
+    ],
+    [
+      "lcdlib/sound/wav.py",
+      "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/sound/wav.py"
+    ],
+    [
       "lcdlib/transfer/__init__.py",
       "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/transfer/__init__.py"
     ],
