@@ -420,30 +420,45 @@ def bild_pip():
 
 
 def bild_geraete_manager():
-    p = Pic(760, 470, "COM-Port im Geräte-Manager finden")
+    p = Pic(780, 470, "Geräte-Manager über die Windows-Suche öffnen")
     sx, sy = taskbar(p, 410)
-    p.rect(40, 150, 230, 250, fill="#f9f9f9", stroke="#b8c0c8", r=8)
-    for i, s in enumerate(["Apps und Features", "Energieoptionen", "Ereignisanzeige", "System",
-                           "Geräte-Manager", "Netzwerkverbindungen", "Datenträgerverwaltung"]):
-        p.text(58, 180 + i * 30, s, 14, weight="bold" if i == 4 else "normal")
-    p.ring(48, 282, 214, 28)
-    p.badge(sx - 26, sy, 1)
-    p.badge(282, 296, 2)
-    p.cursor(232, 296, click=True)
-    top = p.window(310, 16, 430, 360, "Geräte-Manager")
+    # Suchfenster (geöffnet über das Suchfeld unten)
+    p.rect(20, 20, 290, 370, fill="#f9f9f9", stroke="#b8c0c8", r=8)
+    p.rect(36, 36, 258, 34, fill="#fff", stroke=BLUE, r=17, sw=2)
+    p.text(54, 59, "🔍  Geräte-Manager", 15)
+    p.text(36, 100, "Höchste Übereinstimmung", 13, "#555", "bold")
+    p.rect(36, 112, 258, 64, fill="#e5eef8", stroke="#c3d7ec", r=6)
+    p.rect(50, 128, 30, 30, fill="#fff", stroke="#888", r=3)
+    p.text(65, 150, "🖥", 16, anchor="middle")
+    p.text(92, 141, "Geräte-Manager", 15, weight="bold")
+    p.text(92, 162, "Systemsteuerung", 13, "#555")
+    p.ring(40, 116, 250, 56)
+    p.text(36, 214, "Weitere Treffer (nicht nötig):", 12, "#777")
+    p.text(50, 240, "⚙  Geräte und Drucker", 13, "#777")
+    p.text(50, 266, "⚙  Bluetooth- und andere Geräte", 13, "#777")
+    p.badge(sx + 198, sy, 1)
+    p.cursor(sx + 120, sy - 4)
+    p.badge(304, 53, 2)
+    p.badge(304, 144, 3)
+    p.cursor(240, 146, click=True)
+    p.note(36, 300, 258, ["1  unten ins Suchfeld klicken", "2  Geräte-Manager tippen",
+                          "3  Geräte-Manager anklicken"])
+    # Geräte-Manager
+    top = p.window(330, 16, 430, 360, "Geräte-Manager")
     tree = ["›  Akkus", "›  Anschlüsse (COM & LPT)", "", "›  Audio, Video und Gamecontroller",
             "›  Bluetooth", "›  Computer", "›  Laufwerke", "›  Monitore", "›  Tastaturen"]
-    for i, s in enumerate(tree):
+    for i, t in enumerate(tree):
         if i == 1:
-            s = "⌄  Anschlüsse (COM & LPT)"
-        p.text(330, top + 34 + i * 28, s, 14, weight="bold" if i == 1 else "normal")
-    p.text(356, top + 90, "🔌 Silicon Labs CP210x USB to UART Bridge (COM3)", 13)
-    p.ring(350, top + 72, 380, 26)
-    p.badge(722, top + 110, 3)
-    p.note(470, top + 150, 260, ["3  Die Zahl hinter COM merken!",
+            t = "⌄  Anschlüsse (COM & LPT)"
+        p.text(350, top + 34 + i * 28, t, 14, weight="bold" if i == 1 else "normal")
+    p.badge(560, top + 57, 4)
+    p.text(376, top + 90, "🔌 Silicon Labs CP210x USB to UART Bridge (COM3)", 13)
+    p.ring(370, top + 72, 380, 26)
+    p.badge(742, top + 110, 5)
+    p.note(490, top + 150, 260, ["4  Anschlüsse aufklappen",
+                                 "5  Die Zahl hinter COM merken!",
                                  "    Hier: COM3",
                                  "    (bei CH340: USB-SERIAL CH340)"])
-    p.text(40, 140, "1  RECHTSKLICK auf Start", 13, RED, "bold")
     return p.save("11_geraete_manager.svg")
 
 

@@ -234,11 +234,12 @@ Der PC spricht mit dem ESP32 über einen **COM-Port** (z. B. `COM3`). Diese
 Nummer brauchst du gleich.
 
 1. ESP32 mit dem USB-Kabel an den PC stecken.
-2. Mit der **rechten** Maustaste auf das **Start-Symbol** klicken.
-3. **„Geräte-Manager“** wählen.
+2. Unten in der Taskleiste in das **Suchfeld 🔍 „Suche“** klicken (oder die
+   **Windows-Taste** drücken) und **`Geräte-Manager`** eintippen.
+3. Bei **„Höchste Übereinstimmung“** auf **„Geräte-Manager“** klicken.
 4. Auf **„Anschlüsse (COM & LPT)“** klicken, damit es aufklappt.
 
-![COM-Port im Geräte-Manager finden](bilder/11_geraete_manager.svg)
+![Geräte-Manager über die Windows-Suche öffnen und COM-Port finden](bilder/11_geraete_manager.svg)
 
 Der Eintrag heißt z. B. **„Silicon Labs CP210x USB to UART Bridge (COM3)“**
 oder **„USB-SERIAL CH340 (COM5)“**. Die Zahl hinter `COM` aufschreiben.

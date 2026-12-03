@@ -164,11 +164,14 @@ Jeder Taster kommt mit dem anderen Bein an **GND**.
 ESP32 mit dem USB-Kabel an den PC stecken.
 
 **Prüfen, ob Windows ihn erkennt:**
-1. Mit der **rechten** Maustaste auf das **Start-Symbol** klicken.
-2. **„Geräte-Manager“** wählen.
-3. **„Anschlüsse (COM & LPT)“** aufklappen.
+1. Unten in der Taskleiste in das **Suchfeld 🔍 „Suche“** klicken (oder die
+   **Windows-Taste** drücken).
+2. **`Geräte-Manager`** eintippen.
+3. Oben bei **„Höchste Übereinstimmung“** auf **„Geräte-Manager“** klicken.
+4. Im Geräte-Manager **„Anschlüsse (COM & LPT)“** aufklappen (auf das **›**
+   davor klicken).
 
-![COM-Port im Geräte-Manager finden](bilder/11_geraete_manager.svg)
+![Geräte-Manager über die Windows-Suche öffnen und COM-Port finden](bilder/11_geraete_manager.svg)
 
 Dort steht z. B. **„Silicon Labs CP210x USB to UART Bridge (COM3)“** oder
 **„USB-SERIAL CH340 (COM5)“**. Dann ist alles gut – Geräte-Manager schließen.
