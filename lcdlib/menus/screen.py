@@ -277,6 +277,9 @@ class Navigator:
             # button_pressed()) dürfen nicht in die Ansicht gelangen
             self.buttons.update()
             self.buttons.clear()
+        # Eine Taste, die beim Öffnen noch gedrückt ist (z. B. OK aus einer
+        # eigenen Reaktions-Schleife), löst hier erst nach erneutem Drücken aus
+        self.buttons.ignore_held()
         self.running += 1
         try:
             self.open(screen)

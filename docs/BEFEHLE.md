@@ -23,7 +23,7 @@ Tasten heißen immer `"up"`, `"down"`, `"left"`, `"right"`, `"ok"`.
 | `lcd()` | LCD-Objekt (objektorientierte Nutzung) |
 | `buttons(up, down, left, right, ok, pull="up", active_low=None, debounce=None, **weitere)` | Die fünf Tasten (GPIO-Nummern) **einmal** festlegen. Weitere Tasten z. B. `back=14` |
 | `set_debounce(ms)` | Entprellzeit (Standard 30 ms) |
-| `step_on_release(on=True)` | **Standard `True`:** Menüs, Tastaturen usw. gehen erst beim **Loslassen** einer Taste einen Schritt weiter, Halten scrollt nicht. `False` = schon beim Drücken, mit Wiederholung beim Halten |
+| `step_on_release(on=True)` | **Standard `True`:** Menüs, Tastaturen usw. gehen erst beim **Loslassen** einer Taste einen Schritt weiter, Halten scrollt nicht. `False` = schon beim Drücken, mit Wiederholung beim Halten. Eine Taste, die beim Öffnen eines Menüs/Fensters **noch gedrückt** ist (z. B. OK aus einer eigenen Reaktions-Schleife), zählt dort erst nach Loslassen und erneutem Drücken |
 | `set_repeat(delay_ms, rate_ms, enabled=True, hold_ms=None)` | Tastenwiederholung beim Halten (wirkt nur bei `step_on_release(False)`) |
 | `set_idle(sekunden, action="backlight", on_wake=None)` | Energiesparen: nach Zeit ohne Taste Licht aus (`"display"` = Display auch aus, oder eigene Funktion). Erster Tastendruck weckt nur. `0` = aus |
 | `is_sleeping()` / `wake()` | Energiesparmodus abfragen / sofort aufwecken |

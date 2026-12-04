@@ -49,6 +49,7 @@ class Button:
         self.f_repeat = False
         self.f_hold = False
         self.simulated = False
+        self.ignore = False        # gedrückt gehalten, als eine Ansicht aufging
 
     def _make_pin(self, num, pull):
         if num is None:
@@ -165,6 +166,10 @@ class Buttons:
             if raw != b.down and timing.ticks_diff(now, b.raw_since) >= self.debounce_ms:
                 b.down = raw
                 b.down_since = now
+                if b.ignore:
+                    if not raw:
+                        b.ignore = False    # losgelassen: ab jetzt wieder normal
+                    continue
                 if raw:
                     b.hold_sent = False
                     b.next_repeat = self.repeat_delay_ms
@@ -174,7 +179,7 @@ class Buttons:
                     if self.on_release:
                         self._emit(b, PRESS)    # Schritt beim Loslassen
                     self._emit(b, RELEASE)
-            elif b.down:
+            elif b.down and not b.ignore:
                 held = timing.ticks_diff(now, b.down_since)
                 if not b.hold_sent and held >= self.hold_ms:
                     b.hold_sent = True
@@ -191,6 +196,19 @@ class Buttons:
         if self.queue:
             return self.queue.pop(0)
         return None
+
+    def ignore_held(self):
+        """Tasten, die JETZT gedrückt sind, bis zum Loslassen ignorieren.
+        Wird beim Öffnen einer Ansicht aufgerufen: Wer z. B. in einer eigenen
+        Schleife mit OK reagiert und noch hält, löst im nächsten Fenster
+        nicht sofort etwas aus."""
+        now = timing.ticks_ms()
+        for name in self.buttons:
+            b = self.buttons[name]
+            if b.pin is not None and b.read():
+                b.raw = b.down = True
+                b.raw_since = b.down_since = now
+                b.ignore = True
 
     def clear(self):
         """Warteschlange und Merker löschen."""
@@ -260,6 +278,7 @@ class Buttons:
         start = timing.ticks_ms()
         self.update()
         self.clear()                    # nur NEUE Tastendrücke zählen
+        self.ignore_held()
         self.waiting = True
         try:
             return self._wait(names, timeout_ms, start)

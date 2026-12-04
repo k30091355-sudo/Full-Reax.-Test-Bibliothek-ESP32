@@ -96,3 +96,16 @@ def test_ordner_auf_sd(tmp_path):
     finally:
         sd.deinit()
     assert L.folder() == "/listen"
+
+
+def test_gleicher_dateiname_und_nach_delete(folder):
+    a = lcdlib.Liste("Zeit 1")
+    b = lcdlib.Liste("Zeit_1")                 # ergäbe denselben Dateinamen
+    a.add(1)
+    b.add(2)
+    assert lcdlib.Liste("Zeit 1").values() == [1]
+    assert lcdlib.Liste("Zeit_1").values() == [2]
+    a.delete()
+    a.add(5)                                   # nach delete() weiter benutzbar
+    assert lcdlib.Liste("Zeit 1").values() == [5]
+    assert sorted(lcdlib.list_names()) == ["Zeit 1", "Zeit_1"]
