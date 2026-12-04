@@ -10,4 +10,10 @@
 
 from .wifi import connect, is_connected, ip, disconnect, sync_time
 from .client import (configure, send, auto, AutoSender, send_on_button,
-                     get_last_error)
+                     get_last_error, session)
+
+
+def send_lists(ip=None, port=None, lists=None, show=True):
+    """Alle gespeicherten Listen senden (wie lcdlib.send_lists)."""
+    from .. import lists as _lists
+    return _lists.send(ip, port, lists, show)

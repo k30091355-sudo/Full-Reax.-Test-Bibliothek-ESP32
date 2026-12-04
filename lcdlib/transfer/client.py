@@ -88,24 +88,45 @@ def send(ip=None, port=None, data=None, device=None, timeout=None, **values):
     for k in values:
         keys.append(k)
         d[k] = values[k]
-    s = None
     try:
         keys = [str(k) for k in keys]
         d = dict((str(k), _clean(d[k])) for k in d)
         msg = {"device": device or _cfg["device"], "keys": keys, "data": d}
-        line = (json.dumps(msg) + "\n").encode()
+        line = json.dumps(msg)
+    except Exception as e:
+        last_error[0] = "Daten nicht sendbar: {}".format(e)
+        print("Transfer:", last_error[0])
+        return False
+    return session(ip, port, [line], timeout)
+
+
+def session(ip, port, lines, timeout=None):
+    """Mehrere JSON-Zeilen über eine Verbindung senden, nach jeder Zeile
+    auf "OK" warten. Gibt True/False zurück."""
+    ip = ip or _cfg["ip"]
+    port = port or _cfg["port"]
+    if not ip:
+        last_error[0] = "Keine Ziel-IP. transfer.configure(ip=...) oder send(ip=...)"
+        print("Transfer:", last_error[0])
+        return False
+    s = None
+    try:
         addr = socket.getaddrinfo(ip, port)[0][-1]
         s = socket.socket()
         s.settimeout(timeout or _cfg["timeout"])
         s.connect(addr)
-        if hasattr(s, "sendall"):
-            s.sendall(line)
-        else:
-            s.write(line)
-        reply = s.recv(16)
-        ok = reply.startswith(b"OK")
-        last_error[0] = None if ok else "Antwort: " + repr(reply)
-        return ok
+        for line in lines:
+            data = (line + "\n").encode()
+            if hasattr(s, "sendall"):
+                s.sendall(data)
+            else:
+                s.write(data)
+            reply = s.recv(16)
+            if not reply.startswith(b"OK"):
+                last_error[0] = "Antwort: " + repr(reply)
+                return False
+        last_error[0] = None
+        return True
     except Exception as e:
         last_error[0] = "Senden fehlgeschlagen ({}:{}): {}".format(ip, port, e)
         print("Transfer:", last_error[0])

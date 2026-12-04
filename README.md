@@ -220,6 +220,7 @@ python receiver.py
 ```
 Das Programm läuft dauerhaft, zeigt seine IP an und schreibt
 `messdaten.csv` (Trennzeichen `;`, Dezimalkomma, passend für deutsches Excel).
+Listen aus `lcdlib.send_lists()` landen in `listen.csv`, jede Liste als eigene Spalte.
 Die Spalten (A Datum, B Uhrzeit, C Temperatur …) werden in
 `pc/receiver_config.json` oder mit `--columns` festgelegt:
 ```
