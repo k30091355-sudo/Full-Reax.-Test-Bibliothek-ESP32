@@ -289,7 +289,7 @@ das Aufwecken nie versehentlich eine Menüfunktion aus.
 ### `menus/menu.py`
 `Menu` zeigt Einträge (`MenuItem`), mit Titelzeile nur wenn ein Titel angegeben ist. Ein Eintrag kann eine
 Funktion, ein Untermenü oder ein Wert sein; Untermenüs bekommen
-automatisch „ZURÜCK“. **Werte im Menü** (`add_toggle`, `add_list`,
+automatisch „Zurück“. **Werte im Menü** (`add_toggle`, `add_list`,
 `add_range`) sind normale `MenuItem`s mit `edit`-Art, aktuellem Wert in
 `data` und Einstellungen in `opts`; `status_text()` zeigt dann den Wert
 rechts an, `handle()` leitet ←/→/OK an `step_value()` weiter.

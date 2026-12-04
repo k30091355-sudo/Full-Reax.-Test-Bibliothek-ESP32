@@ -60,8 +60,8 @@ def test_use_switches_menus_and_messages(rig):
     assert "ROT" in shots[0][0]
     lcdlib.use(1)                                # Nummer geht auch
     assert state.lcd is lcd1
-    lcdlib.print_at(0, 0, "ZURÜCK AUF 1")
-    assert rig.screen()[0].startswith("ZURÜCK AUF 1")
+    lcdlib.print_at(0, 0, "Zurück AUF 1")
+    assert rig.screen()[0].startswith("Zurück AUF 1")
     with pytest.raises(LCDError):
         lcdlib.use(3)
 

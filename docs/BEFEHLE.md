@@ -118,7 +118,7 @@ Ereignisarten: `lcdlib.PRESS`, `RELEASE`, `HOLD`, `REPEAT`.
 
 ```python
 menu = lcdlib.Menu("HAUPTMENÜ", mode="scroll", show_title=None, cursor="arrow",
-                   wrap=True, back_item="ZURÜCK", align="left", refresh_ms=0,
+                   wrap=True, back_item="Zurück", align="left", refresh_ms=0,
                    scroll_marks=True, exit_on_left=False)
 ```
 
@@ -152,7 +152,10 @@ menu = lcdlib.Menu("HAUPTMENÜ", mode="scroll", show_title=None, cursor="arrow",
 | `menu.values()` | Alle Werte als Liste `[(name, wert), ...]` |
 
 - Bedienung: ↑/↓ wählen, OK oder → öffnen, ← zurück. Im Seitenmodus blättern ←/→.
-- Untermenüs bekommen automatisch einen Eintrag **ZURÜCK**.
+- Untermenüs bekommen automatisch einen Eintrag **Zurück**.
+- **Ohne Zurück:** `lcdlib.Menu("Wähle deine Anzahl!", ZURÜCK=False)` – kein
+  Zurück-Eintrag, und ← geht auch nicht zurück (man muss etwas auswählen).
+  Eigener Text: `ZURÜCK="Abbrechen"`. Statt `ZURÜCK=` geht auch `Zurück=`.
 - Steht die Auswahl auf einem Wert (`add_toggle/list/range`), ändern ←/→ den Wert
   (statt zurück/öffnen). `on_change(neuer_wert)` wird bei jeder Änderung aufgerufen.
 - Eine Menüfunktion, die `lcdlib.EXIT` zurückgibt, schließt das Menü.

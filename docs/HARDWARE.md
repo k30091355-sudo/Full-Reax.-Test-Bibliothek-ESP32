@@ -252,7 +252,7 @@ Bedienung mit w/a/s/d (oder Pfeiltasten) und Enter.
 - [ ] `01_hallo_welt.py`: Text und ÄÖÜ sichtbar (16×2 und 20×4)
 - [ ] `02_lcd_befehle.py`: Cursor, Beleuchtung, Scrollen
 - [ ] `03_tasten.py`: jede Taste genau einmal, Halten wiederholt
-- [ ] `04_menue.py`: Scrollen, Untermenü, ZURÜCK, Seitenmodus
+- [ ] `04_menue.py`: Scrollen, Untermenü, Zurück, Seitenmodus
 - [ ] `05_tastatur.py`: alle Buchstaben erreichbar, Markierung sichtbar
 - [ ] `06_zahlen.py`: Bereichsprüfung, Löschen
 - [ ] `07_formular.py`: <-- und --> zwischen den Schritten

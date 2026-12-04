@@ -15,7 +15,7 @@ def choose_file(folder="", title="DATEI WÄHLEN", ending=None, folders=True):
     from ..menus.menu import Menu
     while True:
         entries = listdir(folder, True)
-        m = Menu(title + (" /" + folder if folder else ""), back_item="ZURÜCK")
+        m = Menu(title + (" /" + folder if folder else ""), back_item="Zurück")
         m.exit_on_left = True
         for name, is_dir, sz in entries:
             if is_dir:

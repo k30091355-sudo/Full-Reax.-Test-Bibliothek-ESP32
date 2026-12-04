@@ -5,7 +5,7 @@
 #   │UHR STELLEN         │
 #   │MI 03.12.2026 14:30 │   ↑ ↓  Wert ändern (Halten = schnell)
 #   │   ^^               │   → / OK  nächstes Feld,  ←  voriges Feld
-#   │OK=WEITER  <=ZURÜCK │   OK beim letzten Feld = speichern
+#   │OK=WEITER  <=Zurück │   OK beim letzten Feld = speichern
 #   └────────────────────┘   ← beim ersten Feld = abbrechen
 
 from ..menus.screen import Screen
@@ -50,7 +50,7 @@ class SetClockScreen(Screen):
         r.text(0, row + 1, truncate(" " * (off + x) + "^" * w, cols))
         if big:
             last = self.field == len(_FIELDS) - 1
-            r.text(0, 3, truncate(("OK=SPEICHERN" if last else "OK=WEITER") + "  <=ZURÜCK", cols))
+            r.text(0, 3, truncate(("OK=SPEICHERN" if last else "OK=WEITER") + "  <=Zurück", cols))
 
     def _fix_day(self):
         n = cal.days_in_month(self.v[2], self.v[1])
