@@ -14,7 +14,7 @@ class LCDError(Exception):
     """Fehler der LCD-Bibliothek mit verständlichem deutschen Text."""
 
     def __init__(self, message):
-        Exception.__init__(self, "LCD ERROR: " + message)
+        super().__init__("LCD ERROR: " + message)
         self.message = message
 
 

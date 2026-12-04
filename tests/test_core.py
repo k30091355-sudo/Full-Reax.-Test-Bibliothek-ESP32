@@ -237,3 +237,16 @@ def test_newline_in_error_overflow_mode(rig):
     with pytest.raises(lcdlib.LCDError):
         lcdlib.print_at(0, 0, "A" * 10 + "\n" + "B" * 30)
     lcdlib.config(overflow="cut", errors="print")
+
+
+def test_lcderror_micropython_kompatibel():
+    # MicroPython kennt kein Exception.__init__ -> nur super().__init__ benutzen
+    import os
+    root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lcdlib")
+    for d, _, files in os.walk(root):
+        for f in files:
+            if f.endswith(".py"):
+                assert "Exception.__init__" not in open(os.path.join(d, f), encoding="utf-8").read(), f
+    from lcdlib.core.errors import LCDError
+    e = LCDError("TEST")
+    assert str(e) == "LCD ERROR: TEST" and e.message == "TEST"
