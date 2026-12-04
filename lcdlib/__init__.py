@@ -637,6 +637,32 @@ def info(text, button="WEITER"):
     return widgets.info(text, button)
 
 
+# ================================================================ Ton (wie Arduino)
+#   LAUTSPRECHER = 4
+#   lcdlib.tone(LAUTSPRECHER, 440)        Dauerton 440 Hz
+#   lcdlib.tone(LAUTSPRECHER, 440, 500)   440 Hz für 500 ms
+#   lcdlib.noTone(LAUTSPRECHER)           aus
+def tone(pin, frequency, duration=None):
+    """Ton am Pin (Piezo oder Lautsprecher über Transistor/Verstärker).
+    frequency in Hz. Ohne duration: Dauerton bis noTone(pin).
+    Mit duration (ms): spielt so lange und macht dann weiter."""
+    from . import sound
+    if sound.kind() != "pwm" or sound._s["pins"] != (pin,):
+        if not sound.init(pin=pin):
+            return False
+    return sound.tone(frequency, duration, wait=duration is not None)
+
+
+def noTone(pin=None):
+    """Ton am Pin sofort aus (pin darf auch fehlen)."""
+    from . import sound
+    if pin is None or sound._s["pins"] == (pin,):
+        sound.stop()
+
+
+no_tone = noTone
+
+
 def toggle(title, value=False, on="AN", off="AUS"):
     from .ui import widgets
     return widgets.toggle(title, value, on, off)

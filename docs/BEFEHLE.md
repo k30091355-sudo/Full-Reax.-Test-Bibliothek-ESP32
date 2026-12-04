@@ -388,6 +388,27 @@ Danach funktionieren zusätzlich alle lcdlib-Befehle.
 
 Verkabelung: [HARDWARE.md → Ton](HARDWARE.md#ton-lautsprecher). Beispiel: `examples/16_ton.py`.
 
+**Ganz einfach (wie Arduino)** – Piezo oder Lautsprecher über Transistor/PAM8403,
+kein `sound.init()` nötig, der Pin steht im Befehl:
+
+```python
+from lcdlib import tone, noTone
+
+LAUTSPRECHER = 4                  # Pin festlegen
+
+tone(LAUTSPRECHER, 440)           # Dauerton 440 Hz
+noTone(LAUTSPRECHER)              # Ton aus
+tone(LAUTSPRECHER, 1000, 200)     # 1000 Hz für 200 ms
+```
+
+| Befehl | Aufgabe |
+|---|---|
+| `tone(pin, frequenz)` | Dauerton mit der Frequenz in Hz, bis `noTone(pin)` |
+| `tone(pin, frequenz, dauer)` | Ton für `dauer` Millisekunden. Das Programm wartet so lange, danach ist der Ton aus |
+| `noTone(pin)` | Ton am Pin sofort aus (auch `no_tone(pin)` oder `sound.noTone()`) |
+
+**Optional – alle Ton-Befehle:**
+
 | Befehl | Aufgabe |
 |---|---|
 | `sound.init(pin=4, volume=7)` | Einfacher Lautsprecher (über Transistor/PAM8403) oder Piezo – PWM |

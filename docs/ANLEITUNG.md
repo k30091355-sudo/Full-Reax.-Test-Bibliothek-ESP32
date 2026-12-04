@@ -610,6 +610,18 @@ In `16_ton.py` steht `sound.init(pin=4)`. Mit dem MAX98357A die Zeile darunter
 benutzen (das `#` davor entfernen und vor die andere Zeile setzen).
 
 **4. Eigene Töne in deinem Programm**
+
+Am einfachsten mit Piezo oder PAM8403/Transistor (wie bei Arduino):
+```python
+from lcdlib import tone, noTone
+
+LAUTSPRECHER = 4                  # Pin festlegen
+tone(LAUTSPRECHER, 440)           # Dauerton 440 Hz
+noTone(LAUTSPRECHER)              # aus
+tone(LAUTSPRECHER, 1000, 200)     # 1000 Hz für 200 Millisekunden
+```
+
+Mit `sound` geht noch mehr:
 ```python
 sound.play("C4 D4 E4 F4 G4:2")        # Melodie, läuft im Hintergrund weiter
 sound.play_wav("/sd/ding.wav")        # WAV-Datei von der SD-Karte (nur MAX98357A)

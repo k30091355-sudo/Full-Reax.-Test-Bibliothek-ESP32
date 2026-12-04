@@ -263,6 +263,14 @@ Optional: `rtc.now_str()`, `rtc.set_with_buttons()` (Stellen mit den Tasten),
 ## Ton
 
 ```python
+from lcdlib import tone, noTone        # ganz einfach, wie Arduino
+LAUTSPRECHER = 4
+tone(LAUTSPRECHER, 440, 500)           # 440 Hz, 0,5 Sekunden
+tone(LAUTSPRECHER, 440)                # Dauerton …
+noTone(LAUTSPRECHER)                   # … aus
+```
+
+```python
 from lcdlib import sound
 sound.init(bclk=14, lrc=13, din=4)     # MAX98357A + Lautsprecher (oder: sound.init(pin=4))
 sound.beep()                           # kurzer Piep
