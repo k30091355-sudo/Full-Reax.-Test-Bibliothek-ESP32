@@ -136,7 +136,7 @@ menu.run()
 └────────────────────┘
 ```
 Beliebig viele Einträge, automatisches Scrollen oder Seiten-Modus,
-Untermenüs mit automatischem **ZURÜCK**, deaktivierbare Einträge,
+Untermenüs mit automatischem **Zurück**, deaktivierbare Einträge,
 Status rechts (AN/AUS), Symbole und Ereignisse.
 
 Werte direkt im Menü ändern und Energie sparen:

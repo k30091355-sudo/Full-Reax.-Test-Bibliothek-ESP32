@@ -164,3 +164,74 @@ def test_buttons_update_api(rig):
     lcdlib.buttons.update()
     lcdlib.set_debounce(50)
     assert state.buttons.debounce_ms == 50
+
+
+# ---- Taste noch gedrückt, wenn ein Fenster aufgeht (z. B. Reaktionstest mit OK)
+from tools.fake_machine import Pin as _Pin   # noqa: E402
+
+
+def _level(pin, v):
+    return lambda: _Pin.set_level(pin, v)
+
+
+@pytest.mark.parametrize("on_release", [True, False])
+def test_gehaltene_taste_loest_im_neuen_fenster_nichts_aus(rig, on_release):
+    lcdlib.step_on_release(on_release)
+    try:
+        _Pin.set_level(27, 0)                    # OK wird gehalten ...
+        shots = []
+        rig.keys(("wait", 300), lambda: shots.append(rig.screen()),
+                 _level(27, 1), ("wait", 300),    # ... und losgelassen: nichts passiert
+                 lambda: shots.append(rig.screen()),
+                 "down", "ok")                    # erst ein neuer Druck zählt
+        assert lcdlib.confirm("NOCHMAL?") is False
+        assert shots[0][1].startswith("→ JA") and shots[1][1].startswith("→ JA")
+    finally:
+        _Pin.set_level(27, 1)
+        lcdlib.step_on_release(True)
+
+
+def test_gehaltene_taste_danach_normal(rig):
+    lcdlib.step_on_release(False)
+    try:
+        _Pin.set_level(27, 0)
+        rig.keys(("wait", 200), _level(27, 1), ("wait", 200),
+                 _level(27, 0), ("wait", 200), _level(27, 1), ("wait", 200))
+        assert lcdlib.confirm("OK?") is True      # zweiter, echter Druck wählt JA
+    finally:
+        _Pin.set_level(27, 1)
+        lcdlib.step_on_release(True)
+
+
+def test_wait_ignoriert_gehaltene_taste(rig):
+    _Pin.set_level(27, 0)
+    try:
+        assert lcdlib.wait_button(timeout_ms=300) is None    # gehalten: zählt nicht
+        rig.keys(_level(27, 1), ("wait", 100), _level(27, 0), ("wait", 100))
+        lcdlib.step_on_release(False)
+        assert lcdlib.wait_button(timeout_ms=2000) == "ok"   # neuer Druck
+    finally:
+        _Pin.set_level(27, 1)
+        lcdlib.step_on_release(True)
+
+
+def test_gehaltene_taste_im_menue_aufgerufenes_fenster(rig):
+    # wie im Reaktionstest: Menüfunktion misst mit OK, danach Ja/Nein-Fenster
+    lcdlib.step_on_release(False)
+    antworten = []
+
+    def test():
+        _Pin.set_level(27, 0)                     # OK in eigener Schleife gedrückt
+        antworten.append(lcdlib.confirm("NOCHMAL?", yes="Weiter", no="Menü"))
+
+    try:
+        m = lcdlib.Menu("HAUPTMENÜ")
+        m.add("Test", test)
+        m.add("Ende")
+        rig.keys("ok", ("wait", 300), _level(27, 1), ("wait", 300),
+                 "down", "ok", "down", "ok")
+        assert m.run() == "Ende"
+        assert antworten == [False]               # nicht sofort "Weiter"
+    finally:
+        _Pin.set_level(27, 1)
+        lcdlib.step_on_release(True)

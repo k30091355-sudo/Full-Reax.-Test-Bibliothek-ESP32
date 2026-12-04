@@ -55,7 +55,7 @@ Arduino. Verglichen wurde mit **LcdMenu**, **LiquidMenu** und
 | Funktion | LcdMenu | LiquidMenu | ArduinoMenu | **lcdlib** |
 |---|:-:|:-:|:-:|:-:|
 | Sprache | C++ | C++ | C++ | **MicroPython** |
-| Menüs mit Untermenüs | ✔ | ✔ | ✔ | ✔ (automatisch ZURÜCK) |
+| Menüs mit Untermenüs | ✔ | ✔ | ✔ | ✔ (automatisch Zurück) |
 | Funktion bei Auswahl | ✔ | ✔ | ✔ | ✔ |
 | Schalter AN/AUS im Menü | ✔ | über Variablen | ✔ | ✔ `add_toggle()` |
 | Auswahlliste im Menü | ✔ | über Variablen | ✔ | ✔ `add_list()` |

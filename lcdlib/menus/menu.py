@@ -100,9 +100,21 @@ class MenuItem:
 
 class Menu(Screen):
     def __init__(self, title="", items=None, mode="scroll", show_title=None,
-                 cursor="arrow", wrap=True, back_item="ZURÜCK", align="left",
-                 refresh_ms=0, scroll_marks=True, exit_on_left=False):
+                 cursor="arrow", wrap=True, back_item="Zurück", align="left",
+                 refresh_ms=0, scroll_marks=True, exit_on_left=False, **extra):
         Screen.__init__(self)
+        # Zurück=False (auch ZURÜCK=, zurück=, back=): kein Zurück-Eintrag,
+        # ← geht auch nicht zurück. Zurück="Abbrechen": eigener Text.
+        self.allow_back = True
+        for key in extra:
+            if key not in ("Zurück", "ZURÜCK", "zurück", "back"):
+                raise TypeError("Menu(): unbekannte Einstellung '{}'".format(key))
+            v = extra[key]
+            if v is False or v is None:
+                back_item = None
+                self.allow_back = False
+            elif v is not True:
+                back_item = str(v)
         self.title = title
         self.items = []
         self.index = 0
@@ -486,7 +498,7 @@ class Menu(Screen):
         return it.step_value(1)
 
     def _go_back(self):
-        if self._show_back or self.exit_on_left:
+        if (self._show_back and self.allow_back) or self.exit_on_left:
             self._fire("back", self)
             self.close(None)
             return True

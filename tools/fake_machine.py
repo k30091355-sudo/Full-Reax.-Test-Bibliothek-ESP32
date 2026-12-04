@@ -179,6 +179,12 @@ class Pin:
     def __call__(self, v=None):
         return self.value(v)
 
+    def on(self):
+        self.value(1)
+
+    def off(self):
+        self.value(0)
+
     @classmethod
     def set_level(cls, num, level):
         cls._levels[num] = level

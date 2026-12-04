@@ -79,13 +79,13 @@ def test_submenu_and_back(rig):
     main.add("EINSTELLUNGEN", sub)
     main.add("BEENDEN", lambda: lcdlib.EXIT)
     shots = []
-    # ins Untermenü, ZURÜCK-Eintrag ansehen, mit ← zurück, dann BEENDEN
+    # ins Untermenü, Zurück-Eintrag ansehen, mit ← zurück, dann BEENDEN
     rig.keys("ok", lambda: shots.append(rig.screen()), "down", "down",
              lambda: shots.append(rig.screen()), "left",
              lambda: shots.append(rig.screen()), "down", "ok")
     main.run()
     assert shots[0][0].strip() == "EINSTELLUNGEN"
-    assert shots[1][3].startswith("→ZURÜCK")
+    assert shots[1][3].startswith("→Zurück")
     assert shots[2][0].strip() == "HAUPTMENÜ"
     assert lcdlib.history()[:2] == ["HAUPTMENÜ", "EINSTELLUNGEN"]
 
@@ -240,3 +240,43 @@ def test_display_cleared_after_run(rig):
     assert all(l.strip() == "" for l in rig.screen())
     lcdlib.print("NORMAL WEITER")
     assert rig.screen()[0].startswith("NORMAL WEITER")
+
+
+def test_untermenue_ohne_zurueck(rig):
+    shots = []
+    gewaehlt = []
+
+    def anzahl():
+        m = lcdlib.Menu("Wähle deine Anzahl!", ZURÜCK=False)
+        m.add("1 Versuch", value=1)
+        m.add("3 Versuche", value=3)
+        gewaehlt.append(m.run())
+
+    haupt = lcdlib.Menu("HAUPTMENÜ")
+    haupt.add("Trainieren", anzahl)
+    haupt.add("Ende")
+    rig.keys("ok", "down", "down", lambda: shots.append(rig.screen()),
+             "left",                               # ← geht hier NICHT zurück
+             "ok", "down", "ok")
+    assert haupt.run() == "Ende"
+    assert gewaehlt == [1]                         # wrap: 2x ↓ wieder beim ersten
+    assert "Zurück" not in "".join(shots[0])
+
+
+def test_zurueck_schreibweise_und_eigener_text(rig):
+    shots = []
+    unter = lcdlib.Menu("UNTER")
+    unter.add("A")
+    eigen = lcdlib.Menu("EIGEN", Zurück="Abbrechen")
+    eigen.add("B")
+    haupt = lcdlib.Menu("HAUPT")
+    haupt.add("Unter", unter)
+    haupt.add("Eigen", eigen)
+    haupt.add("Ende")
+    snap = lambda: shots.append(rig.screen())
+    rig.keys("ok", snap, "left", "down", "ok", snap, "left", "down", "ok")
+    assert haupt.run() == "Ende"
+    assert shots[0][2].startswith(" Zurück")
+    assert shots[1][2].startswith(" Abbrechen")
+    with pytest.raises(TypeError):
+        lcdlib.Menu("X", zurueck=False)

@@ -231,7 +231,7 @@ lcdlib.battery(75, x=15, y=2, show_percent=False)
 """)
 
 section("3. Auswahlmenüs", "↑/↓ wählen, OK oder → öffnen, ← zurück. Untermenüs bekommen "
-        "automatisch ZURÜCK.")
+        "automatisch Zurück.")
 scene("Hauptmenü", """\
 einstellungen = lcdlib.Menu("EINSTELLUNGEN")
 einstellungen.add("HELLIGKEIT")
@@ -246,13 +246,13 @@ menu.add("INFO")
 menu.add("BEENDEN", lambda: lcdlib.EXIT)
 menu.run()
 """, keys=[S("Start"), "down", "down", S("Zweimal ↓ – unten erscheint ↓ (es gibt mehr)"),
-           "up", "up", "ok", "down", "down", S("Untermenü mit automatischem ZURÜCK"),
+           "up", "up", "ok", "down", "down", S("Untermenü mit automatischem Zurück"),
            "ok", "up", "up", "up", "up", "up", "ok"], end=None)
 scene("Menü auf 16×2", """\
 menu = lcdlib.Menu()              # ohne Titel = ohne Überschrift
 menu.add("TEMPERATUR")
 menu.add("FEUCHTE")
-menu.add("ZURÜCK", lambda: lcdlib.EXIT)
+menu.add("Zurück", lambda: lcdlib.EXIT)
 menu.run()
 """, keys=["down", S("Ohne Titel: beide Zeilen sind Menüpunkte"), "down", "ok"], size=(16, 2), end=None)
 scene("Seitenmodus", """\

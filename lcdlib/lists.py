@@ -84,11 +84,23 @@ class Liste:
             report("Liste(): Bitte einen Namen angeben, z. B. Liste(\"Zeiten\").")
             name = "Liste"
         self.name = name
-        self.file = _ensure_folder() + "/" + _filename(name)
+        base = _ensure_folder() + "/" + _filename(name)[:-4]
         self._count = None
+        n = 1
+        while True:
+            self.file = base + (".txt" if n == 1 else "_{}.txt".format(n))
+            h = _header(self.file)
+            if h is None:               # neue Liste
+                self._write_header()
+                break
+            if h == name:               # gespeicherte Liste weiterbenutzen
+                break
+            n += 1                      # anderer Name, gleicher Dateiname
+
+    def _ensure_file(self):
         try:
             os.stat(self.file)
-        except OSError:
+        except OSError:                 # z. B. nach delete()
             self._write_header()
 
     def _write_header(self):
@@ -105,6 +117,8 @@ class Liste:
             return True
         if isinstance(value, bool):
             value = int(value)
+        if self._count == 0:
+            self._ensure_file()
         try:
             with open(self.file, "a") as f:
                 f.write(_clean_text(value) + "\n")

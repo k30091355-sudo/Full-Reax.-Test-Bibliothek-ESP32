@@ -88,9 +88,11 @@ class ConfirmScreen(Screen):
     "Bist du bereit?  → WEITER". Langer Text wird umgebrochen; passt er
     nicht auf das LCD, blättern ↑/↓ (Pfeile rechts zeigen „mehr“)."""
 
-    def __init__(self, question, yes="JA", no="NEIN", default=True, info=None):
+    def __init__(self, question, yes="JA", no="NEIN", default=True, info=None,
+                 center=False):
         Screen.__init__(self)
         self.title = question
+        self.center = center        # Text und Knopf zentriert
         self.yes = yes
         self.no = no
         self.value = bool(default) if no is not None else True
@@ -99,6 +101,9 @@ class ConfirmScreen(Screen):
 
     def _two(self):
         return self.no is not None
+
+    def _x(self, line, width):
+        return max(0, (width - len(line)) // 2) if self.center else 0
 
     def _layout(self, lcd):
         """"vertical": Frage oben, Tasten untereinander darunter.
@@ -130,8 +135,14 @@ class ConfirmScreen(Screen):
         if self._layout(lcd) == "vertical":
             q = wrap(self.title, cols)
             for i, line in enumerate(q):
-                r.text(0, i, line)
+                r.text(self._x(line, cols), i, line)
             y = len(q)
+            if not two and self.center:
+                label = truncate(self.yes, cols - 2)
+                x = (cols - len(label) - 2) // 2
+                r.put(x, y, ARROW_R)
+                r.text(x + 2, y, label)
+                return
             r.put(0, y, ARROW_R if (self.value or not two) else 0x20)
             r.text(2, y, truncate(self.yes, cols - 2))
             if two:
@@ -147,8 +158,10 @@ class ConfirmScreen(Screen):
             r.put(half, y, ARROW_R if not self.value else 0x20)
             r.text(half + 1, y, truncate(self.no, half - 1))
         else:
-            r.put(0, y, ARROW_R)
-            r.text(2, y, truncate(self.yes, cols - 2))
+            label = truncate(self.yes, cols - 2)
+            x = (cols - len(label) - 2) // 2 if self.center else 0
+            r.put(x, y, ARROW_R)
+            r.text(x + 2, y, label)
         # Text darüber
         top = 0
         if lcd.rows >= 3 and self.info:
@@ -160,7 +173,9 @@ class ConfirmScreen(Screen):
         for i in range(area):
             j = k + i
             if j < len(lines):
-                r.text(0, top + i, truncate(lines[j], cols - (1 if more else 0)))
+                w = cols - (1 if more else 0)
+                t = truncate(lines[j], w)
+                r.text(self._x(t, w), top + i, t)
         if more:
             if k > 0:
                 r.put(cols - 1, top, "up")
@@ -195,16 +210,17 @@ class ConfirmScreen(Screen):
         return False
 
 
-def confirm(question, yes="JA", no="NEIN", default=True):
+def confirm(question, yes="JA", no="NEIN", default=True, center=False):
     """Ja/Nein-Frage. Gibt True (ja) oder False (nein) zurück.
-    no=None: nur eine Taste (wie info())."""
-    return state.require_nav().run(ConfirmScreen(question, yes, no, default))
+    no=None: nur eine Taste (wie info()). center=True: Frage zentriert."""
+    return state.require_nav().run(ConfirmScreen(question, yes, no, default, center=center))
 
 
-def info(text, button="WEITER"):
+def info(text, button="WEITER", center=False):
     """Text mit nur einer Taste, z. B. „Bist du bereit?  → WEITER“.
-    Wartet, bis OK gedrückt wird, und gibt True zurück."""
-    return state.require_nav().run(ConfirmScreen(text, button, None))
+    Wartet, bis OK gedrückt wird, und gibt True zurück.
+    center=True: Text und Taste zentriert."""
+    return state.require_nav().run(ConfirmScreen(text, button, None, center=center))
 
 
 def input_yes_no(question, default=True):

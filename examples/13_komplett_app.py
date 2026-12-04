@@ -26,7 +26,7 @@ def live_zeichnen(lcd):
     w = messen()
     lcdlib.print_at(0, 1, "TEMP:   {:.1f}°C".format(w["Temperatur"]))
     lcdlib.print_at(0, 2, "FEUCHTE: {} %".format(w["Feuchte"]))
-    lcdlib.print_at(0, 3, "OK=SPEICHERN ←ZURÜCK")
+    lcdlib.print_at(0, 3, "OK=SPEICHERN ←Zurück")
 
 
 def speichern():

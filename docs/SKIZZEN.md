@@ -148,7 +148,7 @@ lcdlib.battery(75, x=15, y=2, show_percent=False)
 
 ## 3. Auswahlmenüs
 
-↑/↓ wählen, OK oder → öffnen, ← zurück. Untermenüs bekommen automatisch ZURÜCK.
+↑/↓ wählen, OK oder → öffnen, ← zurück. Untermenüs bekommen automatisch Zurück.
 
 ### Hauptmenü (20×4)
 
@@ -187,13 +187,13 @@ menu.run()
 └────────────────────┘
 ```
 
-*Untermenü mit automatischem ZURÜCK*
+*Untermenü mit automatischem Zurück*
 ```
 ┌────────────────────┐
 │   EINSTELLUNGEN    │
 │ HELLIGKEIT         │
 │ SPRACHE            │
-│→ZURÜCK             │
+│→Zurück             │
 └────────────────────┘
 ```
 
@@ -203,7 +203,7 @@ menu.run()
 menu = lcdlib.Menu()              # ohne Titel = ohne Überschrift
 menu.add("TEMPERATUR")
 menu.add("FEUCHTE")
-menu.add("ZURÜCK", lambda: lcdlib.EXIT)
+menu.add("Zurück", lambda: lcdlib.EXIT)
 menu.run()
 ```
 
@@ -641,7 +641,7 @@ lcdlib.clock(0, 0, seconds=True, date=True)
 *Ergebnis*
 ```
 ┌────────────────────┐
-│03.12.2026 21:52:44 │
+│04.12.2026 20:27:14 │
 │                    │
 │                    │
 │                    │

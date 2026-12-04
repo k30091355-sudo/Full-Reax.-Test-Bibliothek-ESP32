@@ -625,16 +625,16 @@ def error(text, title="FEHLER", seconds=None):
     return widgets.error(text, title, seconds)
 
 
-def confirm(question, yes="JA", no="NEIN", default=True):
+def confirm(question, yes="JA", no="NEIN", default=True, center=False):
     from .ui import widgets
-    return widgets.confirm(question, yes, no, default)
+    return widgets.confirm(question, yes, no, default, center)
 
 
-def info(text, button="WEITER"):
+def info(text, button="WEITER", center=False):
     """Seite mit Text und nur einer Taste (z. B. „→ WEITER“ oder „→ JA“).
-    Wartet auf OK. Langer Text wird umgebrochen."""
+    Wartet auf OK. Langer Text wird umgebrochen. center=True: zentriert."""
     from .ui import widgets
-    return widgets.info(text, button)
+    return widgets.info(text, button, center)
 
 
 # ================================================================ Listen

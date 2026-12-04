@@ -21,11 +21,11 @@ uhr = lcdlib.Page("UHR", refresh_ms=500)
 timer = lcdlib.Timer()
 timer.start()
 uhr.add_text(0, 1, lambda: "LAUFZEIT " + timer.text())
-uhr.add_text(0, 3, "← ZURÜCK  → WEITER")
+uhr.add_text(0, 3, "← Zurück  → WEITER")
 uhr.on("left", lcdlib.previous_page)
 uhr.on("right", lcdlib.next_page)
 
-ende = lcdlib.Page("ENDE", lines=["OK = PROGRAMM ENDE", "", "← ZURÜCK"])
+ende = lcdlib.Page("ENDE", lines=["OK = PROGRAMM ENDE", "", "← Zurück"])
 ende.on("left", lcdlib.previous_page)
 ende.on("ok", lambda: lcdlib.EXIT)
 

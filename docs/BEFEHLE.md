@@ -23,7 +23,7 @@ Tasten heißen immer `"up"`, `"down"`, `"left"`, `"right"`, `"ok"`.
 | `lcd()` | LCD-Objekt (objektorientierte Nutzung) |
 | `buttons(up, down, left, right, ok, pull="up", active_low=None, debounce=None, **weitere)` | Die fünf Tasten (GPIO-Nummern) **einmal** festlegen. Weitere Tasten z. B. `back=14` |
 | `set_debounce(ms)` | Entprellzeit (Standard 30 ms) |
-| `step_on_release(on=True)` | **Standard `True`:** Menüs, Tastaturen usw. gehen erst beim **Loslassen** einer Taste einen Schritt weiter, Halten scrollt nicht. `False` = schon beim Drücken, mit Wiederholung beim Halten |
+| `step_on_release(on=True)` | **Standard `True`:** Menüs, Tastaturen usw. gehen erst beim **Loslassen** einer Taste einen Schritt weiter, Halten scrollt nicht. `False` = schon beim Drücken, mit Wiederholung beim Halten. Eine Taste, die beim Öffnen eines Menüs/Fensters **noch gedrückt** ist (z. B. OK aus einer eigenen Reaktions-Schleife), zählt dort erst nach Loslassen und erneutem Drücken |
 | `set_repeat(delay_ms, rate_ms, enabled=True, hold_ms=None)` | Tastenwiederholung beim Halten (wirkt nur bei `step_on_release(False)`) |
 | `set_idle(sekunden, action="backlight", on_wake=None)` | Energiesparen: nach Zeit ohne Taste Licht aus (`"display"` = Display auch aus, oder eigene Funktion). Erster Tastendruck weckt nur. `0` = aus |
 | `is_sleeping()` / `wake()` | Energiesparmodus abfragen / sofort aufwecken |
@@ -118,7 +118,7 @@ Ereignisarten: `lcdlib.PRESS`, `RELEASE`, `HOLD`, `REPEAT`.
 
 ```python
 menu = lcdlib.Menu("HAUPTMENÜ", mode="scroll", show_title=None, cursor="arrow",
-                   wrap=True, back_item="ZURÜCK", align="left", refresh_ms=0,
+                   wrap=True, back_item="Zurück", align="left", refresh_ms=0,
                    scroll_marks=True, exit_on_left=False)
 ```
 
@@ -152,7 +152,10 @@ menu = lcdlib.Menu("HAUPTMENÜ", mode="scroll", show_title=None, cursor="arrow",
 | `menu.values()` | Alle Werte als Liste `[(name, wert), ...]` |
 
 - Bedienung: ↑/↓ wählen, OK oder → öffnen, ← zurück. Im Seitenmodus blättern ←/→.
-- Untermenüs bekommen automatisch einen Eintrag **ZURÜCK**.
+- Untermenüs bekommen automatisch einen Eintrag **Zurück**.
+- **Ohne Zurück:** `lcdlib.Menu("Wähle deine Anzahl!", ZURÜCK=False)` – kein
+  Zurück-Eintrag, und ← geht auch nicht zurück (man muss etwas auswählen).
+  Eigener Text: `ZURÜCK="Abbrechen"`. Statt `ZURÜCK=` geht auch `Zurück=`.
 - Steht die Auswahl auf einem Wert (`add_toggle/list/range`), ändern ←/→ den Wert
   (statt zurück/öffnen). `on_change(neuer_wert)` wird bei jeder Änderung aufgerufen.
 - Eine Menüfunktion, die `lcdlib.EXIT` zurückgibt, schließt das Menü.
@@ -303,8 +306,8 @@ seite = lcdlib.Page("TITEL", draw=None, refresh_ms=0, show_title=True,
 | `message(text, seconds=2, title=None)` | Nachricht (verschwindet automatisch; `None` = bis Tastendruck) |
 | `alert(text, title="WARNUNG", seconds=None)` | Warnung |
 | `error(text, title="FEHLER", seconds=None)` | Fehlermeldung |
-| `confirm(frage, yes="JA", no="NEIN", default=True)` | Ja/Nein → `True`/`False`. `no=None`: nur ein Knopf |
-| `info(text, button="WEITER")` | Infoseite mit nur **einem** Knopf zum Fortfahren (z. B. `lcdlib.info("Bist du bereit zum Starten?", button="JA")`). Langer Text bricht um, auf kleinen LCDs mit ↑/↓ blättern. Gibt `True` zurück |
+| `confirm(frage, yes="JA", no="NEIN", default=True, center=False)` | Ja/Nein → `True`/`False`. `no=None`: nur ein Knopf. `center=True`: Frage zentriert |
+| `info(text, button="WEITER", center=False)` | Infoseite mit nur **einem** Knopf zum Fortfahren (z. B. `lcdlib.info("Bist du bereit zum Starten?", button="JA")`). Langer Text bricht um, auf kleinen LCDs mit ↑/↓ blättern. `center=True`: Text und Knopf zentriert, z. B. `lcdlib.info("Deine Zeit:\n{} ms".format(zeit), center=True)`. Gibt `True` zurück |
 | `toggle(titel, value=False, on="AN", off="AUS")` | Ein/Aus |
 | `selector(titel, optionen, value=None)` | Auswahl mit ←/→ |
 | `counter(titel, value, min_value, max_value, step=1, unit="", big_step=None, decimals=None)` | Zähler (↑↓ ±step, ←→ ±10×step) |

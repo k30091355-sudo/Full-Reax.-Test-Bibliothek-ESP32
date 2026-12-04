@@ -298,7 +298,9 @@ Wichtig:
 
 Ein Untermenü ist einfach **ein zweites Menü**, das du bei `menu.add` statt
 einer Funktion angibst. Es muss **vor** dem Hauptmenü stehen. Den Eintrag
-**ZURÜCK** bekommt es automatisch.
+**Zurück** bekommt es automatisch. Soll man dort unbedingt etwas
+auswählen, schreib `lcdlib.Menu("Titel", ZURÜCK=False)` – dann gibt es kein
+Zurück.
 
 In das Untermenü kommen hier zwei **Werte**, die man direkt im Menü
 ändert:

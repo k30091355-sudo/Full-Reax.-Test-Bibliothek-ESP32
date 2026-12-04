@@ -17,7 +17,7 @@ def zeige_sensoren():
     lcdlib.clear()
     lcdlib.print_at(0, 0, "TEMPERATUR: 22.5°C")
     lcdlib.print_at(0, 1, "FEUCHTE:    48 %")
-    lcdlib.print_at(0, 3, "OK = ZURÜCK")
+    lcdlib.print_at(0, 3, "OK = Zurück")
     lcdlib.wait_ok()
 
 
@@ -29,7 +29,7 @@ einstellungen = lcdlib.Menu("EINSTELLUNGEN")
 einstellungen.add("LICHT", licht_umschalten, status=lambda: licht[0])
 einstellungen.add("HELLIGKEIT", lambda: lcdlib.counter("HELLIGKEIT", 50, 0, 100, 5, "%"))
 einstellungen.add("LAUTSTÄRKE", lambda: lcdlib.counter("LAUTSTÄRKE", 3, 0, 10))
-# "ZURÜCK" wird in Untermenüs automatisch angehängt
+# "Zurück" wird in Untermenüs automatisch angehängt
 
 spiele = lcdlib.Menu("SPIELE", mode="page")       # Seiten-Modus: ←/→ blättern
 for i in range(1, 10):

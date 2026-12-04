@@ -35,7 +35,7 @@ def menu():
     m = lcdlib.Menu("UHR")
     m.add("STELLEN", rtc.set_with_buttons)
     m.add("AUS DEM INTERNET", internet)
-    m.add("ZURÜCK", lambda: lcdlib.EXIT)
+    m.add("Zurück", lambda: lcdlib.EXIT)
     m.run()
 
 
