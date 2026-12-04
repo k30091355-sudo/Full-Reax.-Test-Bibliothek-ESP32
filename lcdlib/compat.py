@@ -35,8 +35,10 @@ from .menus.screen import Navigator
 
 def _start(i2c=None, **settings):
     lcd = LCD(i2c, **settings)
+    lcd.nav = Navigator(lcd, state.buttons)
     state.lcd = lcd
-    state.nav = Navigator(lcd, state.buttons)
+    state.nav = lcd.nav
+    state.lcds[:] = [lcd]
     return lcd
 
 

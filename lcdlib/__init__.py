@@ -34,25 +34,101 @@ def init(cols=20, rows=4, address=0x27, sda=21, scl=22, i2c=None, **settings):
     sda, scl     ESP32-Pins
     weitere:     i2c_freq, backlight, cursor, blink, autoscroll, charset,
                  rom, overflow ("cut"/"wrap"/"error"), errors ("print"/"raise")
-    Kann mehrfach aufgerufen werden (z. B. nach Hardwarewechsel)."""
+    Kann mehrfach aufgerufen werden (z. B. nach Hardwarewechsel).
+    Gibt das LCD zurück. Weitere LCDs: add_lcd(...)."""
     from .core.lcd import LCD
-    from .menus.screen import Navigator
     settings.update(cols=cols, rows=rows, address=address, sda=sda, scl=scl)
-    state.lcd = LCD(i2c, **settings)
-    state.nav = Navigator(state.lcd, state.buttons)
-    return state.lcd
+    lcd = LCD(i2c, **settings)
+    state.lcds[:] = [lcd]
+    return _activate(lcd)
+
+
+def _activate(lcd):
+    from .menus.screen import Navigator
+    if getattr(lcd, "nav", None) is None:
+        lcd.nav = Navigator(lcd, state.buttons)     # jedes LCD hat eigene Menüs
+    state.lcd = lcd
+    state.nav = lcd.nav
+    return lcd
+
+
+def add_lcd(cols=16, rows=2, address=None, sda=None, scl=None, **settings):
+    """Ein WEITERES LCD anmelden (das erste kommt mit init()).
+
+    Ohne sda/scl hängt es am selben I²C-Bus wie das erste LCD – dann
+    braucht es eine andere Adresse (z. B. 0x26, über die Lötbrücken
+    A0–A2 am Adapter einstellbar). address=None: freie Adresse suchen.
+
+    Gibt das LCD zurück:  lcd2 = lcdlib.add_lcd(16, 2, address=0x26)
+    Schreiben:            lcd2.print_at(0, 0, "HALLO")
+    Menüs auf lcd2:       lcdlib.use(lcd2)"""
+    from .core.lcd import LCD
+    from .core.i2c import scan, hexaddr, LCD_ADDRESSES
+    first = state.require_lcd()
+    if sda is None and scl is None:
+        sda, scl = first.config.sda, first.config.scl
+    elif sda is None or scl is None:
+        raise LCDError("add_lcd(): sda und scl beide angeben (oder beide weglassen).")
+    bus = None
+    for other in state.lcds:
+        if (other.config.sda, other.config.scl) == (sda, scl):
+            bus = other.i2c
+            break
+    if bus is None:                     # neuer Bus: eigene Hardware-Nummer
+        from .core.i2c import create_i2c
+        n = len(set((o.config.sda, o.config.scl) for o in state.lcds))
+        bus = create_i2c(sda, scl, settings.get("i2c_freq", 100000), n)
+        settings.setdefault("i2c_bus", n)
+    used = [o.address for o in state.lcds if o.i2c is bus]
+    if address is None:
+        free = [a for a in scan(bus) if a in LCD_ADDRESSES and a not in used]
+        if not free:
+            raise LCDError("Kein weiteres LCD gefunden (SDA={}, SCL={}).\nSchon benutzt: {}\n"
+                           "Tipp: lcdlib.scan_i2c()".format(sda, scl, ", ".join(hexaddr(a) for a in used)))
+        address = free[0]
+    elif address in used:
+        raise LCDError("Adresse {} wird schon von einem LCD benutzt.\nZwei LCDs am selben "
+                       "Bus brauchen verschiedene Adressen\n(Lötbrücken A0-A2 am Adapter).".format(hexaddr(address)))
+    settings.update(cols=cols, rows=rows, address=address, sda=sda, scl=scl)
+    lcd = LCD(bus, **settings)
+    from .menus.screen import Navigator
+    lcd.nav = Navigator(lcd, state.buttons)
+    state.lcds.append(lcd)
+    return lcd
+
+
+def use(lcd):
+    """Ab jetzt gehen lcdlib-Befehle, Menüs, Tastaturen und Meldungen auf
+    dieses LCD. Gibt das bisher aktive LCD zurück (zum Zurückschalten).
+    Statt des LCD-Objekts geht auch die Nummer: use(1) = erstes LCD."""
+    if isinstance(lcd, int):
+        if not 1 <= lcd <= len(state.lcds):
+            raise LCDError("use({}): Es gibt {} LCD(s).".format(lcd, len(state.lcds)))
+        lcd = state.lcds[lcd - 1]
+    if lcd not in state.lcds:
+        raise LCDError("use(): Dieses LCD ist nicht angemeldet (init/add_lcd).")
+    before = state.lcd
+    _activate(lcd)
+    return before
+
+
+def get_lcds():
+    """Liste aller LCDs (erstes = init(), dann add_lcd() in Reihenfolge)."""
+    return list(state.lcds)
 
 
 def deinit(clear=True, backlight_off=False):
-    """LCD-Verbindung beenden."""
+    """Verbindung zu allen LCDs beenden."""
     if state.lcd is None:
         return
-    if clear:
-        state.lcd.clear()
-    if backlight_off:
-        state.lcd.backlight_off()
+    for lcd in state.lcds or [state.lcd]:
+        if clear:
+            lcd.clear()
+        if backlight_off:
+            lcd.backlight_off()
     state.lcd = None
     state.nav = None
+    state.lcds[:] = []
 
 
 def config(**settings):
@@ -552,6 +628,13 @@ def error(text, title="FEHLER", seconds=None):
 def confirm(question, yes="JA", no="NEIN", default=True):
     from .ui import widgets
     return widgets.confirm(question, yes, no, default)
+
+
+def info(text, button="WEITER"):
+    """Seite mit Text und nur einer Taste (z. B. „→ WEITER“ oder „→ JA“).
+    Wartet auf OK. Langer Text wird umgebrochen."""
+    from .ui import widgets
+    return widgets.info(text, button)
 
 
 def toggle(title, value=False, on="AN", off="AUS"):

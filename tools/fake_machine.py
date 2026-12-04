@@ -326,10 +326,15 @@ class RTC:
         RTC.value = tuple(t)
 
 
-def attach_lcd(cols=20, rows=4, address=0x27, pin_map=None, backlight_active_low=False):
-    """Neues emuliertes LCD am Bus anmelden und zurückgeben."""
+def attach_lcd(cols=20, rows=4, address=0x27, pin_map=None, backlight_active_low=False,
+               add=False):
+    """Neues emuliertes LCD am Bus anmelden und zurückgeben.
+    add=True: zusätzlich zu den vorhandenen Geräten (mehrere LCDs)."""
     emu = HD44780Emu(cols, rows, pin_map, backlight_active_low)
-    _I2CBase.devices = {address: emu}
+    if add:
+        _I2CBase.devices[address] = emu
+    else:
+        _I2CBase.devices = {address: emu}
     return emu
 
 

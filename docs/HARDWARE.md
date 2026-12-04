@@ -18,6 +18,10 @@ Hinweise:
 - **Kein Text sichtbar?** Am blauen Poti auf dem Adapter den Kontrast drehen.
 - Adresse unbekannt? `examples/00_i2c_scanner.py` ausführen. Üblich sind
   `0x27` (PCF8574) und `0x3F` (PCF8574A).
+- **Zwei oder mehr LCDs?** Alle dürfen an dieselben SDA/SCL-Pins, brauchen
+  aber **verschiedene Adressen**. Dafür auf einem Adapter eine der
+  Lötbrücken A0–A2 zulöten (z. B. 0x27 → 0x26), dann:
+  `lcd2 = lcdlib.add_lcd(16, 2, address=0x26)` und `lcdlib.use(lcd2)`.
 - **Wirre Zeichen oder Licht verkehrt?** Manche Adapter sind anders
   verdrahtet: `lcdlib.init(..., pin_map="ALT")`, eigene Belegung als Dict
   `pin_map={"rs": 0, "rw": 1, "en": 2, "bl": 3, "d4": 4, "d5": 5, "d6": 6, "d7": 7}`

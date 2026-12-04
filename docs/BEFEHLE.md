@@ -11,7 +11,10 @@ Tasten heißen immer `"up"`, `"down"`, `"left"`, `"right"`, `"ok"`.
 | Befehl | Aufgabe |
 |---|---|
 | `init(cols=20, rows=4, address=0x27, sda=21, scl=22, **einstellungen)` | LCD starten. `address=None` sucht automatisch. Mehrfach aufrufbar. |
-| `deinit(clear=True, backlight_off=False)` | LCD-Verbindung beenden |
+| `add_lcd(cols=16, rows=2, address=None, sda=None, scl=None, **einstellungen)` | **Weiteres LCD** anmelden, gibt es zurück: `lcd2 = lcdlib.add_lcd(16, 2, address=0x26)`. Ohne `sda`/`scl` am selben Bus wie das erste – dann braucht es eine **andere Adresse** (Lötbrücken A0–A2). `address=None` sucht eine freie |
+| `use(lcd)` | Aktives LCD wechseln (`lcd2` oder Nummer `1`, `2` …). Alle `lcdlib.`-Befehle, Menüs und Meldungen gehen danach dorthin. Gibt das vorher aktive LCD zurück |
+| `get_lcds()` | Liste aller LCDs (`[lcd1, lcd2, …]`) |
+| `deinit(clear=True, backlight_off=False)` | Verbindung zu **allen** LCDs beenden |
 | `config(**einstellungen)` | Einstellungen zur Laufzeit ändern, gibt alle Einstellungen zurück |
 | `scan_i2c(sda=21, scl=22)` | I²C-Geräte suchen und anzeigen (gibt Adressliste zurück) |
 | `get_address()` | I²C-Adresse des LCDs |
@@ -300,7 +303,8 @@ seite = lcdlib.Page("TITEL", draw=None, refresh_ms=0, show_title=True,
 | `message(text, seconds=2, title=None)` | Nachricht (verschwindet automatisch; `None` = bis Tastendruck) |
 | `alert(text, title="WARNUNG", seconds=None)` | Warnung |
 | `error(text, title="FEHLER", seconds=None)` | Fehlermeldung |
-| `confirm(frage, yes="JA", no="NEIN", default=True)` | Ja/Nein → `True`/`False` |
+| `confirm(frage, yes="JA", no="NEIN", default=True)` | Ja/Nein → `True`/`False`. `no=None`: nur ein Knopf |
+| `info(text, button="WEITER")` | Infoseite mit nur **einem** Knopf zum Fortfahren (z. B. `lcdlib.info("Bist du bereit zum Starten?", button="JA")`). Langer Text bricht um, auf kleinen LCDs mit ↑/↓ blättern. Gibt `True` zurück |
 | `toggle(titel, value=False, on="AN", off="AUS")` | Ein/Aus |
 | `selector(titel, optionen, value=None)` | Auswahl mit ←/→ |
 | `counter(titel, value, min_value, max_value, step=1, unit="", big_step=None, decimals=None)` | Zähler (↑↓ ±step, ←→ ±10×step) |
