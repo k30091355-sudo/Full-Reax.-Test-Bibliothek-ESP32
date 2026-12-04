@@ -303,8 +303,8 @@ seite = lcdlib.Page("TITEL", draw=None, refresh_ms=0, show_title=True,
 | `message(text, seconds=2, title=None)` | Nachricht (verschwindet automatisch; `None` = bis Tastendruck) |
 | `alert(text, title="WARNUNG", seconds=None)` | Warnung |
 | `error(text, title="FEHLER", seconds=None)` | Fehlermeldung |
-| `confirm(frage, yes="JA", no="NEIN", default=True)` | Ja/Nein → `True`/`False`. `no=None`: nur ein Knopf |
-| `info(text, button="WEITER")` | Infoseite mit nur **einem** Knopf zum Fortfahren (z. B. `lcdlib.info("Bist du bereit zum Starten?", button="JA")`). Langer Text bricht um, auf kleinen LCDs mit ↑/↓ blättern. Gibt `True` zurück |
+| `confirm(frage, yes="JA", no="NEIN", default=True, center=False)` | Ja/Nein → `True`/`False`. `no=None`: nur ein Knopf. `center=True`: Frage zentriert |
+| `info(text, button="WEITER", center=False)` | Infoseite mit nur **einem** Knopf zum Fortfahren (z. B. `lcdlib.info("Bist du bereit zum Starten?", button="JA")`). Langer Text bricht um, auf kleinen LCDs mit ↑/↓ blättern. `center=True`: Text und Knopf zentriert, z. B. `lcdlib.info("Deine Zeit:\n{} ms".format(zeit), center=True)`. Gibt `True` zurück |
 | `toggle(titel, value=False, on="AN", off="AUS")` | Ein/Aus |
 | `selector(titel, optionen, value=None)` | Auswahl mit ←/→ |
 | `counter(titel, value, min_value, max_value, step=1, unit="", big_step=None, decimals=None)` | Zähler (↑↓ ±step, ←→ ±10×step) |

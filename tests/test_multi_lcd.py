@@ -99,3 +99,31 @@ def test_info_16x2_scrolls(rig):
     assert lcdlib.info("Bist du bereit zum Starten der Messung?") is True
     assert "WEITER" in shots[0][1]
     assert shots[0][0] != shots[1][0]            # Text ist weitergerollt
+
+
+def test_info_zentriert_mit_variable(rig):
+    shots = []
+    zeit = 253
+    rig.keys(lambda: shots.append(rig.screen()), "ok")
+    assert lcdlib.info("Deine Zeit:\n{} ms".format(zeit), center=True) is True
+    s = shots[0]
+    assert s[0] == "    Deine Zeit:     "
+    assert s[1] == "       253 ms       "
+    assert s[2] == "      → WEITER      "
+
+
+@pytest.mark.lcd(16, 2)
+def test_info_zentriert_16x2(rig):
+    shots = []
+    rig.keys(lambda: shots.append(rig.screen()), "ok")
+    lcdlib.info("Zeit: 253 ms", center=True)
+    assert shots[0][0] == "  Zeit: 253 ms  "
+    assert shots[0][1].strip() == "→ WEITER"
+
+
+def test_confirm_zentriert(rig):
+    shots = []
+    rig.keys(lambda: shots.append(rig.screen()), "ok")
+    assert lcdlib.confirm("NOCHMAL?", center=True) is True
+    assert shots[0][0] == "      NOCHMAL?      "
+    assert shots[0][1].startswith("→ JA")
