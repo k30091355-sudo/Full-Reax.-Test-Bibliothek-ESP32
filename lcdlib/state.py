@@ -1,11 +1,13 @@
 # lcdlib/state.py
-# Gemeinsamer Zustand: das eine LCD, die eine Tastenverwaltung und der eine
-# Navigator. Alle Module greifen hierüber darauf zu.
+# Gemeinsamer Zustand: das aktive LCD (es kann mehrere geben), die eine
+# Tastenverwaltung und der Navigator des aktiven LCDs. Alle Module greifen
+# hierüber darauf zu.
 
 from .core.errors import LCDError
 from .input.buttons import Buttons
 
-lcd = None
+lcd = None              # das AKTIVE LCD (lcdlib.print_at, Menüs ... gehen hierhin)
+lcds = []               # alle LCDs: lcdlib.init(...) + lcdlib.add_lcd(...)
 buttons = Buttons()
 nav = None
 sound_event = None      # vom Modul lcdlib.sound gesetzt: f("fehler") usw.

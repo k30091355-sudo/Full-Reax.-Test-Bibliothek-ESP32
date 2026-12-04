@@ -398,3 +398,25 @@ def test_i2s_never_writes_more_than_buffer(snd, tmp_path):
         assert len(dev.data) - played <= dev.ibuf * 3 // 4 + 2048
         snd.clock.t += 10
     sound.stop()
+
+
+def test_arduino_tone_notone(snd):
+    from lcdlib import tone, noTone
+    LAUTSPRECHER = 4
+    tone(LAUTSPRECHER, 440)                      # startet Ton am Pin selbst
+    assert sound.kind() == "pwm" and PWM.sounding() == 440
+    noTone(LAUTSPRECHER)
+    assert PWM.sounding() == 0
+    t0 = snd.clock.t
+    tone(LAUTSPRECHER, 880, 300)                 # mit Dauer: wartet
+    assert snd.clock.t - t0 >= 300
+    assert PWM.sounding() == 0
+    tone(5, 660)                                 # anderer Pin: wechselt
+    assert sound._s["pins"] == (5,) and PWM.sounding() == 660
+    noTone(4)                                    # fremder Pin: bleibt an
+    assert PWM.sounding() == 660
+    lcdlib.no_tone()
+    assert PWM.sounding() == 0
+    sound.tone(440)
+    sound.noTone(5)
+    assert PWM.sounding() == 0

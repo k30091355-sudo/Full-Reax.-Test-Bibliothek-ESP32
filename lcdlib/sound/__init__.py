@@ -148,9 +148,13 @@ def tone(hz, ms=None, wait=False):
     return True
 
 
-def no_tone():
-    """Ton aus (wie noTone() bei Arduino)."""
+def no_tone(pin=None):
+    """Ton aus (wie noTone() bei Arduino). pin wird nur der Ähnlichkeit
+    wegen angenommen."""
     stop()
+
+
+noTone = no_tone
 
 
 def play(melody, tempo=120, wait=False, loop=False):

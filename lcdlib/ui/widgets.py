@@ -84,82 +84,127 @@ def error(text, title="FEHLER", seconds=None):
 
 # =============================================================== Ja/Nein
 class ConfirmScreen(Screen):
+    """Frage mit JA/NEIN – oder mit nur einer Taste (no=None), z. B.
+    "Bist du bereit?  → WEITER". Langer Text wird umgebrochen; passt er
+    nicht auf das LCD, blättern ↑/↓ (Pfeile rechts zeigen „mehr“)."""
+
     def __init__(self, question, yes="JA", no="NEIN", default=True, info=None):
         Screen.__init__(self)
         self.title = question
         self.yes = yes
         self.no = no
-        self.value = bool(default)
+        self.value = bool(default) if no is not None else True
         self.info = info or []      # zusätzliche Zeilen (z. B. Zusammenfassung)
         self.info_top = 0
+
+    def _two(self):
+        return self.no is not None
+
+    def _layout(self, lcd):
+        """"vertical": Frage oben, Tasten untereinander darunter.
+        "bottom": Tasten in der untersten Zeile, Text darüber blättert."""
+        if self.info or lcd.rows < 3:
+            return "bottom"
+        need = len(wrap(self.title, lcd.cols)) + (2 if self._two() else 1)
+        return "vertical" if need <= lcd.rows else "bottom"
+
+    def _scroll(self, lcd):
+        """(Zeilen, sichtbare Zeilen) des blätterbaren Textbereichs."""
+        cols = lcd.cols
+        if lcd.rows >= 3 and self.info:
+            return list(self.info), lcd.rows - 2        # Titel steht fest oben
+        area = lcd.rows - 1
+        lines = wrap(self.title, cols)
+        if lcd.rows < 3:
+            lines = lines + list(self.info)
+        if len(lines) > area:
+            lines = wrap(self.title, cols - 1)          # Platz für ↑/↓
+            if lcd.rows < 3:
+                lines = lines + list(self.info)
+        return lines, area
 
     def draw(self, lcd):
         r = lcd.renderer
         cols = lcd.cols
-        r.text(0, 0, truncate(self.title, cols))
-        if lcd.rows >= 4 and not self.info:
-            r.put(0, 1, ARROW_R if self.value else 0x20)
-            r.text(2, 1, self.yes)
-            r.put(0, 2, ARROW_R if not self.value else 0x20)
-            r.text(2, 2, self.no)
+        two = self._two()
+        if self._layout(lcd) == "vertical":
+            q = wrap(self.title, cols)
+            for i, line in enumerate(q):
+                r.text(0, i, line)
+            y = len(q)
+            r.put(0, y, ARROW_R if (self.value or not two) else 0x20)
+            r.text(2, y, truncate(self.yes, cols - 2))
+            if two:
+                r.put(0, y + 1, ARROW_R if not self.value else 0x20)
+                r.text(2, y + 1, truncate(self.no, cols - 2))
             return
-        # eine Zeile: "> JA    NEIN" (ganz unten)
+        # Tasten in der untersten Zeile
         y = lcd.rows - 1
-        half = cols // 2
-        r.put(0, y, ARROW_R if self.value else 0x20)
-        r.text(1, y, truncate(self.yes, half - 1))
-        r.put(half, y, ARROW_R if not self.value else 0x20)
-        r.text(half + 1, y, truncate(self.no, half - 1))
-        if not self.info:
-            return
-        if lcd.rows < 3:
-            # 2 Zeilen: oben blättert ↑/↓ durch Frage und Info-Zeilen
-            lines = [self.title] + list(self.info)
-            k = min(self.info_top, len(lines) - 1)
-            r.clear_row(0)
-            r.text(0, 0, truncate(lines[k], cols - 1))
-            r.put(cols - 1, 0, "down" if k < len(lines) - 1 else "up")
-            return
-        # Info-Zeilen dazwischen (mit ↑/↓ scrollbar, Pfeile zeigen "mehr")
-        area = lcd.rows - 2
-        more = len(self.info) > area
+        if two:
+            half = cols // 2
+            r.put(0, y, ARROW_R if self.value else 0x20)
+            r.text(1, y, truncate(self.yes, half - 1))
+            r.put(half, y, ARROW_R if not self.value else 0x20)
+            r.text(half + 1, y, truncate(self.no, half - 1))
+        else:
+            r.put(0, y, ARROW_R)
+            r.text(2, y, truncate(self.yes, cols - 2))
+        # Text darüber
+        top = 0
+        if lcd.rows >= 3 and self.info:
+            r.text(0, 0, truncate(self.title, cols))
+            top = 1
+        lines, area = self._scroll(lcd)
+        more = len(lines) > area
+        k = min(self.info_top, max(0, len(lines) - 1))
         for i in range(area):
-            j = self.info_top + i
-            if j < len(self.info):
-                r.text(0, 1 + i, truncate(self.info[j], cols - (1 if more else 0)))
+            j = k + i
+            if j < len(lines):
+                r.text(0, top + i, truncate(lines[j], cols - (1 if more else 0)))
         if more:
-            if self.info_top > 0:
-                r.put(cols - 1, 1, "up")
-            if self.info_top + area < len(self.info):
-                r.put(cols - 1, area, "down")
+            if k > 0:
+                r.put(cols - 1, top, "up")
+            if k + area < len(lines):
+                r.put(cols - 1, top + area - 1, "down")
 
     def handle(self, name, kind):
+        two = self._two()
+        lcd = self.nav.lcd if self.nav is not None else state.lcd
         if name in ("left", "right"):
-            self.value = not self.value
-            return True
+            if two:
+                self.value = not self.value
+                return True
+            return False
         if name in ("up", "down"):
-            if self.info:
-                step = -1 if name == "up" else 1
-                lcd = state.lcd
-                if lcd.rows < 3:
-                    limit = len(self.info)          # Frage + alle Info-Zeilen
-                else:
-                    limit = max(0, len(self.info) - (lcd.rows - 2))
-                top = max(0, min(self.info_top + step, limit))
-                changed = top != self.info_top
-                self.info_top = top
-                return changed
-            self.value = not self.value
-            return True
+            if self._layout(lcd) == "bottom":
+                lines, area = self._scroll(lcd)
+                limit = max(0, len(lines) - area)
+                if limit or self.info:
+                    step = -1 if name == "up" else 1
+                    top = max(0, min(self.info_top + step, limit))
+                    changed = top != self.info_top
+                    self.info_top = top
+                    return changed
+            if two:
+                self.value = not self.value
+                return True
+            return False
         if name == "ok" and kind == "press":
-            self.close(self.value)
+            self.close(self.value if two else True)
             return True
         return False
 
 
 def confirm(question, yes="JA", no="NEIN", default=True):
-    """Ja/Nein-Frage. Gibt True (ja) oder False (nein) zurück."""
+    """Ja/Nein-Frage. Gibt True (ja) oder False (nein) zurück.
+    no=None: nur eine Taste (wie info())."""
     return state.require_nav().run(ConfirmScreen(question, yes, no, default))
+
+
+def info(text, button="WEITER"):
+    """Text mit nur einer Taste, z. B. „Bist du bereit?  → WEITER“.
+    Wartet, bis OK gedrückt wird, und gibt True zurück."""
+    return state.require_nav().run(ConfirmScreen(text, button, None))
 
 
 def input_yes_no(question, default=True):
