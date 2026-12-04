@@ -559,6 +559,17 @@ umgeschaltet: **unten rechts** auf den Interpreter-Namen klicken und
 > Excel nicht offen lassen, während der Empfänger läuft – Excel sperrt die
 > Datei. Erst STOP, dann Excel öffnen.
 
+**5. Ganze Listen senden (je Liste eine Spalte)**
+Werte, die du mit `lcdlib.Liste(...)` gesammelt hast, schickt
+`lcdlib.send_lists()` auf einmal. Sie landen im Ordner `pc` in
+**`listen.csv`**: jede Liste eine Spalte, die Werte untereinander.
+```python
+zeiten = lcdlib.Liste("Reaktionszeit")
+zeiten.add(253)
+lcdlib.send_lists()        # z. B. als Menüpunkt "Daten an Excel"
+```
+Mehr dazu: [BEFEHLE.md → Listen](BEFEHLE.md#listen--dauerhaft-speichern-und-an-excel-senden).
+
 Der ESP32 kann nur **2,4-GHz-WLAN** (nicht 5 GHz).
 
 ---
@@ -777,6 +788,8 @@ from lcdlib import Screen                       # eigene Bildschirme bauen
 from lcdlib import LCDError                     # Fehler abfangen: except LCDError
 from lcdlib import EXIT                         # aus Menüs zurückgeben = beenden
 from lcdlib import PRESS, RELEASE, HOLD, REPEAT # Ereignisarten der Tasten
+from lcdlib import tone, noTone                 # Ton wie Arduino: tone(pin, Hz, ms)
+from lcdlib import Liste, send_lists            # gespeicherte Listen, an Excel senden
 
 # --- Zusatzmodule ---------------------------------------------------------
 import lcdlib.transfer as transfer              # WLAN + Senden an den PC

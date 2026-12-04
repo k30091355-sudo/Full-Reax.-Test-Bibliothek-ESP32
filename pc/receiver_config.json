@@ -4,5 +4,6 @@
   "columns": ["Datum", "Uhrzeit", "Temperatur", "Luftfeuchtigkeit", "Spannung"],
   "delimiter": ";",
   "decimal": ",",
-  "add_new_columns": false
+  "add_new_columns": false,
+  "lists_file": "listen.csv"
 }

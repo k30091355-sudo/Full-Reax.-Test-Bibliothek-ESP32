@@ -637,6 +637,31 @@ def info(text, button="WEITER"):
     return widgets.info(text, button)
 
 
+# ================================================================ Listen
+#   zeiten = lcdlib.Liste("Reaktionszeit")   gespeicherte Liste (bleibt ohne Strom)
+#   zeiten.add(253)                          Wert anhängen + speichern
+#   lcdlib.send_lists()                      alle Listen an Excel (je Liste eine Spalte)
+def Liste(name):
+    """Liste, die dauerhaft gespeichert wird (Flash oder SD-Karte).
+    Gibt es sie schon, werden die gespeicherten Werte weiterbenutzt."""
+    from .lists import Liste as _L
+    return _L(name)
+
+
+def list_names():
+    """Namen aller gespeicherten Listen."""
+    from . import lists
+    return lists.names()
+
+
+def send_lists(ip=None, port=None, lists=None, show=True):
+    """Alle Listen (oder lists=[...]) per WLAN an den PC senden.
+    In Excel (listen.csv) wird jede Liste eine Spalte. Vorher WLAN mit
+    transfer.connect(...) verbinden. Gibt True/False zurück."""
+    from . import lists as _lists
+    return _lists.send(ip, port, lists, show)
+
+
 # ================================================================ Ton (wie Arduino)
 #   LAUTSPRECHER = 4
 #   lcdlib.tone(LAUTSPRECHER, 440)        Dauerton 440 Hz

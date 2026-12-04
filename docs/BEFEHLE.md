@@ -368,6 +368,47 @@ Am PC: `python pc/receiver.py` (siehe README).
 | `sd.show_info()` | Speicherplatz am LCD |
 | `sd.input_filename(titel)` | Dateiname mit der Tastatur eingeben |
 
+### Listen – dauerhaft speichern und an Excel senden
+
+Werte sammeln, die auch nach dem Ausschalten erhalten bleiben. Ohne `sd.init()`
+im Flash des ESP32, mit `sd.init(...)` auf der SD-Karte (Ordner `listen`).
+
+```python
+import lcdlib
+from lcdlib import transfer
+
+zeiten = lcdlib.Liste("Reaktionszeit")    # gibt es die Liste schon, geht sie weiter
+zeiten.add(253)                           # wird sofort gespeichert
+
+transfer.connect("MeinWLAN", "MeinPasswort")
+transfer.configure(ip="192.168.178.50", port=5000)
+lcdlib.send_lists()                       # alle Listen an Excel
+```
+
+| Befehl | Aufgabe |
+|---|---|
+| `lcdlib.Liste(name)` | Liste öffnen bzw. neu anlegen |
+| `liste.add(wert)` | Wert hinten anhängen und speichern (auch `add([1, 2, 3])`) |
+| `liste.values()` | Alle Werte als normale Python-Liste |
+| `len(liste)` / `liste[0]` / `liste[-1]` | Anzahl / erster / letzter Wert |
+| `liste.last(n)` | Die letzten `n` Werte |
+| `liste.min()` / `liste.max()` / `liste.average()` / `liste.sum()` | Kleinster / größter Wert / Durchschnitt / Summe |
+| `for wert in liste:` | Alle Werte durchgehen (spart Speicher) |
+| `liste.clear()` / `liste.delete()` | Alle Werte löschen / Liste ganz löschen |
+| `lcdlib.list_names()` | Namen aller gespeicherten Listen |
+| `lcdlib.send_lists()` | **Alle** Listen per WLAN an den PC senden → `True`/`False`, Anzeige am LCD |
+| `lcdlib.send_lists(lists=[zeiten, "Training"])` | Nur bestimmte Listen senden |
+
+Am PC landen die Listen in **`listen.csv`** (neben `messdaten.csv`): **jede
+Liste ist eine Spalte**, der Name steht oben, die Werte darunter. Die Datei
+wird bei jedem Senden neu geschrieben und enthält immer alle gesendeten Listen.
+
+| Reaktionszeit | Training |
+|---|---|
+| 123 | 312 |
+| 7478 | 287 |
+| 734 | |
+
 ---
 
 ## 12. Umstieg von anderen Bibliotheken – `from lcdlib.compat import …`
