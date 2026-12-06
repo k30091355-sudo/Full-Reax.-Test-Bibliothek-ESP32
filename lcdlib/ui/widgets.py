@@ -663,3 +663,38 @@ def scroll_text(text, row=0, loops=1, speed_ms=300):
     while st.loops < loops:
         st.update()
         timing.sleep_ms(10)
+
+
+# =============================================================== Abspann
+def credits(lines, speed=0.7, center_text=True, loops=1, skip=True):
+    """Text von unten nach oben durchlaufen lassen (wie ein Abspann im Film).
+        lcdlib.credits(["Reax-Test", "", "Danke!"], speed=0.5)
+    lines: Liste von Zeilen oder ein Text ('\\n' = neue Zeile, zu lange
+    Zeilen werden umgebrochen). speed: Sekunden pro Zeile.
+    skip=True: ein Tastendruck bricht ab, gibt dann den Tastennamen zurück."""
+    lcd = state.require_lcd()
+    cols, rows = lcd.cols, lcd.rows
+    if isinstance(lines, str):
+        lines = [lines]
+    rows_text = []
+    for line in lines:
+        rows_text.extend(wrap(line, cols) or [""])
+    blank = [""] * rows
+    seq = blank + rows_text + blank          # von unten rein, oben raus
+    wait_ms = max(1, int(speed * 1000))
+    for _ in range(max(1, loops)):
+        for start in range(len(seq) - rows + 1):
+            r = lcd.renderer
+            for i in range(rows):
+                t = seq[start + i]
+                r.text(0, i, center(t, cols) if center_text else pad_right(t, cols))
+            lcd._flush()
+            if skip:
+                name = state.buttons.wait(None, wait_ms)
+                if name:
+                    lcd.clear()
+                    return name
+            else:
+                timing.sleep_ms(wait_ms)
+    lcd.clear()
+    return None

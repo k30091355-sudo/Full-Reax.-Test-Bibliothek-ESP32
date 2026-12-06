@@ -325,7 +325,7 @@ Liste eine mit ←/→ blätterbare Folge.
   `confirm`, `toggle`, `selector`, `counter`.
 - **Anzeigen**, die nur zeichnen: `progress` (Balken mit Teilzeichen
   `bar1–bar4`), `Loading`, `value`, `status`, `temperature`, `battery`,
-  `icon`, `Timer`, `clock`, `ScrollText` (Lauftext).
+  `icon`, `Timer`, `clock`, `ScrollText` (Lauftext), `credits` (Abspann).
 
 ---
 

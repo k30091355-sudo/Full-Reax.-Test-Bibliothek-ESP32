@@ -769,6 +769,13 @@ def scroll_text(text, row=0, loops=1, speed_ms=300):
     return widgets.scroll_text(text, row, loops, speed_ms)
 
 
+def credits(lines, speed=0.7, center=True, loops=1, skip=True):
+    """Text von unten nach oben durchlaufen lassen (Abspann).
+    speed = Sekunden pro Zeile. Taste bricht ab (skip=True)."""
+    from .ui import widgets
+    return widgets.credits(lines, speed, center, loops, skip)
+
+
 def sleep_ms(ms):
     """Warten, während Tasten weiter gelesen werden."""
     from .utils import timing

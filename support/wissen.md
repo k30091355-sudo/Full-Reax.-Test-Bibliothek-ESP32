@@ -227,3 +227,19 @@ aktivieren und den ESP32 mit der EN-Taste neu starten.
 - `SyntaxError: can't assign to expression`: In Variablennamen kein `-`,
   sondern `_` benutzen (`Platz1_1`, nicht `Platz1-1`). Links vom `=` steht
   immer die Variable, rechts die Rechnung.
+
+## Text von unten nach oben durchlaufen lassen (Abspann)
+
+```python
+lcdlib.credits([
+    "Reax-Test",
+    "",
+    "Danke fürs",
+    "Mitmachen!",
+], speed=0.7)
+```
+
+`speed` = Sekunden pro Zeile (kleiner = schneller). Eine Taste bricht ab.
+`loops=2` lässt ihn zweimal laufen, `center=False` schreibt linksbündig.
+Das LCD verschiebt ganze Zeilen, der Text springt also Zeile für Zeile.
+
