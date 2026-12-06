@@ -1,5 +1,9 @@
 # ESP32-LCD-UI – `lcdlib`
 
+> 💬 **KI-Support:** <https://cloudy-sporting-gardening-relation.trycloudflare.com>
+> – Fragen zur Bibliothek stellen. Nur erreichbar, solange der Support-PC
+> läuft; die Adresse kann sich ändern. Die KI kann Fehler machen.
+
 Eine umfangreiche **MicroPython-Bibliothek für normale I²C-Zeichen-LCDs**
 (16×2 und 20×4) am **ESP32**. Sie verbindet beides:
 
