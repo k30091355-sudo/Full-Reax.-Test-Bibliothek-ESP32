@@ -324,6 +324,7 @@ seite = lcdlib.Page("TITEL", draw=None, refresh_ms=0, show_title=True,
 | `clock(x, y, seconds=True, date=False)` | Uhrzeit anzeigen |
 | `ScrollText(text, row)` → `.update()` | Lauftext (nicht blockierend) |
 | `scroll_text(text, row, loops=1)` | Lauftext (blockierend) |
+| `credits(zeilen, speed=0.7, center=True, loops=1, skip=True)` | **Abspann:** Text läuft von unten nach oben durch. `zeilen` = Liste oder Text (`\n` = neue Zeile, lange Zeilen werden umgebrochen), `speed` = Sekunden pro Zeile, Taste bricht ab (gibt dann den Tastennamen zurück) |
 
 ---
 

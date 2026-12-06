@@ -128,6 +128,45 @@ def test_scroll_text(rig):
     lcdlib.scroll_text("KURZ", 0)
 
 
+def test_credits_laeuft_von_unten_nach_oben(rig):
+    shots = []
+    for _ in range(12):
+        rig.keys(lambda: shots.append(rig.screen()), ("wait", 400))
+    t0 = rig.clock.t
+    assert lcdlib.credits(["EINS", "ZWEI"], speed=0.5) is None
+    # 4 leer + 2 Zeilen + 4 leer = 10 Zeilen -> 7 Bilder à 500 ms
+    assert rig.clock.t - t0 >= 7 * 500
+    assert shots[0] == [" " * 20] * 4                          # erst leer
+    assert any(s[3].strip() == "EINS" for s in shots)          # kommt unten rein
+    assert any(s[0].strip() == "ZWEI" and s[1].strip() == "" for s in shots)
+    assert rig.screen() == [" " * 20] * 4                      # am Ende leer
+    assert any(s[3] == center_line("EINS") for s in shots)     # zentriert
+
+
+def center_line(t):
+    left = (20 - len(t)) // 2
+    return " " * left + t + " " * (20 - len(t) - left)
+
+
+def test_credits_taste_bricht_ab(rig):
+    rig.keys(("wait", 600), "ok")
+    t0 = rig.clock.t
+    assert lcdlib.credits(["A", "B", "C", "D", "E"], speed=1) == "ok"
+    assert rig.clock.t - t0 < 3000
+    assert rig.screen() == [" " * 20] * 4
+
+
+def test_credits_text_wird_umgebrochen(rig):
+    shots = []
+    for _ in range(12):
+        rig.keys(lambda: shots.append(rig.screen()), ("wait", 300))
+    lcdlib.credits("Danke fuers Mitmachen beim grossen Reax-Test", speed=0.3,
+                   center=False)
+    lines = {l.rstrip() for s in shots for l in s}
+    assert "Danke fuers Mitmachen" not in lines            # 21 Zeichen -> umgebrochen
+    assert "Danke fuers" in lines
+
+
 def test_widgets_on_16x2_do_not_crash():
     from tools import fake_machine
     fake_machine.reset()
