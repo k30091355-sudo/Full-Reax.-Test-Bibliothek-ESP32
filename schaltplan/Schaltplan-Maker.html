@@ -328,6 +328,25 @@ const TYPES = {
       return s;
     },
   },
+  rtcpi: {
+    title: "Uhrzeit (für Pi)", prefix: "RTC", w: 100, h: 120,
+    // kleines DS3231-Modul HW-022: Buchse mit + D C NC −
+    pins: leftPins([{ id: "VCC", label: "+", t: "vcc" }, { id: "SDA", label: "D", t: "sig", role: "sda" }, { id: "SCL", label: "C", t: "sig", role: "scl" }, { id: "NC", label: "NC", t: "sig", optional: true }, { id: "GND", label: "−", t: "mgnd" }], 20),
+    props: { chip: "DS3231" },
+    draw(p, t) {
+      let s = R(0, 0, t.w, t.h, "#fbfbfc", 2, 6);
+      s += T(64, 18, "Uhrzeit", 12, "middle", 700) + T(64, 32, "DS3231 für Pi", 9, "middle", 400, "#667085");
+      s += `<circle cx="64" cy="80" r="22" fill="#f2c94c" stroke="${INK}" stroke-width="1.5"/>`;   // Knopfzelle
+      s += pinLabels(t.pins, t.w);
+      return s;
+    },
+  },
+  junction: {
+    title: "Abzweigpunkt", prefix: "J", w: 0, h: 0,
+    // Abzweig: beliebig viele Kabel an einem Punkt
+    pins: [{ id: "J", label: "Punkt", t: "junc", x: 0, y: 0, side: null }],
+    draw() { return `<circle cx="0" cy="0" r="4.5" fill="${INK}"/>`; },
+  },
   sd: {
     title: "SD-Kartenmodul", prefix: "SD", w: 120, h: 140,
     pins: leftPins([{ id: "GND", label: "GND", t: "mgnd" }, { id: "VCC", label: "VCC", t: "vcc" }, { id: "MISO", label: "MISO", t: "sig", role: "miso" }, { id: "MOSI", label: "MOSI", t: "sig", role: "mosi" }, { id: "SCK", label: "SCK", t: "sig", role: "sck" }, { id: "CS", label: "CS", t: "sig", role: "cs" }]),
@@ -409,8 +428,9 @@ const TYPES = {
     draw() { return L(10, 0, 10, 4) + L(0, 4, 20, 4) + L(4, 9, 16, 9) + L(8, 14, 12, 14); },
   },
 };
-const PALETTE = ["esp32", "lcd", "button", "resistor", "led", "speaker", "amp", "piezo", "rtc", "sd", "gnd", "v3", "v5"];
-const SYMBOLS = ["gnd", "v3", "v5"];     // gleiche Symbole sind automatisch verbunden
+const PALETTE = ["esp32", "lcd", "button", "resistor", "led", "speaker", "amp", "piezo", "rtc", "rtcpi", "sd", "gnd", "v3", "v5", "junction"];
+const SYMBOLS = ["gnd", "v3", "v5", "junction"];   // ohne Namen; gleiche Versorgungs-Symbole sind automatisch verbunden
+const isRtc = p => p.type === "rtc" || p.type === "rtcpi";
 
 // =====================================================================
 //  Zustand
@@ -486,6 +506,7 @@ function pinWorld(p, pinId) {
   const t = typeOf(p), d = pinDef(p, pinId);
   if (!d) return null;
   const [x, y] = rot(d.x, d.y, t.w / 2, t.h / 2, p.r);
+  if (!d.side) return { x: p.x + x, y: p.y + y, dx: 0, dy: 0 };
   const [dx, dy] = rot(DIRS[d.side][0], DIRS[d.side][1], 0, 0, p.r);
   return { x: p.x + x, y: p.y + y, dx, dy };
 }
@@ -509,8 +530,19 @@ function routeAll() {
     if (!A || !B) continue;
     const S = 10;
     const A1 = { x: A.x + A.dx * S, y: A.y + A.dy * S }, B1 = { x: B.x + B.dx * S, y: B.y + B.dy * S };
-    const horiz = A.dx !== 0;
-    const mixed = horiz !== (B.dx !== 0);
+    if (w.shape === "straight") {                 // gerade Linie (auch schräg)
+      const pts = simplify([A, ...(w.pts || []), B]);
+      routes.set(w.id, { pts, handle: null, horiz: true, A, B });
+      continue;
+    }
+    if (w.pts && w.pts.length) {                  // eigene Knickpunkte
+      const pts = orthoThrough([A, A1, ...w.pts, B1, B], A.dx !== 0 || (!A.dx && !A.dy && B.dx !== 0));
+      routes.set(w.id, { pts: simplify(pts), handle: null, horiz: true, A, B });
+      continue;
+    }
+    const dirA = A.dx || A.dy ? A.dx !== 0 : null, dirB = B.dx || B.dy ? B.dx !== 0 : null;
+    const horiz = dirA != null ? dirA : dirB != null ? dirB : true;   // Verbindungspunkt: Richtung vom anderen Ende
+    const mixed = horiz !== (dirB != null ? dirB : horiz);
     let m = w.m;
     if (m == null) {
       // gleiche Richtung: Knick in der Mitte; sonst L-Form
@@ -519,7 +551,7 @@ function routeAll() {
       else {
         const da = horiz ? A.dx : A.dy, db = horiz ? B.dx : B.dy;
         const a1 = horiz ? A1.x : A1.y, b1 = horiz ? B1.x : B1.y;
-        if (da === db) base = da > 0 ? Math.max(a1, b1) : Math.min(a1, b1);   // beide gleich: außen herum
+        if (da === db && da !== 0) base = da > 0 ? Math.max(a1, b1) : Math.min(a1, b1);   // beide gleich: außen herum
         else base = snap((a1 + b1) / 2);
       }
       const lo = horiz ? Math.min(A1.y, B1.y) : Math.min(A1.x, B1.x);
@@ -539,6 +571,20 @@ function routeAll() {
     routes.set(w.id, { pts, handle, horiz, A, B });
   }
   return routes;
+}
+// Punkte rechtwinklig verbinden. Nach einem senkrechten Stück geht es
+// waagrecht weiter und umgekehrt; schräge Stücke bekommen eine Ecke.
+function orthoThrough(list, horizFirst) {
+  const out = [list[0]];
+  let h = horizFirst;
+  for (let i = 1; i < list.length; i++) {
+    const a = out[out.length - 1], b = list[i];
+    if (a.x === b.x && a.y === b.y) continue;
+    if (a.x !== b.x && a.y !== b.y) out.push(h ? { x: b.x, y: a.y } : { x: a.x, y: b.y });
+    else h = a.x === b.x;
+    out.push(b);
+  }
+  return out;
 }
 function simplify(pts) {
   const out = [];
@@ -651,6 +697,7 @@ function render() {
     const isSel = sel && sel.kind === "part" && sel.id === p.id;
     let inner = "";
     for (const q of t.pins) {        // Beinchen
+      if (!q.side) continue;
       const [dx, dy] = DIRS[q.side];
       inner += L(q.x, q.y, q.x - dx * PIN_LEN, q.y - dy * PIN_LEN, 2);
     }
@@ -687,8 +734,21 @@ function render() {
   // Griffe / Gummiband
   let top = "";
   if (sel && sel.kind === "wire" && routes.get(sel.id)) {
-    const h = routes.get(sel.id).handle;
-    top += `<circle data-handle="${sel.id}" cx="${h.x}" cy="${h.y}" r="7" fill="#fff" stroke="#1e6fd9" stroke-width="2.5" style="cursor:${routes.get(sel.id).horiz ? "ew-resize" : "ns-resize"}"/>`;
+    const rt = routes.get(sel.id), sw = wireById(sel.id);
+    // Mittelstück verschieben (nur ohne eigene Knickpunkte)
+    if (rt.handle) top += `<circle data-handle="${sel.id}" cx="${rt.handle.x}" cy="${rt.handle.y}" r="7" fill="#fff" stroke="#1e6fd9" stroke-width="2.5" style="cursor:${rt.horiz ? "ew-resize" : "ns-resize"}"><title>Ziehen = Verlauf ändern</title></circle>`;
+    // eigene Knickpunkte: ziehen = verschieben, Doppelklick = entfernen
+    (sw.pts || []).forEach((q, i) => {
+      top += `<rect data-bend="${sel.id}|${i}" x="${q.x - 6}" y="${q.y - 6}" width="12" height="12" rx="2" fill="#fff" stroke="#1e6fd9" stroke-width="2.5" style="cursor:move"><title>Knickpunkt – ziehen = verschieben, Doppelklick = entfernen</title></rect>`;
+    });
+    // Kabelenden: ziehen = auf einen anderen Pin umstecken
+    for (const [end, P] of [["a", rt.A], ["b", rt.B]]) {
+      top += `<circle data-end="${sel.id}|${end}" cx="${P.x}" cy="${P.y}" r="7" fill="#1e6fd9" fill-opacity=".25" stroke="#1e6fd9" stroke-width="2" style="cursor:grab"><title>Ende ziehen = an einen anderen Pin stecken</title></circle>`;
+    }
+  }
+  if (drag && drag.kind === "end") {
+    const other = drag.end === "a" ? lastRoutes.get(drag.wire.id).B : lastRoutes.get(drag.wire.id).A;
+    top += `<line x1="${other.x}" y1="${other.y}" x2="${mouse.x}" y2="${mouse.y}" stroke="#ff8f00" stroke-width="2" stroke-dasharray="6 4" pointer-events="none"/>`;
   }
   if (pending) {
     const pp = partById(pending.p);
@@ -707,9 +767,10 @@ function setStatus() {
   let s;
   if (pending) {
     const p = partById(pending.p);
-    s = `Kabel von <b>${esc(p.name)} ${esc(pinDef(p, pending.pin).label)}</b> – jetzt auf den zweiten Pin klicken (Esc = abbrechen)`;
-  } else if (sel && sel.kind === "part") s = `${esc(partById(sel.id).name)} ausgewählt – ziehen zum Verschieben, R = drehen, Entf = löschen`;
-  else if (sel && sel.kind === "wire") s = "Kabel ausgewählt – runden Griff ziehen = Verlauf ändern, Entf = löschen";
+    s = `Kabel von <b>${esc(p.name)} ${esc(pinDef(p, pending.pin).label)}</b> – jetzt auf einen Pin klicken oder auf ein Kabel (= Abzweig). Esc = abbrechen`;
+  } else if (sel && sel.kind === "part" && partById(sel.id).type === "junction") s = "Abzweigpunkt ausgewählt – ziehen = verschieben, nochmal klicken = Kabel von hier ziehen, Entf = löschen";
+  else if (sel && sel.kind === "part") s = `${esc(partById(sel.id).name)} ausgewählt – ziehen zum Verschieben, R = drehen, Entf = löschen`;
+  else if (sel && sel.kind === "wire") s = "Kabel ausgewählt – Enden ziehen = umstecken, Doppelklick aufs Kabel = Knickpunkt, Griff ziehen = Verlauf, Entf = löschen";
   else if (!doc.parts.length) s = "Bauteil links anklicken, um anzufangen – oder oben „Beispiel: Reax-Test“.";
   else s = "Pin ○ anklicken, um ein Kabel zu ziehen. Mausrad = Zoom, leere Fläche ziehen = verschieben.";
   $("#status").innerHTML = s;
@@ -729,10 +790,29 @@ svg.addEventListener("pointerdown", ev => {
   mouse = w;
   const pinEl = ev.target.closest("[data-pin]");
   const handleEl = ev.target.closest("[data-handle]");
+  const endEl = ev.target.closest("[data-end]");
+  const bendEl = ev.target.closest("[data-bend]");
   const partEl = ev.target.closest("[data-part]");
   const wireEl = ev.target.closest("[data-wire]");
   svg.setPointerCapture(ev.pointerId);
 
+  if (endEl) {                      // Kabelende umstecken
+    const [wid, end] = endEl.dataset.end.split("|");
+    drag = { kind: "end", wire: wireById(wid), end };
+    render();
+    return;
+  }
+  if (bendEl) {                     // Knickpunkt verschieben
+    const [wid, i] = bendEl.dataset.bend.split("|");
+    drag = { kind: "bend", wire: wireById(wid), i: +i, before: snapshot(), moved: false };
+    return;
+  }
+  if (pinEl && !pending && partById(pinEl.dataset.pin.split("|")[0]).type === "junction") {
+    // Verbindungspunkt: ziehen = verschieben, klicken = Kabel anfangen
+    const p = partById(pinEl.dataset.pin.split("|")[0]);
+    drag = { kind: "jpin", part: p, sx: w.x, sy: w.y, ox: w.x - p.x, oy: w.y - p.y, before: snapshot(), moved: false };
+    return;
+  }
   if (pinEl) {
     const [p, pin] = pinEl.dataset.pin.split("|");
     if (!pending) { pending = { p, pin }; sel = null; render(); refreshSide(); }
@@ -754,7 +834,7 @@ svg.addEventListener("pointerdown", ev => {
     drag = { kind: "handle", wire: wr, before: snapshot(), moved: false, horiz: lastRoutes.get(wr.id).horiz };
     return;
   }
-  if (pending) { pending = null; render(); }
+  if (pending && !wireEl) { pending = null; render(); }
   if (partEl) {
     const p = partById(partEl.dataset.part);
     sel = { kind: "part", id: p.id };
@@ -762,6 +842,16 @@ svg.addEventListener("pointerdown", ev => {
     doc.parts = doc.parts.filter(q => q !== p).concat(p);
     drag = { kind: "part", part: p, ox: w.x - p.x, oy: w.y - p.y, before: snapshot(), moved: false };
     render(); refreshSide();
+    return;
+  }
+  if (wireEl && pending) {          // Kabel endet auf einem Kabel = Abzweig
+    commit();
+    const j = branchWire(wireById(wireEl.dataset.wire), w);
+    const nw = addWire(pending, { p: j.id, pin: "J" });
+    pending = null;
+    sel = nw ? { kind: "wire", id: nw.id } : null;
+    drag = null;
+    changed();
     return;
   }
   if (wireEl) {
@@ -788,10 +878,43 @@ svg.addEventListener("pointermove", ev => {
   } else if (drag.kind === "handle") {
     const v = snap(drag.horiz ? w.x : w.y);
     if (v !== drag.wire.m) { drag.wire.m = v; drag.moved = true; render(); }
-  }
+  } else if (drag.kind === "bend") {
+    const q = { x: snap(w.x), y: snap(w.y) }, old = drag.wire.pts[drag.i];
+    if (q.x !== old.x || q.y !== old.y) { drag.wire.pts[drag.i] = q; drag.moved = true; render(); }
+  } else if (drag.kind === "jpin") {
+    if (!drag.moved && Math.hypot(w.x - drag.sx, w.y - drag.sy) * view.s < 5) return;
+    const nx = snap(w.x - drag.ox), ny = snap(w.y - drag.oy);
+    drag.moved = true;
+    if (nx !== drag.part.x || ny !== drag.part.y) { drag.part.x = nx; drag.part.y = ny; render(); }
+  } else if (drag.kind === "end") render();
 });
-function endDrag() {
-  if (drag && (drag.kind === "part" || drag.kind === "handle") && drag.moved) {
+function endDrag(ev) {
+  if (drag && drag.kind === "end" && ev && ev.type === "pointerup") {
+    const wr = drag.wire, end = drag.end, other = end === "a" ? wr.b : wr.a;
+    const hit = document.elementFromPoint(ev.clientX, ev.clientY);
+    const pinEl = hit && hit.closest("[data-pin]");
+    const wireEl = hit && hit.closest("[data-wire]");
+    const before = snapshot();
+    let target = null;
+    if (pinEl) { const [p, pin] = pinEl.dataset.pin.split("|"); target = { p, pin }; }
+    else if (wireEl && wireEl.dataset.wire !== wr.id) target = { p: branchWire(wireById(wireEl.dataset.wire), mouse).id, pin: "J" };
+    if (target && !same(target, other) && !same(target, wr[end])) {
+      wr[end] = target; wr.m = null; wr.pts = null;
+      undo.push(before); if (undo.length > 80) undo.shift(); redo = [];
+    } else if (target && !pinEl) restore(before);
+    drag = null;
+    changed();
+    return;
+  }
+  if (drag && drag.kind === "end") { drag = null; render(); return; }
+  if (drag && drag.kind === "jpin" && !drag.moved) {
+    // 1. Klick: Verbindungspunkt auswählen, 2. Klick: Kabel von hier ziehen
+    if (sel && sel.kind === "part" && sel.id === drag.part.id) { pending = { p: drag.part.id, pin: "J" }; sel = null; }
+    else sel = { kind: "part", id: drag.part.id };
+    drag = null; render(); refreshSide();
+    return;
+  }
+  if (drag && ["part", "handle", "bend", "jpin"].includes(drag.kind) && drag.moved) {
     undo.push(drag.before); if (undo.length > 80) undo.shift(); redo = [];
     changed();
   }
@@ -800,8 +923,65 @@ function endDrag() {
 svg.addEventListener("pointerup", endDrag);
 svg.addEventListener("pointercancel", endDrag);
 svg.addEventListener("dblclick", ev => {
-  if (ev.target.closest("[data-part]")) { showTab("props"); const i = $("#f-name"); if (i) { i.focus(); i.select(); } }
+  // Der erste Klick zeichnet neu – darum das Element unter dem Zeiger nehmen
+  const tgt = document.elementFromPoint(ev.clientX, ev.clientY) || ev.target;
+  const bendEl = tgt.closest("[data-bend]");
+  if (bendEl) {                     // Knickpunkt entfernen
+    const [wid, i] = bendEl.dataset.bend.split("|");
+    const wr = wireById(wid);
+    commit(); wr.pts.splice(+i, 1); if (!wr.pts.length) wr.pts = null;
+    changed();
+    return;
+  }
+  const wireEl = tgt.closest("[data-wire], [data-handle]");
+  if (wireEl) {                     // Knickpunkt hinzufügen
+    const wr = wireById(wireEl.dataset.wire || wireEl.dataset.handle);
+    commit(); addBend(wr, toWorld(ev));
+    sel = { kind: "wire", id: wr.id };
+    changed();
+    return;
+  }
+  if (tgt.closest("[data-part]")) { showTab("props"); const i = $("#f-name"); if (i) { i.focus(); i.select(); } }
 });
+
+// nächster Punkt auf einem Kabelverlauf
+function nearestOnRoute(pts, P) {
+  let best = null;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i], b = pts[i + 1];
+    const dx = b.x - a.x, dy = b.y - a.y, len = dx * dx + dy * dy;
+    const t = len ? Math.max(0, Math.min(1, ((P.x - a.x) * dx + (P.y - a.y) * dy) / len)) : 0;
+    const q = { x: a.x + t * dx, y: a.y + t * dy };
+    const d = Math.hypot(q.x - P.x, q.y - P.y);
+    if (!best || d < best.d) best = { ...q, d, i };
+  }
+  return best;
+}
+// Kabel an Punkt P teilen: Verbindungspunkt einfügen, gibt ihn zurück
+function branchWire(wr, P) {
+  const rt = lastRoutes.get(wr.id);
+  const q = rt ? nearestOnRoute(rt.pts, P) : P;
+  const j = addPart("junction", q.x, q.y);
+  const b = wr.b;
+  wr.b = { p: j.id, pin: "J" }; wr.m = null; wr.pts = null;
+  addWire({ p: j.id, pin: "J" }, b, { color: wr.color, shape: wr.shape });
+  return j;
+}
+// Knickpunkt an der passenden Stelle in die Liste einfügen
+function addBend(wr, P) {
+  const q = { x: snap(P.x), y: snap(P.y) };
+  const rt = lastRoutes.get(wr.id);
+  const list = [rt.A, ...(wr.pts || []), rt.B];
+  let bi = 1, bestCost = Infinity;
+  for (let i = 1; i < list.length; i++) {
+    const a = list[i - 1], b = list[i];
+    const cost = Math.hypot(a.x - q.x, a.y - q.y) + Math.hypot(b.x - q.x, b.y - q.y) - Math.hypot(a.x - b.x, a.y - b.y);
+    if (cost < bestCost) { bestCost = cost; bi = i; }
+  }
+  wr.pts = (wr.pts || []).slice();
+  wr.pts.splice(bi - 1, 0, q);
+  wr.m = null;
+}
 svg.addEventListener("wheel", ev => {
   ev.preventDefault();
   zoomAt(ev.deltaY < 0 ? 1.15 : 1 / 1.15, ev.clientX, ev.clientY);
@@ -871,8 +1051,15 @@ function deleteSel() {
   if (!sel) return;
   commit();
   if (sel.kind === "part") {
-    doc.parts = doc.parts.filter(p => p.id !== sel.id);
-    doc.wires = doc.wires.filter(w => w.a.p !== sel.id && w.b.p !== sel.id);
+    const id = sel.id, p = partById(id);
+    const touching = doc.wires.filter(w => w.a.p === id || w.b.p === id);
+    doc.parts = doc.parts.filter(p => p.id !== id);
+    doc.wires = doc.wires.filter(w => w.a.p !== id && w.b.p !== id);
+    // Verbindungspunkt mit genau zwei Kabeln: die beiden Kabel wieder zu einem machen
+    if (p.type === "junction" && touching.length === 2) {
+      const ends = touching.map(w => (w.a.p === id ? w.b : w.a));
+      addWire(ends[0], ends[1], { color: touching[0].color, shape: touching[0].shape });
+    }
   } else doc.wires = doc.wires.filter(w => w.id !== sel.id);
   sel = null;
   changed();
@@ -931,6 +1118,9 @@ function renderProps() {
         <li>Links ein Bauteil anklicken – es erscheint in der Mitte.</li>
         <li>Bauteil mit der Maus an die richtige Stelle ziehen.</li>
         <li>Auf einen <b>Pin ○</b> klicken, dann auf den Pin am ESP32 → Kabel.</li>
+        <li><b>Abzweig:</b> beim Kabelziehen auf ein anderes Kabel klicken – es entsteht ein Abzweigpunkt ●.</li>
+        <li><b>Umstecken:</b> Kabel anklicken, dann ein Ende auf einen anderen Pin ziehen.</li>
+        <li><b>Knickpunkt:</b> Doppelklick aufs Kabel; Punkt ziehen = Verlauf ändern.</li>
         <li>Unter <b>Prüfen</b> stehen Fehler (z. B. LED ohne Widerstand).</li>
         <li>Unter <b>Code</b> steht der passende lcdlib-Code zum Kopieren.</li>
       </ol>
@@ -946,13 +1136,41 @@ function renderProps() {
   if (sel.kind === "wire") {
     const w = wireById(sel.id);
     const a = partById(w.a.p), b = partById(w.b.p);
+    const endField = (id, part, end) => {
+      const pins = typeOf(part).pins;
+      if (pins.length < 2) return `<div class="field"><label>${id === "f-enda" ? "Anfang" : "Ende"}</label><div>${esc(part.name)} ${esc(pinDef(part, end.pin).label)}</div></div>`;
+      return `<div class="field"><label for="${id}">${id === "f-enda" ? "Anfang" : "Ende"}: ${esc(part.name)}</label><select id="${id}">${opt(pins.map(q => [q.id, q.label]), end.pin)}</select></div>`;
+    };
     el.innerHTML = `<h2>Kabel</h2>
-      <p>${esc(a.name)} <b>${esc(pinDef(a, w.a.pin).label)}</b> ↔ ${esc(b.name)} <b>${esc(pinDef(b, w.b.pin).label)}</b></p>
+      ${endField("f-enda", a, w.a)}
+      ${endField("f-endb", b, w.b)}
+      <p class="pal-hint">Pin wechseln: hier auswählen – oder das Ende im Plan auf einen anderen Pin ziehen.</p>
+      <div class="field"><label for="f-shape">Form</label><select id="f-shape">${opt([["", "Rechtwinklig"], ["straight", "Gerade (auch schräg)"]], w.shape || "")}</select></div>
       <div class="field"><label for="f-color">Farbe</label><select id="f-color">${opt(WIRE_COLORS, w.color || "")}</select></div>
-      <p class="pal-hint">Automatisch: GND schwarz, 3V3/5V rot, Signale blau.</p>
-      <div class="row"><button id="f-reroute">Verlauf zurücksetzen</button><button id="f-del" class="danger">Kabel löschen</button></div>`;
+      <p class="pal-hint">Automatisch: GND schwarz, 3V3/5V rot, Signale blau.<br>
+        <b>Doppelklick</b> aufs Kabel = Knickpunkt hinzufügen, Doppelklick auf einen Knickpunkt = entfernen.</p>
+      <div class="row"><button id="f-branch">Abzweig hinzufügen</button><button id="f-reroute">Verlauf zurücksetzen</button></div>
+      <div class="row"><button id="f-del" class="danger">Kabel löschen</button></div>`;
+    const setEnd = (end, pin) => {
+      const other = end === "a" ? w.b : w.a, next = { p: w[end].p, pin };
+      if (same(next, other)) return;
+      commit(); w[end] = next; w.m = null; changed();
+    };
+    if ($("#f-enda")) $("#f-enda").onchange = e => setEnd("a", e.target.value);
+    if ($("#f-endb")) $("#f-endb").onchange = e => setEnd("b", e.target.value);
+    $("#f-shape").onchange = e => { commit(); w.shape = e.target.value; changed(); };
     $("#f-color").onchange = e => { commit(); w.color = e.target.value; changed(); };
-    $("#f-reroute").onclick = () => { commit(); w.m = null; changed(); };
+    $("#f-reroute").onclick = () => { commit(); w.m = null; w.pts = null; changed(); };
+    $("#f-branch").onclick = () => {
+      // Verbindungspunkt in der Mitte des Kabels, von dort ein neues Kabel ziehen
+      const rt = lastRoutes.get(w.id);
+      const mid = rt.pts[Math.floor(rt.pts.length / 2)];
+      const prev = rt.pts[Math.floor(rt.pts.length / 2) - 1] || mid;
+      commit();
+      const j = branchWire(w, { x: (mid.x + prev.x) / 2, y: (mid.y + prev.y) / 2 });
+      pending = { p: j.id, pin: "J" }; sel = null;
+      changed();
+    };
     $("#f-del").onclick = deleteSel;
     return;
   }
@@ -968,6 +1186,7 @@ function renderProps() {
       <p class="pal-hint">Normal: ein Pin an einen GPIO, der andere an GND.</p>`;
   if (p.type === "lcd") h += `<div class="field"><label for="f-size">Größe</label><select id="f-size">${opt([["16x2", "16 × 2"], ["20x4", "20 × 4"]], p.props.size)}</select></div>
       <div class="field"><label for="f-addr">I²C-Adresse</label><select id="f-addr">${opt([["0x27", "0x27 (PCF8574)"], ["0x3F", "0x3F (PCF8574A)"]], p.props.addr)}</select></div>`;
+  if (p.type === "rtcpi") h += `<p class="pal-hint">Kleines DS3231-Modul (HW-022): <b>+</b> = 3V3, <b>D</b> = SDA (GPIO 21), <b>C</b> = SCL (GPIO 22), <b>NC</b> frei lassen, <b>−</b> = GND. Hängt an denselben Leitungen wie das LCD.</p>`;
   if (p.type === "rtc") h += `<div class="field"><label for="f-chip">Chip</label><select id="f-chip">${opt([["DS3231", "DS3231 (empfohlen)"], ["DS1307", "DS1307"], ["PCF8563", "PCF8563"]], p.props.chip)}</select></div>
       <p class="pal-hint">Hängt an denselben zwei Leitungen (SDA/SCL) wie das LCD.</p>`;
   if (p.type === "speaker") h += `<p class="msg warn">Nie direkt an einen GPIO! Immer über einen Verstärker (z. B. MAX98357A) oder Transistor.</p>`;
@@ -1127,7 +1346,7 @@ function checks() {
   for (const [num, users] of gpioUses) {
     const kinds = new Set(users.map(m => m.part.type));
     const onlyInput = [34, 35, 36, 39].includes(num);
-    const needsOut = users.some(m => ["led", "piezo", "amp", "sd", "lcd", "rtc", "speaker"].includes(m.part.type));
+    const needsOut = users.some(m => ["led", "piezo", "amp", "sd", "lcd", "rtc", "rtcpi", "speaker"].includes(m.part.type));
     if (onlyInput && needsOut) add("err", `${G(num)} kann nur lesen (Eingang). ${users.filter(m => m.part.type !== "resistor").map(m => m.part.name).join(", ")} braucht einen Ausgang – anderen GPIO nehmen.`);
     else if (onlyInput && kinds.has("button")) add("warn", `${G(num)} hat keinen eingebauten Pull-up: zusätzlich 10 kΩ von ${G(num)} nach 3V3 einbauen.`);
     if (num === 1 || num === 3) add("warn", `${G(num)} ist die USB-Verbindung zum PC (${num === 1 ? "TX" : "RX"}). Besser einen anderen GPIO nehmen.`);
@@ -1139,7 +1358,7 @@ function checks() {
     const t = typeOf(p);
     const nl = pin => netOf.get(key(p.id, pin)) || [];
     const connected = pin => nl(pin).length > 1;
-    if (["lcd", "rtc", "sd", "amp"].includes(p.type)) {
+    if (["lcd", "rtc", "rtcpi", "sd", "amp"].includes(p.type)) {
       for (const q of t.pins) {
         if (q.optional || q.t === "spk") continue;
         if (!connected(q.id)) { add("warn", `${p.name}: ${q.label} ist nicht angeschlossen.`); continue; }
@@ -1246,7 +1465,7 @@ function makeCode() {
     lines.push(`lcdlib.buttons(${btn.map(([n, g]) => `${n}=${g}`).join(", ")}${pull ? `, pull="${pull}"` : ""})`);
   }
   // Uhrzeitmodul
-  const rtc = doc.parts.find(p => p.type === "rtc");
+  const rtc = doc.parts.find(isRtc);
   if (rtc) {
     const sda = gp(rtc, "SDA"), scl = gp(rtc, "SCL");
     const chip = rtc.props.chip && rtc.props.chip !== "DS3231" ? `chip="${rtc.props.chip}"` : "";
@@ -1444,9 +1663,9 @@ $("#z-fit").onclick = fit;
     const b = document.createElement("button");
     b.className = "pal-item";
     b.title = t.title + " einfügen";
-    const pv = { esp32: [0, 0, 120, 320], lcd: [-20, 0, 240, 100] }[type];
+    const pv = { esp32: [0, 0, 120, 320], lcd: [-20, 0, 240, 100], junction: [-14, -10, 28, 20] }[type];
     const fake = { id: "x", type, r: 0, props: { ...(t.props || {}) } };
-    let inner = t.pins.map(q => L(q.x, q.y, q.x - DIRS[q.side][0] * PIN_LEN, q.y - DIRS[q.side][1] * PIN_LEN)).join("") + t.draw(fake, t);
+    let inner = t.pins.filter(q => q.side).map(q => L(q.x, q.y, q.x - DIRS[q.side][0] * PIN_LEN, q.y - DIRS[q.side][1] * PIN_LEN)).join("") + t.draw(fake, t);
     inner = inner.replace(/<text[^>]*>[^<]*<\/text>/g, "");       // Vorschau ohne Schrift
     const vb = pv || (() => { const bx = partBox({ ...fake, x: 0, y: 0 }); return [bx.x1 - 2, Math.min(bx.y1, -8) - 2, bx.x2 - bx.x1 + 4, Math.max(bx.y2, t.h + 2) - Math.min(bx.y1, -8) + 4]; })();
     b.innerHTML = `<svg width="38" height="28" viewBox="${vb.join(" ")}" preserveAspectRatio="xMidYMid meet">${inner}</svg><span>${esc(t.title)}</span>`;
