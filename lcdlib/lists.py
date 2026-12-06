@@ -12,6 +12,7 @@
 # Jede Liste ist eine Textdatei: 1. Zeile = Name, danach ein Wert pro Zeile.
 
 import os
+import sys
 
 from .core.errors import report
 
@@ -24,12 +25,11 @@ def folder():
     """Ordner, in dem die Listen liegen."""
     if _cfg["folder"]:
         return _cfg["folder"]
-    try:
-        from .sd import manager
-        if manager.state["mounted"]:
-            return manager.path(FOLDER)
-    except ImportError:
-        pass
+    # Nur nachsehen, ob das SD-Modul schon geladen ist (sd.init wurde
+    # aufgerufen) – nicht selbst importieren, das würde unnötig RAM kosten.
+    manager = sys.modules.get(__name__.rsplit(".", 1)[0] + ".sd.manager")
+    if manager is not None and manager.state["mounted"]:
+        return manager.path(FOLDER)
     return "/" + FOLDER
 
 

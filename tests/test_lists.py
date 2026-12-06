@@ -109,3 +109,25 @@ def test_gleicher_dateiname_und_nach_delete(folder):
     a.add(5)                                   # nach delete() weiter benutzbar
     assert lcdlib.Liste("Zeit 1").values() == [5]
     assert sorted(lcdlib.list_names()) == ["Zeit 1", "Zeit_1"]
+
+
+def test_listen_laden_sd_modul_nicht(monkeypatch):
+    # Listen ohne SD-Karte dürfen den SD-Teil nicht mitladen (spart RAM).
+    import sys
+    for name in [m for m in sys.modules if m.startswith("lcdlib.sd")]:
+        monkeypatch.delitem(sys.modules, name)
+    assert L.folder() == "/listen"
+    assert not [m for m in sys.modules if m.startswith("lcdlib.sd")]
+
+
+def test_listen_auf_sd_karte(tmp_path):
+    from lcdlib import sd
+    sd.deinit()
+    sd.init(folder=str(tmp_path / "sd"))
+    try:
+        assert L.folder() == sd.path("listen")
+        z = lcdlib.Liste("Zeiten")
+        z.add(5)
+        assert os.path.exists(str(tmp_path / "sd" / "listen" / "Zeiten.txt"))
+    finally:
+        sd.deinit()
