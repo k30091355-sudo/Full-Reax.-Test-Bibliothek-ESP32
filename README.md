@@ -286,6 +286,19 @@ Verkabelung: [docs/HARDWARE.md](docs/HARDWARE.md#ton-lautsprecher) –
 
 ---
 
+## KI-Support (lokal mit Ollama)
+
+Eine Chat-Webseite, die Fragen zur Bibliothek beantwortet – mit einer KI, die
+auf dem eigenen PC läuft (kostenlos, ohne Konto). Die KI bekommt zu jeder
+Frage die passenden Stellen aus dieser Doku mit.
+
+```
+ollama pull gemma3:4b
+python support/server.py        # dann http://localhost:8080 öffnen
+```
+
+Einrichtung Schritt für Schritt: [`support/README.md`](support/README.md).
+
 ## Umstieg von anderen LCD-Bibliotheken
 
 Vorhandener Code läuft weiter – nur der Import ändert sich:
@@ -350,6 +363,7 @@ lcdlib/
 ├── rtc/               calendar, chips (DS3231/DS1307/PCF8563), ui (Uhr stellen)
 └── sound/             notes (Melodien), player (PWM/I2S), wav
 pc/                    receiver.py, receiver_config.json, send_test.py
+support/               KI-Support-Webseite (server.py, index.html, wissen.md)
 examples/              Beispielprogramme
 docs/                  ANLEITUNG, ANLEITUNG_CMD, SKIZZEN, BEFEHLE, HARDWARE, CODE, VERGLEICH
 tests/                 automatische Tests (pytest) mit LCD-Emulator
