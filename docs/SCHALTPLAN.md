@@ -27,7 +27,9 @@ Es wird nichts installiert und kein Internet gebraucht.
 | Verstärker MAX98357A | LRC, BCLK, DIN, GAIN, SD, GND, VIN, Ausgang + / − |
 | Piezo-Summer | + und − |
 | Uhrzeitmodul (DS3231, DS1307, PCF8563) | GND, VCC, SDA, SCL, SQW |
+| Uhrzeit (für Pi) – kleines DS3231-Modul (z. B. HW-022) | + → 3V3, D → GPIO21, C → GPIO22, NC frei lassen, − → GND |
 | SD-Kartenmodul | GND, VCC, MISO, MOSI, SCK, CS |
+| Abzweigpunkt ● | ein Punkt, an dem beliebig viele Kabel zusammenkommen |
 | Masse (GND), 3,3 V, 5 V | Symbole – alle gleichen Symbole sind automatisch verbunden, auch mit dem passenden ESP32-Pin |
 
 ## Bedienung
@@ -37,6 +39,18 @@ Es wird nichts installiert und kein Internet gebraucht.
 - **Kabel:** auf einen Pin ○ klicken, dann auf einen zweiten Pin.
   `Esc` bricht ab.
 - **Kabelverlauf ändern:** Kabel anklicken und den runden Griff ziehen.
+- **Abzweig (Verzweigung):** beim Kabelziehen statt auf einen Pin auf ein
+  anderes Kabel klicken – dort entsteht ein Abzweigpunkt ●. Oder Kabel
+  anklicken → rechts **„Abzweig hinzufügen“**. Einen Abzweigpunkt anklicken
+  und nochmal klicken = weiteres Kabel von dort ziehen; ziehen = verschieben.
+  Wird ein Abzweigpunkt mit genau zwei Kabeln gelöscht, werden sie wieder
+  ein Kabel.
+- **Umstecken:** Kabel anklicken und ein Ende (blauer Kreis) auf einen
+  anderen Pin ziehen – oder rechts bei *Anfang*/*Ende* den Pin auswählen.
+- **Knickpunkte:** Doppelklick aufs Kabel setzt einen Knickpunkt ■, den man
+  frei ziehen kann. Doppelklick auf den Knickpunkt entfernt ihn.
+- **Form:** rechts *Rechtwinklig* oder *Gerade* (schräge Linie).
+  **„Verlauf zurücksetzen“** entfernt alle Knickpunkte.
 - **Eigenschaften** (rechts): Name, Widerstandswert, LED-Farbe,
   Tasten-Funktion (HOCH, RUNTER, LINKS, RECHTS, OK), LCD-Größe und
   -Adresse, Chip des Uhrzeitmoduls, Kabelfarbe.
