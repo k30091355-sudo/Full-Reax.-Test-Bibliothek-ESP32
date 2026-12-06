@@ -23,8 +23,9 @@ kommt.
    ```
    Das lädt ca. 3 GB herunter. Danach kurz testen: `ollama run gemma3:4b`,
    eine Frage stellen, mit `/bye` beenden.
-3. **Python** muss installiert sein (ist es, wenn du `pc\receiver.py` schon
-   benutzt hast). Zusatzpakete braucht es nicht.
+3. **Python:** `start_support.bat` benutzt automatisch das Python, das in
+   **Thonny** eingebaut ist. Ein extra Python ist nicht nötig, Zusatzpakete
+   auch nicht.
 
 ### Welches Modell?
 
