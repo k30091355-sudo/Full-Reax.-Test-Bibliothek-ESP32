@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lcdlib Support</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1d2330; --muted: #667085;
+    --line: #e3e6eb; --accent: #2f6fed; --accent-text: #ffffff;
+    --user: #e8f0fe; --code-bg: #0f1724; --code-text: #e6edf3; --err: #b42318;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b; --card: #1b2029; --text: #e6e9ef; --muted: #98a2b3;
+      --line: #2b3240; --accent: #5b8cff; --accent-text: #0b1020;
+      --user: #23304a; --code-bg: #0b0f16; --code-text: #e6edf3; --err: #f97066;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex; flex-direction: column;
+  }
+  header {
+    padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--card);
+    display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
+  }
+  header h1 { font-size: 18px; margin: 0; }
+  header span { color: var(--muted); font-size: 13px; }
+  #chat { flex: 1; overflow-y: auto; padding: 16px; }
+  .wrap { max-width: 820px; margin: 0 auto; }
+  .msg { margin: 0 0 14px; padding: 10px 14px; border-radius: 12px; background: var(--card);
+         border: 1px solid var(--line); overflow-wrap: anywhere; }
+  .msg.user { background: var(--user); border-color: transparent; margin-left: 15%; }
+  .msg.err { color: var(--err); }
+  .msg p { margin: 0 0 8px; } .msg p:last-child { margin-bottom: 0; }
+  .msg code { background: color-mix(in srgb, var(--muted) 18%, transparent);
+              padding: 1px 4px; border-radius: 4px; font-size: 0.92em; }
+  .msg pre { position: relative; background: var(--code-bg); color: var(--code-text);
+             padding: 30px 12px 12px; border-radius: 8px; overflow-x: auto; margin: 8px 0; }
+  .msg pre code { background: none; padding: 0; font-size: 14px; }
+  .copy { position: absolute; top: 6px; right: 6px; font-size: 12px; padding: 2px 8px;
+          border: 1px solid #3a4456; background: #1f2633; color: #e6edf3; border-radius: 6px; cursor: pointer; }
+  .src { margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .hint { color: var(--muted); font-size: 14px; }
+  .examples button { margin: 4px 6px 0 0; padding: 6px 10px; border-radius: 16px;
+                     border: 1px solid var(--line); background: var(--card); color: var(--text);
+                     cursor: pointer; font-size: 14px; }
+  form { border-top: 1px solid var(--line); background: var(--card); padding: 12px 16px; }
+  form .wrap { display: flex; gap: 8px; }
+  textarea { flex: 1; resize: none; min-height: 44px; max-height: 160px; padding: 10px;
+             border-radius: 10px; border: 1px solid var(--line); background: var(--bg);
+             color: var(--text); font: inherit; }
+  button.send { padding: 0 18px; border: 0; border-radius: 10px; background: var(--accent);
+                color: var(--accent-text); font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+</style>
+</head>
+<body>
+<header>
+  <h1>lcdlib Support</h1>
+  <span id="info">KI-Hilfe zur Bibliothek – läuft lokal mit Ollama</span>
+</header>
+<main id="chat"><div class="wrap" id="log">
+  <div class="msg">
+    <p>Hallo! Stell mir eine Frage zu lcdlib, zum ESP32 oder zu einer Fehlermeldung.
+       Du kannst auch Code oder einen Traceback einfügen.</p>
+    <p class="hint">Die KI kann Fehler machen – Code immer selbst ausprobieren.</p>
+    <div class="examples">
+      <button type="button">Wie mache ich ein Menü ohne Zurück?</button>
+      <button type="button">Wie speichere ich eine Zahl dauerhaft?</button>
+      <button type="button">LCD ERROR: Keine Antwort vom LCD an Adresse 0x27</button>
+      <button type="button">maximum recursion depth exceeded – warum?</button>
+    </div>
+  </div>
+</div></main>
+<form id="form">
+  <div class="wrap">
+    <textarea id="q" placeholder="Deine Frage … (Enter = senden, Umschalt+Enter = neue Zeile)" rows="1"></textarea>
+    <button class="send" id="send" type="submit">Senden</button>
+  </div>
+</form>
+<script>
+const log = document.getElementById("log");
+const chat = document.getElementById("chat");
+const q = document.getElementById("q");
+const sendBtn = document.getElementById("send");
+const history = [];
+
+fetch("/api/info").then(r => r.json()).then(i => {
+  document.getElementById("info").textContent =
+    "Modell: " + i.model + " · " + i.abschnitte + " Doku-Abschnitte · läuft lokal";
+}).catch(() => {});
+
+function esc(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+// Kleines, sicheres Markdown: Code-Blöcke, `Code`, **fett**, Absätze.
+function render(md) {
+  const parts = md.split(/```/);
+  let html = "";
+  parts.forEach((part, i) => {
+    if (i % 2 === 1) {
+      const code = part.replace(/^[a-zA-Z0-9_+-]*\n/, "");
+      html += '<pre><button type="button" class="copy">Kopieren</button><code>' +
+              esc(code.replace(/\n$/, "")) + "</code></pre>";
+    } else {
+      part.split(/\n{2,}/).forEach(p => {
+        if (!p.trim()) return;
+        let t = esc(p)
+          .replace(/`([^`\n]+)`/g, "<code>$1</code>")
+          .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
+          .replace(/\n/g, "<br>");
+        html += "<p>" + t + "</p>";
+      });
+    }
+  });
+  return html;
+}
+function add(cls, html) {
+  const d = document.createElement("div");
+  d.className = "msg " + cls;
+  d.innerHTML = html;
+  log.appendChild(d);
+  chat.scrollTop = chat.scrollHeight;
+  return d;
+}
+log.addEventListener("click", e => {
+  if (e.target.classList.contains("copy")) {
+    const code = e.target.nextElementSibling.textContent;
+    navigator.clipboard.writeText(code).then(() => {
+      e.target.textContent = "Kopiert ✓";
+      setTimeout(() => (e.target.textContent = "Kopieren"), 1500);
+    });
+  } else if (e.target.closest(".examples button")) {
+    q.value = e.target.textContent;
+    ask();
+  }
+});
+
+async function ask() {
+  const frage = q.value.trim();
+  if (!frage || sendBtn.disabled) return;
+  q.value = ""; autosize();
+  add("user", render(frage));
+  const box = add("bot", '<p class="hint">Denke nach …</p>');
+  sendBtn.disabled = true;
+  let answer = "", quellen = [], fehler = "";
+  try {
+    const res = await fetch("/api/frage", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({frage, verlauf: history.slice(-6)})
+    });
+    if (!res.ok) throw new Error(await res.text());
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, {stream: true});
+      let nl;
+      while ((nl = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, nl).trim();
+        buf = buf.slice(nl + 1);
+        if (!line) continue;
+        const m = JSON.parse(line);
+        if (m.quellen) quellen = m.quellen;
+        if (m.text) { answer += m.text; box.innerHTML = render(answer); chat.scrollTop = chat.scrollHeight; }
+        if (m.fehler) fehler = m.fehler;
+      }
+    }
+  } catch (e) {
+    fehler = "Keine Verbindung zum Support-Server. Läuft server.py noch?";
+  }
+  if (fehler) {
+    box.classList.add("err");
+    box.innerHTML = render(answer) + "<p>" + esc(fehler) + "</p>";
+  } else {
+    history.push({role: "user", content: frage}, {role: "assistant", content: answer});
+    if (quellen.length) {
+      const s = document.createElement("div");
+      s.className = "src";
+      s.textContent = "Quellen: " + quellen.join(" · ");
+      box.appendChild(s);
+    }
+  }
+  sendBtn.disabled = false;
+  q.focus();
+}
+
+function autosize() { q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight, 160) + "px"; }
+q.addEventListener("input", autosize);
+q.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(); }
+});
+document.getElementById("form").addEventListener("submit", e => { e.preventDefault(); ask(); });
+</script>
+</body>
+</html>
