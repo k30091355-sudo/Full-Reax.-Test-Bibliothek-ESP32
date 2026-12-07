@@ -41,7 +41,8 @@ def create_i2c(sda=21, scl=22, freq=100000, bus=0):
         from machine import SoftI2C
         return SoftI2C(sda=Pin(sda), scl=Pin(scl), freq=freq)
     except Exception as e:
-        raise LCDError("I2C konnte nicht gestartet werden (SDA={}, SCL={}): {}".format(sda, scl, e))
+        raise LCDError("I2C konnte nicht gestartet werden (SDA={}, SCL={}): {}\n"
+                       "Pins prüfen – Standard: sda=21, scl=22.".format(sda, scl, e))
 
 
 def scan(i2c):

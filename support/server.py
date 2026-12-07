@@ -42,6 +42,7 @@ DEFAULTS = {
 # Diese Dateien bilden das Wissen der KI (relativ zum Projektordner).
 SOURCES = [
     "support/wissen.md",
+    "docs/FEHLER.md",
     "docs/BEFEHLE.md",
     "docs/ANLEITUNG.md",
     "docs/HARDWARE.md",
@@ -50,7 +51,7 @@ SOURCES = [
     "README.md",
 ]
 # Bevorzugte Quellen bekommen bei der Suche einen kleinen Bonus.
-BOOST = {"support/wissen.md": 1.3, "docs/BEFEHLE.md": 1.2}
+BOOST = {"support/wissen.md": 1.3, "docs/FEHLER.md": 1.25, "docs/BEFEHLE.md": 1.2}
 
 SYSTEM_PROMPT = """Du bist der Support für die MicroPython-Bibliothek „lcdlib“ \
 (ESP32 mit I²C-LCD, z. B. 20x4, Programmierung mit Thonny). Die Fragenden \
@@ -248,9 +249,87 @@ class Knowledge:
         return out
 
 
+# ------------------------------------------------------------ Fehleranalyse
+def _load_hilfe():
+    """lcdlib/hilfe.py laden, ohne das Paket lcdlib (braucht machine) zu importieren."""
+    import importlib.util
+    path = os.path.join(ROOT, "lcdlib", "hilfe.py")
+    spec = importlib.util.spec_from_file_location("lcdlib_hilfe", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+try:
+    HILFE = _load_hilfe()
+except Exception:            # pragma: no cover – ohne hilfe.py einfach weiter
+    HILFE = None
+
+_ERR_LINE = re.compile(r"^([A-Z][A-Za-z]*(?:Error|Exception)|KeyboardInterrupt)\s*(?::\s*(.*))?$")
+_ERR_ANY = re.compile(r"\b([A-Z][A-Za-z]*(?:Error|Exception))\s*:\s*(.+)")
+
+
+def find_error(text):
+    """Fehlermeldung in einer Frage finden. Gibt (Art, Meldung) oder None.
+    Erkennt Python-Fehler (auch mitten im Satz), „LCD ERROR:“/„TON-FEHLER:“
+    mit der Meldung in der Zeile darunter und den ESP32-Stack-Overflow."""
+    lines = [l.strip() for l in text.splitlines()]
+    best = None
+    for i, line in enumerate(lines):
+        low = line.lower()
+        if low.startswith(("except", "raise", "#")):
+            continue
+        if "stack overflow" in low and "mp_task" in low:
+            best = ("RuntimeError", "maximum recursion depth exceeded (stack overflow)")
+            continue
+        if line.rstrip(":") in ("LCD ERROR", "TON-FEHLER"):
+            nxt = " ".join(l for l in lines[i + 1:i + 3] if l and not l.startswith(">>>"))
+            best = ("LCDError", nxt or line)
+            continue
+        m = _ERR_LINE.match(line)
+        if m:
+            best = (m.group(1), (m.group(2) or "").strip())
+            continue
+        m = _ERR_ANY.search(line)
+        if m and "def " not in line and "(" not in line[:m.start()]:
+            best = (m.group(1), m.group(2).strip())
+    return best
+
+
+def analyse(question):
+    """Sichere Fehleranalyse (Text) zu einer eingefügten Fehlermeldung oder None."""
+    if HILFE is None:
+        return None
+    err = find_error(question)
+    if not err:
+        return None
+    kind, msg = err
+    if msg.startswith("LCD ERROR: "):
+        msg = msg[11:]
+    out = ["Fehler: {}{}".format(kind, ": " + msg if msg else "")]
+    pos = HILFE.where(question)
+    if pos:
+        s = "Stelle laut Traceback: Zeile {}".format(pos[1])
+        if pos[2] and pos[2] != "<module>":
+            s += " in der Funktion {}".format(pos[2])
+        out.append(s)
+        if kind in ("RuntimeError", "RecursionError"):
+            rep = HILFE._recursion_func(question)
+            if rep:
+                out.append("Diese Funktion wiederholt sich im Traceback: " + rep)
+    out += HILFE.explain_text(kind, msg)
+    return "\n".join(out)
+
+
 def build_messages(question, history, found, cfg):
     docs = "\n\n".join("### {} ({})\n{}".format(c.title, c.source, c.text) for c in found)
-    system = SYSTEM_PROMPT + "\n\nDOKU-AUSZÜGE:\n\n" + (docs or "(keine passenden Stellen gefunden)")
+    system = SYSTEM_PROMPT
+    info = analyse(question)
+    if info:
+        system += ("\n\nAUTOMATISCHE FEHLERANALYSE (vom Programm sicher erkannt – nimm sie "
+                   "als Grundlage, nenne die Stelle und wende die Lösung auf den Code der "
+                   "Person an):\n" + info)
+    system += "\n\nDOKU-AUSZÜGE:\n\n" + (docs or "(keine passenden Stellen gefunden)")
     msgs = [{"role": "system", "content": system}]
     for m in history[-cfg["history"]:]:
         if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str):

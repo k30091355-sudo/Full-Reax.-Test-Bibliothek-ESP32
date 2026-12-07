@@ -10,6 +10,14 @@
       "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/compat.py"
     ],
     [
+      "lcdlib/hilfe.py",
+      "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/hilfe.py"
+    ],
+    [
+      "lcdlib/lists.py",
+      "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/lists.py"
+    ],
+    [
       "lcdlib/state.py",
       "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/state.py"
     ],

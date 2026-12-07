@@ -235,7 +235,7 @@ def play_wav(path, wait=True):
         out.open(info.rate, 16, info.channels)
     except Exception as e:
         f.close()
-        return report("WAV-Format wird nicht unterstützt ({} Hz): {}".format(info.rate, e))
+        return report("WAV-Format wird nicht unterstützt ({} Hz): {}\nTipp: als WAV, 16 Bit, mono, 8000–44100 Hz speichern.".format(info.rate, e))
     f.seek(info.data_start)
     p.play_stream(_wav.chunks(f, info, out.shift, shift, gain8), kind="wav", wait=False)
     p.wav_file = f

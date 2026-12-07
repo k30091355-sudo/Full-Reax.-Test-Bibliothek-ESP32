@@ -47,7 +47,7 @@ class Config:
             raise LCDError('overflow muss "cut", "wrap" oder "error" sein.')
         a = v["address"]
         if a is not None and not (isinstance(a, int) and 0x03 <= a <= 0x77):
-            raise LCDError("Ungültige I2C-Adresse {}.".format(a))
+            raise LCDError("Ungültige I2C-Adresse {}.\nMeist 0x27 oder 0x3F – lcdlib.scan_i2c() zeigt sie.".format(a))
         self.values = v
         for k in v:
             setattr(self, k, v[k])

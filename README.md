@@ -51,6 +51,7 @@ lcdlib.print_at(0, 0, "LCD FUNKTIONIERT")
 | **[docs/MENUE_TASTATUR.md](docs/MENUE_TASTATUR.md)** | **Schritt für Schritt: eigenes Menü und Tastaturen** in einem leeren Programm aufsetzen – mit LCD-Bildern zu jedem Schritt |
 | **[docs/SKIZZEN.md](docs/SKIZZEN.md)** | **Code-Beispiele mit Bildschirm-Skizzen** für jeden Bereich (automatisch aus dem Emulator erzeugt) |
 | **[docs/BEFEHLE.md](docs/BEFEHLE.md)** | Vollständige Befehlsliste |
+| **[docs/FEHLER.md](docs/FEHLER.md)** | **Jede Fehlermeldung mit Lösung** – und `lcdlib.run(An, globals())` erklärt Abstürze direkt in Thonny |
 | **[docs/HARDWARE.md](docs/HARDWARE.md)** | Verkabelung, Einschränkungen, Hardware-Checkliste |
 | **[docs/SCHALTPLAN.md](docs/SCHALTPLAN.md)** | **Schaltplan-Maker** (`schaltplan/Schaltplan-Maker.html`): Aufbau im Browser zeichnen, Fehler prüfen, passenden Code erzeugen |
 | **[docs/CODE.md](docs/CODE.md)** | Wie der gesamte Code aufgebaut ist und funktioniert |
@@ -379,9 +380,9 @@ lcdlib/
 pc/                    receiver.py, receiver_config.json, send_test.py
 support/               KI-Support-Webseite (server.py, index.html, wissen.md)
 examples/              Beispielprogramme: einfach/ und schwer/
-docs/                  ANLEITUNG, ANLEITUNG_CMD, SKIZZEN, BEFEHLE, HARDWARE, CODE, VERGLEICH
+docs/                  ANLEITUNG, ANLEITUNG_CMD, SKIZZEN, BEFEHLE, FEHLER, HARDWARE, CODE, VERGLEICH
 tests/                 automatische Tests (pytest) mit LCD-Emulator
-tools/                 simulator, fake_machine (Emulator), fake_network, benchmark, skizzen, anleitung_bilder,
+tools/                 simulator, fake_machine (Emulator), fake_network, benchmark, skizzen, anleitung_bilder, fehler_doku,
                        build_mpy, install_windows.bat, install.sh
 ```
 

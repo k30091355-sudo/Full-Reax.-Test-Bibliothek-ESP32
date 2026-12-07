@@ -459,3 +459,23 @@ def freq(*a):
 
 def unique_id():
     return b"\x01\x02\x03\x04\x05\x06"
+
+
+def install_micropython_time():
+    """time-Modul am PC um die MicroPython-Befehle ergänzen
+    (ticks_ms, ticks_us, ticks_diff, ticks_add, sleep_ms, sleep_us) und
+    gc um mem_free/mem_alloc, damit Programme mit „from time import ticks_ms“ auch am PC laufen."""
+    import gc as _gc
+    import time as _time
+
+    if not hasattr(_gc, "mem_free"):        # print(gc.mem_free()) wie auf dem ESP32
+        _gc.mem_free = lambda: 100000
+        _gc.mem_alloc = lambda: 20000
+    if hasattr(_time, "ticks_ms"):
+        return
+    _time.ticks_ms = lambda: int(_time.monotonic() * 1000)
+    _time.ticks_us = lambda: int(_time.monotonic() * 1000000)
+    _time.ticks_diff = lambda a, b: a - b
+    _time.ticks_add = lambda a, b: a + b
+    _time.sleep_ms = lambda ms: _time.sleep(ms / 1000)
+    _time.sleep_us = lambda us: _time.sleep(us / 1000000)

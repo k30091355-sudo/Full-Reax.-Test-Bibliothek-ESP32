@@ -31,6 +31,7 @@ sys.path.insert(0, ROOT)
 from tools import fake_machine  # noqa: E402
 
 sys.modules["machine"] = fake_machine
+fake_machine.install_micropython_time()     # ticks_ms, sleep_ms … wie auf dem ESP32
 
 # network/ntptime-Ersatz, damit WLAN-Beispiele nicht abstürzen
 import types  # noqa: E402
@@ -105,10 +106,34 @@ def render(emu):
     return "\n".join(lines)
 
 
+def press(name):
+    """Taste drücken: Hat die Taste einen Pin, wird der Pin kurz auf
+    „gedrückt“ gesetzt (wie echt – so geht auch Pin(27).value() im eigenen
+    Programm), sonst wird der Tastendruck direkt eingespritzt."""
+    from lcdlib import state
+    b = state.buttons.buttons.get(name)
+    pin = getattr(b, "pin_number", None)
+    if pin is None or getattr(b, "simulated", False):
+        state.buttons.inject(name)
+        return
+    active = 0 if getattr(b, "active_low", True) else 1
+    fake_machine.Pin._levels[pin] = active
+    threading.Timer(0.15, lambda: fake_machine.Pin._levels.__setitem__(pin, 1 - active)).start()
+
+
 def key_reader(stop):
-    """Liest Tasten und spritzt sie als Tastendrücke in lcdlib ein."""
+    """Liest Tasten und gibt sie als Tastendrücke an lcdlib weiter."""
     mapping = {"w": "up", "s": "down", "a": "left", "d": "right",
                "\r": "ok", "\n": "ok", " ": "ok"}
+    if not sys.stdin.isatty():              # z. B. Eingabe aus einer Datei
+        while not stop.is_set():
+            ch = sys.stdin.read(1)
+            if ch == "" or ch == "q":
+                os._exit(0)
+            if ch in mapping:
+                press(mapping[ch])
+                time.sleep(0.4)
+        return
     if os.name == "nt":
         import msvcrt
         while not stop.is_set():
@@ -119,7 +144,7 @@ def key_reader(stop):
                 if ch == "q":
                     os._exit(0)
                 if ch in mapping:
-                    state.buttons.inject(mapping[ch])
+                    press(mapping[ch])
             time.sleep(0.01)
         return
     import termios
@@ -137,7 +162,7 @@ def key_reader(stop):
                 termios.tcsetattr(fd, termios.TCSADRAIN, old)
                 os._exit(0)
             if ch in mapping:
-                state.buttons.inject(mapping[ch])
+                press(mapping[ch])
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, old)
 

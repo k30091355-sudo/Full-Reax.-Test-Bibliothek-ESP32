@@ -833,6 +833,18 @@ Code-Beispiele mit Bildschirm-Skizzen in **[SKIZZEN.md](SKIZZEN.md)**.
 
 Thonnys eigene Meldungen sind teilweise auf Englisch.
 
+**Tipp – Fehler automatisch erklären lassen:** Ganz unten im Programm statt
+`Hauptmenü()` schreiben:
+
+```python
+lcdlib.run(Hauptmenü, globals())
+```
+
+Stürzt das Programm ab, steht in der Kommandozeile unter dem Fehler ein
+Kasten **FEHLER-HILFE** mit der Zeile, der Bedeutung und was du ändern
+musst – bei Tippfehlern auch „Meintest du …?“. Alle Fehler mit Lösung:
+**[FEHLER.md](FEHLER.md)**.
+
 **Verbindung und Thonny**
 
 | Meldung / Problem | Lösung |
@@ -872,8 +884,9 @@ Thonnys eigene Meldungen sind teilweise auf Englisch.
 | `Keine SD-Karte gefunden` | Pins prüfen, Karte FAT32, Modul mit 5 V wenn es einen Regler hat |
 | `SD-Karte ist voll` / `Datei ... nicht gefunden` | lcdlib übersetzt die rohen `OSError`-Nummern in verständliche Sätze |
 
-Fehlermeldungen von lcdlib beginnen immer mit `LCD ERROR:` und sagen, was zu
-tun ist. Wer lieber eine Ausnahme statt einer Bildschirmmeldung möchte:
+Fehlermeldungen von lcdlib beginnen mit `LCD ERROR:` (beim Ton mit
+`TON-FEHLER:`) und sagen, was zu tun ist. Jede Meldung mit Lösung steht in
+[FEHLER.md](FEHLER.md). Wer lieber eine Ausnahme statt einer Bildschirmmeldung möchte:
 `lcdlib.init(..., errors="raise")`.
 
 ---

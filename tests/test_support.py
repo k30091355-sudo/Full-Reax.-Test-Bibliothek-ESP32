@@ -151,3 +151,79 @@ def test_ungueltige_anfragen(site):
         assert e.value.code == 400
     with pytest.raises(urllib.error.HTTPError):
         urllib.request.urlopen(url + "/../server.py")
+
+
+# ------------------------------------------------------------ Fehleranalyse
+TRACEBACK = '''MPY: soft reboot
+Traceback (most recent call last):
+  File "<stdin>", line 258, in Trainieren
+  File "<stdin>", line 221, in Training
+  File "<stdin>", line 107, in Reax_Test
+TypeError: function takes 1 positional arguments but 0 were given'''
+
+
+@pytest.mark.parametrize("text,expected", [
+    (TRACEBACK, ("TypeError", "function takes 1 positional arguments but 0 were given")),
+    ("ich bekomme NameError: name 'Ziet' isn't defined", ("NameError", "name 'Ziet' isn't defined")),
+    ("LCD ERROR:\nAdresse 0x27 nicht gefunden.\nKeine I2C-Geräte am Bus",
+     ("LCDError", "Adresse 0x27 nicht gefunden. Keine I2C-Geräte am Bus")),
+    ("TON-FEHLER:\nTon: Pin fehlt.", ("LCDError", "Ton: Pin fehlt.")),
+    ("***ERROR*** A stack overflow in task mp_task has been detected.",
+     ("RuntimeError", "maximum recursion depth exceeded (stack overflow)")),
+    ("MemoryError: memory allocation failed, allocating 472 bytes",
+     ("MemoryError", "memory allocation failed, allocating 472 bytes")),
+    ("Traceback (most recent call last):\n  File \"<stdin>\", line 5, in <module>\nKeyboardInterrupt: ",
+     ("KeyboardInterrupt", "")),
+    ("SyntaxError: 'break'/'continue' outside loop", ("SyntaxError", "'break'/'continue' outside loop")),
+])
+def test_fehler_in_frage_erkennen(text, expected):
+    assert support.find_error(text) == expected
+
+
+def test_code_mit_except_ist_kein_fehler():
+    code = "def f():\n    try:\n        x = 1\n    except OSError:\n        raise ValueError('x')\nwie geht das?"
+    assert support.find_error(code) is None
+    assert support.analyse("Wie mache ich ein Menü?") is None
+
+
+def test_analyse_nennt_stelle_und_loesung():
+    a = support.analyse(TRACEBACK)
+    assert "Zeile 107 in der Funktion Reax_Test" in a
+    assert "Sie braucht 1, bekommen hat sie 0." in a and "So behebst du es:" in a
+
+
+def test_analyse_landet_im_systemprompt(kb):
+    msgs = support.build_messages(TRACEBACK, [], kb.search(TRACEBACK), support.DEFAULTS)
+    system = msgs[0]["content"]
+    assert "AUTOMATISCHE FEHLERANALYSE" in system and "Reax_Test" in system
+    assert system.index("FEHLERANALYSE") < system.index("DOKU-AUSZÜGE:\n")
+    plain = support.build_messages("Wie geht ein Menü?", [], [], support.DEFAULTS)
+    assert "FEHLERANALYSE" not in plain[0]["content"]
+
+
+def test_jeder_python_fehler_wird_gefunden(kb):
+    """Für jede bekannte MicroPython-Meldung liegt die passende Lösung
+    aus docs/FEHLER.md unter den ersten drei Suchtreffern."""
+    sys.path.insert(0, os.path.join(ROOT, "tests"))
+    from test_hilfe import MICROPYTHON
+    from lcdlib import hilfe
+    heads = {r[0]: r[3] for r in hilfe.RULES}
+    for kind, msg, rid in MICROPYTHON:
+        q = "{}: {}".format(kind, msg) if msg else kind
+        found = kb.search(q)
+        assert any(heads[rid] in c.title for c in found[:3]), (q, titles(found[:3]))
+
+
+def test_bibliotheksmeldungen_werden_gefunden(kb):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "fehler_doku", os.path.join(ROOT, "tools", "fehler_doku.py"))
+    fd = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fd)
+    msgs = fd.library_messages()
+    hits = 0
+    for group, text in msgs:
+        first = [l.strip() for l in text.split("\n") if l.strip()][0]
+        found = kb.search("LCD ERROR: " + first.replace("…", "x"))
+        hits += any(first in c.text for c in found[:3])
+    assert hits / len(msgs) >= 0.95, (hits, len(msgs))

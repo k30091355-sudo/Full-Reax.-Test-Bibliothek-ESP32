@@ -18,8 +18,13 @@ def Hauptmenü():
     menu.add("Start", Start)
     menu.run()
 
-Hauptmenü()
+lcdlib.run(Hauptmenü, globals())      # statt Hauptmenü() – erklärt Abstürze
 ```
+
+`lcdlib.run(Hauptmenü, globals())` startet das Programm wie `Hauptmenü()`.
+Stürzt es ab, steht in der Kommandozeile zusätzlich, in welcher Zeile der
+Fehler ist, was er bedeutet und was man ändern muss (bei Tippfehlern mit
+„Meintest du …?“). Alle Fehler mit Lösung: docs/FEHLER.md.
 
 Nur importieren, was man wirklich benutzt: `from lcdlib import sd` und
 `from lcdlib import transfer` kosten RAM, auch wenn man sie nicht benutzt.

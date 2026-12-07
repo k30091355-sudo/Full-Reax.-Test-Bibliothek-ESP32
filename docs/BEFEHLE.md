@@ -294,6 +294,7 @@ seite = lcdlib.Page("TITEL", draw=None, refresh_ms=0, show_title=True,
 | `close_page()` | Aktuelle Seite schließen |
 | `start(startseite)` | Programm dauerhaft ausführen |
 | `run(ansicht)` | Beliebige Ansicht ausführen, Ergebnis zurückgeben |
+| `run(funktion, globals())` | Programm mit **Fehler-Hilfe** starten (siehe Abschnitt 15) |
 | `history()` | Zuletzt geöffnete Ansichten |
 | `Screen` | Basisklasse für eigene Ansichten (`draw`, `handle`, `tick`, `close`) |
 
@@ -559,3 +560,43 @@ Stunde Sommerzeit wird nach der EU-Regel automatisch dazugerechnet
 und die Datum/Uhrzeit-Spalten in CSV-Dateien. Die Systemuhr wird alle
 10 Minuten automatisch nachgestellt (in Menüs, `lcdlib.update()` und
 `lcdlib.sleep_ms()`).
+
+---
+
+## 15. Fehler-Hilfe – Abstürze auf Deutsch erklärt
+
+Ganz unten im Programm statt `An()`:
+
+```python
+lcdlib.run(An, globals())
+```
+
+Stürzt das Programm ab, steht unter dem normalen Traceback in der
+Kommandozeile (Thonny unten):
+
+```
+====================================================
+FEHLER-HILFE (lcdlib)
+Wo:   Zeile 107, in Reax_Test
+Was:  TypeError: function takes 1 positional arguments but 0 were given
+Bedeutet: Beim Aufruf einer Funktion stimmt die Anzahl der Werte in den Klammern nicht.
+          Sie braucht 1, bekommen hat sie 0.
+So behebst du es:
+  1. In der genannten Zeile den Aufruf suchen und so viele Werte in die
+     Klammern schreiben, wie bei def … in den Klammern stehen.
+  ...
+====================================================
+```
+
+| Befehl | Aufgabe |
+|---|---|
+| `run(funktion, globals())` | Funktion starten; bei Absturz: Zeile, Bedeutung, Lösung, bei Tippfehlern „Meintest du …?“. Ton geht aus, das LCD zeigt „FEHLER / Zeile …“. Mit STOP beendet = kein Fehler |
+| `explain(fehler, globals())` | Dieselbe Erklärung als Text, z. B. `except Exception as e: print(lcdlib.explain(e))` |
+
+- Das Hilfe-Modul wird **erst beim Absturz** geladen – es kostet vorher
+  keinen RAM.
+- Fehler, bei denen das Programm gar nicht erst startet (`SyntaxError`,
+  `IndentationError`), kann `run` nicht abfangen. Sie stehen mit Lösung in
+  [FEHLER.md](FEHLER.md).
+- Alle Fehlermeldungen mit Lösung: [FEHLER.md](FEHLER.md).
+

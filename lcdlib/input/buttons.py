@@ -110,7 +110,8 @@ class Buttons:
             if p is None:
                 continue
             if p in used:
-                raise LCDError("GPIO {} ist doppelt belegt ({} und {}).".format(p, used[p], name))
+                raise LCDError("GPIO {} ist doppelt belegt ({} und {}).\nJede Taste braucht einen eigenen Pin.".format(
+                    p, used[p], name))
             used[p] = name
             self.buttons[name] = Button(name, p, pull, active_low)
         self.queue = []

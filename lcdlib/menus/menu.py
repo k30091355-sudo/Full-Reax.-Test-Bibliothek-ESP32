@@ -165,7 +165,8 @@ class Menu(Screen):
         """Auswahlliste im Menü: ←/→ (oder OK) blättert durch options.
         value: Startwert (Element von options) oder None = erstes."""
         if not options:
-            return report("add_list: options darf nicht leer sein.")
+            return report("add_list: options darf nicht leer sein.\n"
+                          "Beispiel: menu.add_list(\"Modus\", [\"AN\", \"AUS\"])")
         options = list(options)
         i = options.index(value) if value in options else 0
         it = self.add(name)
@@ -178,7 +179,8 @@ class Menu(Screen):
         """Zahl im Menü: ←/→ ändert um step (Halten = schnell),
         OK öffnet den großen Zähler-Dialog."""
         if min_value is not None and max_value is not None and min_value > max_value:
-            return report("add_range: min_value ist größer als max_value.")
+            return report("add_range: min_value ist größer als max_value.\n"
+                          "Beispiel: menu.add_range(\"Zahl\", 5, min_value=0, max_value=10)")
         if min_value is not None and value < min_value:
             value = min_value
         if max_value is not None and value > max_value:
@@ -193,16 +195,19 @@ class Menu(Screen):
         """Aktueller Inline-Wert (Schalter/Liste/Zahl) eines Menüpunkts."""
         it = self.get(key)
         if it is None or not it.edit:
-            return report("Menüpunkt '{}' hat keinen Wert.".format(key))
+            return report("Menüpunkt '{}' hat keinen Wert.\nNur add_toggle/add_list/add_range "
+                          "haben Werte. Name richtig geschrieben?".format(key))
         return it.get()
 
     def set_value(self, key, value):
         it = self.get(key)
         if it is None or not it.edit:
-            return report("Menüpunkt '{}' hat keinen Wert.".format(key))
+            return report("Menüpunkt '{}' hat keinen Wert.\nNur add_toggle/add_list/add_range "
+                          "haben Werte. Name richtig geschrieben?".format(key))
         if it.edit == "list":
             if value not in it.opts["options"]:
-                return report("'{}' ist keine Option von '{}'.".format(value, key))
+                return report("'{}' ist keine Option von '{}'.\nMöglich: {}".format(
+                    value, key, ", ".join(str(o) for o in it.opts["options"])))
             it.data = it.opts["options"].index(value)
         elif it.edit == "toggle":
             it.data = bool(value)
@@ -229,11 +234,15 @@ class Menu(Screen):
         i = self._find(key)
         return self.items[i] if i >= 0 else None
 
+    def _not_found(self, key):
+        names = ", ".join(str(it.name) for it in self.items[:8])
+        return "Menüpunkt '{}' nicht gefunden.\nVorhanden: {}".format(key, names or "keine")
+
     def remove(self, key):
         """Menüpunkt (Name oder Nummer) entfernen."""
         i = self._find(key)
         if i < 0:
-            return report("Menüpunkt '{}' nicht gefunden.".format(key))
+            return report(self._not_found(key))
         self.items.pop(i)
         if self.index >= len(self._entries()):
             self.index = max(0, len(self._entries()) - 1)
@@ -249,7 +258,7 @@ class Menu(Screen):
     def rename(self, key, new_name):
         it = self.get(key)
         if it is None:
-            return report("Menüpunkt '{}' nicht gefunden.".format(key))
+            return report(self._not_found(key))
         if it.value == it.name:
             it.value = new_name
         it.name = new_name

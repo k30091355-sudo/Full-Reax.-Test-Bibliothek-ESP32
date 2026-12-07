@@ -70,3 +70,43 @@ def test_anleitung_menue_aktuell():
     Datei passt zum Generator."""
     r = run("tools/anleitung_menue.py", "--check")
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_fehler_doku_aktuell():
+    """docs/FEHLER.md passt zu lcdlib/hilfe.py und allen Bibliotheksmeldungen."""
+    r = run("tools/fehler_doku.py", "--check")
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_package_json_enthaelt_alle_dateien():
+    """mip-Installation: package.json listet jede .py-Datei aus lcdlib/."""
+    import json
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    pkg = json.load(open(os.path.join(root, "package.json"), encoding="utf-8"))
+    listed = {dst for dst, src in pkg["urls"]}
+    files = set()
+    for base, dirs, names in os.walk(os.path.join(root, "lcdlib")):
+        if "__pycache__" in base:
+            continue
+        for n in names:
+            if n.endswith(".py"):
+                files.add(os.path.relpath(os.path.join(base, n), root).replace(os.sep, "/"))
+    assert files == listed, (files - listed, listed - files)
+
+
+def test_alles_kompiliert_mit_micropython():
+    """Jede Bibliotheksdatei lässt sich mit mpy-cross (MicroPython) übersetzen."""
+    import shutil
+    import tempfile
+    exe = shutil.which("mpy-cross")
+    if exe is None:
+        import pytest
+        pytest.skip("mpy-cross nicht installiert")
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    out = os.path.join(tempfile.mkdtemp(), "x.mpy")
+    for base, dirs, names in os.walk(os.path.join(root, "lcdlib")):
+        for n in names:
+            if n.endswith(".py"):
+                r = subprocess.run([exe, "-o", out, os.path.join(base, n)],
+                                   capture_output=True, text=True)
+                assert r.returncode == 0, (n, r.stderr)

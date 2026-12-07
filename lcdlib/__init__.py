@@ -13,6 +13,8 @@
 # Speicher: Menüs/Tastaturen/Widgets werden erst geladen, wenn man sie
 # benutzt. So bleibt für reine LCD-Programme viel RAM frei.
 
+import sys as _sys
+
 from . import state
 from .core.errors import LCDError, set_error_mode
 from .core import i2c as _i2c
@@ -127,10 +129,12 @@ def use(lcd):
     Statt des LCD-Objekts geht auch die Nummer: use(1) = erstes LCD."""
     if isinstance(lcd, int):
         if not 1 <= lcd <= len(state.lcds):
-            raise LCDError("use({}): Es gibt {} LCD(s).".format(lcd, len(state.lcds)))
+            raise LCDError("use({}): Es gibt nur {} LCD(s).\nNummer 1 bis {} angeben.".format(
+                lcd, len(state.lcds), len(state.lcds)))
         lcd = state.lcds[lcd - 1]
     if lcd not in state.lcds:
-        raise LCDError("use(): Dieses LCD ist nicht angemeldet (init/add_lcd).")
+        raise LCDError("use(): Dieses LCD ist nicht angemeldet.\n"
+                       "Erst lcd2 = lcdlib.add_lcd(...), dann lcdlib.use(lcd2).")
     before = state.lcd
     _activate(lcd)
     return before
@@ -514,9 +518,17 @@ def Page(title="", *args, **kw):
     return _P(title, *args, **kw)
 
 
-def run(screen):
-    """Beliebige Ansicht blockierend ausführen und Ergebnis zurückgeben."""
-    return state.require_nav().run(screen)
+def run(screen, names=None):
+    """Zwei Verwendungen:
+    lcdlib.run(ansicht)            Ansicht (Screen) blockierend ausführen,
+                                   gibt ihr Ergebnis zurück.
+    lcdlib.run(An, globals())      Funktion starten (ganz unten im Programm
+                                   statt An()). Stürzt das Programm ab, steht
+                                   in der Kommandozeile, was man ändern muss
+                                   (Zeile, Bedeutung, Lösung, „Meintest du …?“)."""
+    if isinstance(screen, Screen) or not callable(screen):
+        return state.require_nav().run(screen)
+    return _run_safe(screen, names)
 
 
 # ------------------------------------------------------------ Eingaben
@@ -791,6 +803,37 @@ def ScrollText(text, row=0, x=0, width=None, speed_ms=300, gap=4):
 def scroll_text(text, row=0, loops=1, speed_ms=300):
     from .ui import widgets
     return widgets.scroll_text(text, row, loops, speed_ms)
+
+
+# ================================================================ Fehler-Hilfe
+#   lcdlib.run(An, globals())    statt  An()  ganz unten im Programm:
+#   bei einem Absturz steht in der Kommandozeile, was man ändern muss.
+#   (lcdlib.run steht oben bei den Ansichten und ruft _run_safe auf.)
+def _run_safe(main, names=None):
+    try:
+        return main()
+    except KeyboardInterrupt:
+        snd = _sys.modules.get(__name__ + ".sound")
+        if snd is not None:
+            snd.stop()
+        _hint("Programm gestoppt (STOP / Strg+C).")
+    except Exception as e:
+        import gc
+        gc.collect()
+        try:
+            from . import hilfe
+        except MemoryError:
+            _hint("Absturz: {}: {}\nZu wenig RAM für die Fehler-Hilfe – siehe "
+                  "docs/FEHLER.md.".format(type(e).__name__, e))
+            return None
+        hilfe.crash(e, names)
+    return None
+
+
+def explain(error, names=None):
+    """Erklärung zu einer Ausnahme als Text (z. B. in try/except: print(...))."""
+    from . import hilfe
+    return hilfe.explain(error, names)
 
 
 def credits(lines, speed=0.7, center=True, loops=1, skip=True):
