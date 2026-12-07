@@ -68,13 +68,13 @@ ganz ohne Befehle.
 ```bat
 python -m pip install esptool mpremote
 tools\install_windows.bat COM3
-python -m mpremote connect COM3 run examples\01_hallo_welt.py
+python -m mpremote connect COM3 run examples\einfach\01_hallo_welt.py
 ```
 MicroPython muss dafür bereits auf dem ESP32 sein.
 
 Ohne ESP32 am PC ausprobieren (Bedienung mit w/a/s/d und Enter):
 ```
-python tools/simulator.py examples/04_menue.py
+python tools/simulator.py examples/einfach/04_menue.py
 ```
 
 ---
@@ -328,6 +328,8 @@ Details: [docs/VERGLEICH.md](docs/VERGLEICH.md)
 
 ## Beispiele
 
+**`examples/einfach/`** – zum Anfangen:
+
 | Datei | Inhalt |
 |---|---|
 | `00_i2c_scanner.py` | LCD-Adresse finden |
@@ -335,8 +337,17 @@ Details: [docs/VERGLEICH.md](docs/VERGLEICH.md)
 | `02_lcd_befehle.py` | Alle normalen LCD-Befehle |
 | `03_tasten.py` | Tasten direkt abfragen |
 | `04_menue.py` | Menü, Untermenüs, Seiten-Modus |
-| `05_tastatur.py` | Buchstabentastatur |
 | `06_zahlen.py` | Zahlentastatur, PIN |
+| `18_uhr_einfach.py` | Uhrzeitmodul mit `seth`/`geth` … ganz einfach |
+| `19_ton_ohne_lcd.py` | Töne und Melodie – ganz ohne LCD |
+| `20_abspann.py` | Text läuft von unten nach oben (`credits`) |
+| `21_reaktionstest.py` | Kleiner Reaktionstest mit LED, Frühstart und Bestzeit |
+
+**`examples/schwer/`** – für mehr:
+
+| Datei | Inhalt |
+|---|---|
+| `05_tastatur.py` | Buchstabentastatur |
 | `07_formular.py` | Formular mit mehreren Feldern |
 | `08_seiten.py` | Seiten und Navigation |
 | `09_widgets.py` | Dialoge, Fortschritt, Status, Lauftext |
@@ -348,7 +359,6 @@ Details: [docs/VERGLEICH.md](docs/VERGLEICH.md)
 | `15_einstellungen.py` | Werte direkt im Menü, Energiesparmodus |
 | `16_ton.py` | Piep, Melodien, eingebaute Töne, WAV, Tastenklicks |
 | `17_uhr.py` | Uhrzeitmodul: Uhr anzeigen und stellen, Temperatur |
-| `18_uhr_einfach.py` | Uhrzeitmodul mit `seth`/`geth` … ganz einfach |
 
 ## Aufbau des Repositorys
 
@@ -368,7 +378,7 @@ lcdlib/
 └── sound/             notes (Melodien), player (PWM/I2S), wav
 pc/                    receiver.py, receiver_config.json, send_test.py
 support/               KI-Support-Webseite (server.py, index.html, wissen.md)
-examples/              Beispielprogramme
+examples/              Beispielprogramme: einfach/ und schwer/
 docs/                  ANLEITUNG, ANLEITUNG_CMD, SKIZZEN, BEFEHLE, HARDWARE, CODE, VERGLEICH
 tests/                 automatische Tests (pytest) mit LCD-Emulator
 tools/                 simulator, fake_machine (Emulator), fake_network, benchmark, skizzen, anleitung_bilder,

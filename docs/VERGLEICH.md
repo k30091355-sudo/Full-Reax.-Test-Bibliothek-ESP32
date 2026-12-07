@@ -72,7 +72,7 @@ Arduino. Verglichen wurde mit **LcdMenu**, **LiquidMenu** und
 
 **Aus dem Vergleich übernommen:** Werte direkt im Menü ändern
 (`add_toggle`, `add_list`, `add_range`) und Energiesparen (`set_idle`).
-Beispiel: [`examples/15_einstellungen.py`](../examples/15_einstellungen.py)
+Beispiel: [`examples/schwer/15_einstellungen.py`](../examples/schwer/15_einstellungen.py)
 
 ```python
 menu = lcdlib.Menu("EINSTELLUNGEN")
@@ -115,7 +115,7 @@ Warum ist lcdlib schneller?
 
 Für jede der drei Bibliotheken gibt es eine **Kompatibilitätsklasse** in
 `lcdlib.compat`. Bestehender Code läuft weiter, nur der Import ändert sich.
-Beispiel: [`examples/14_umstieg_andere_bibliotheken.py`](../examples/14_umstieg_andere_bibliotheken.py)
+Beispiel: [`examples/schwer/14_umstieg_andere_bibliotheken.py`](../examples/schwer/14_umstieg_andere_bibliotheken.py)
 
 ### LiquidCrystal_I2C (Arduino) → lcdlib
 

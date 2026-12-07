@@ -9,6 +9,16 @@ from lcdlib import state
 from lcdlib.input.cursor import CHAR, NEXT
 
 EX = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "examples")
+FOLDERS = ("einfach", "schwer")
+
+
+def path(name):
+    """Beispiel in examples/einfach oder examples/schwer finden."""
+    for folder in FOLDERS:
+        p = os.path.join(EX, folder, name)
+        if os.path.exists(p):
+            return p
+    raise FileNotFoundError(name)
 
 
 def sel(v, kind=CHAR):
@@ -40,6 +50,8 @@ SCRIPTS = {
     "15_einstellungen.py": ["ok", "down", "right", "down", "right", "right",
                             "down", "down", "ok"],
     "18_uhr_einfach.py": [],
+    "19_ton_ohne_lcd.py": [],
+    "20_abspann.py": [("wait", 9000)],
     "16_ton.py": [("wait", 1000), "ok", ("wait", 500), "down", "ok", ("wait", 3000),
                   "down", "ok", ("wait", 2000), "down", "ok", ("wait", 8000),
                   "down", "left", "left", "down", "ok", ("wait", 300), "ok",
@@ -57,7 +69,7 @@ def test_example_runs(name, rig, monkeypatch, capsys):
         from tools import fake_machine
         fake_machine.attach_rtc("DS3231", (2026, 12, 3, 14, 30, 0))
     try:
-        runpy.run_path(os.path.join(EX, name), run_name="__main__")
+        runpy.run_path(path(name), run_name="__main__")
     finally:
         from lcdlib import rtc, sound
         sound.deinit()
@@ -74,7 +86,7 @@ def test_example_12_sd(rig, monkeypatch, tmp_path):
     rig.keys(*finish())
     rig.keys(("wait", 2500))
     try:
-        runpy.run_path(os.path.join(EX, "12_sd_karte.py"), run_name="__main__")
+        runpy.run_path(path("12_sd_karte.py"), run_name="__main__")
     finally:
         monkeypatch.setattr(sd, "init", real_init)
     assert sd.exists("AA.csv") or sd.exists("A.csv")
@@ -82,9 +94,57 @@ def test_example_12_sd(rig, monkeypatch, tmp_path):
 
 
 def test_examples_compile():
-    for f in os.listdir(EX):
-        if f.endswith(".py"):
-            compile(open(os.path.join(EX, f), encoding="utf-8").read(), f, "exec")
+    names = []
+    for folder in FOLDERS:
+        for f in os.listdir(os.path.join(EX, folder)):
+            if f.endswith(".py"):
+                names.append(f)
+                compile(open(os.path.join(EX, folder, f), encoding="utf-8").read(), f, "exec")
+    assert len(names) == len(set(names))                 # keine doppelten Namen
+    assert not [f for f in os.listdir(EX) if f.endswith(".py")]   # alle einsortiert
+
+
+def test_example_21_reaktionstest(rig, monkeypatch):
+    """Reaktionstest: ein Frühstart, dann ein gültiger Versuch, dann Ende."""
+    from lcdlib.utils import timing
+    from tools import fake_machine
+    monkeypatch.setattr(time, "ticks_ms", lambda: timing.ticks_ms(), raising=False)
+    monkeypatch.setattr(time, "ticks_diff", lambda a, b: timing.ticks_diff(a, b), raising=False)
+    monkeypatch.setattr(time, "sleep_ms", lambda ms: timing.sleep_ms(ms), raising=False)
+    led = fake_machine.Pin(16, fake_machine.Pin.OUT)
+    shots = []
+    trace = []
+    plan = {"frueh": True, "druck_ab": None}
+    orig = rig.fake_sleep
+
+    def sleep(ms):
+        orig(ms)
+        screen = rig.screen()
+        if "Warte..." in screen[1] and plan["frueh"]:
+            plan["frueh"] = False
+            fake_machine.Pin._levels[27] = 0              # zu früh drücken
+        elif "Zu früh!" in "".join(screen):
+            fake_machine.Pin._levels[27] = 1
+        elif "JETZT!" in screen[1] and led.value() == 1:
+            if plan["druck_ab"] is None:
+                plan["druck_ab"] = rig.clock.t + 250      # nach 250 ms drücken
+            elif rig.clock.t >= plan["druck_ab"]:
+                fake_machine.Pin._levels[27] = 0
+        elif fake_machine.Pin._levels.get(27) == 0 and led.value() == 0 and plan["druck_ab"]:
+            fake_machine.Pin._levels[27] = 1
+        if not trace or trace[-1] != screen:
+            trace.append(screen)
+        if "Bestzeit" in screen[1]:
+            shots.append(screen)
+
+    monkeypatch.setattr(timing, "sleep_ms", sleep)
+    rig.keys(("wait", 300), "ok", ("wait", 3000), "ok",                # Frühstart -> Nochmal: Ja
+             ("wait", 300), "ok", ("wait", 9000), "down", "ok")              # -> Ende
+    runpy.run_path(path("21_reaktionstest.py"), run_name="__main__")
+    assert shots, "\n".join("|".join(t) for t in trace)
+    zeit = int(shots[0][0].split()[1])
+    assert 240 <= zeit <= 300
+    assert "Tschüss" in rig.screen()[1]
 
 
 def test_example_17_uhr(rig, monkeypatch):
@@ -109,7 +169,7 @@ def test_example_17_uhr(rig, monkeypatch):
     rig.keys(("wait", 1500), "up", "ok", "ok", "ok", "ok", "ok",
              ("wait", 3000), "ok", "left", "down", "down", "ok")
     try:
-        runpy.run_path(os.path.join(EX, "17_uhr.py"), run_name="__main__")
+        runpy.run_path(path("17_uhr.py"), run_name="__main__")
     finally:
         rtc.deinit()
     assert outer == [] and rig.script == []

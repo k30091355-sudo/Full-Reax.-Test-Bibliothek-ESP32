@@ -57,6 +57,12 @@
   button.send { padding: 0 18px; border: 0; border-radius: 10px; background: var(--accent);
                 color: var(--accent-text); font-weight: 600; cursor: pointer; }
   button:disabled { opacity: .5; cursor: default; }
+  main { position: relative; }
+  #down { position: fixed; left: 50%; transform: translateX(-50%); bottom: 84px;
+          padding: 6px 14px; border-radius: 16px; border: 1px solid var(--line);
+          background: var(--card); color: var(--text); cursor: pointer; font-size: 14px;
+          box-shadow: 0 2px 8px rgba(0,0,0,.15); display: none; }
+  #down.show { display: block; }
 </style>
 </head>
 <body>
@@ -77,6 +83,7 @@
     </div>
   </div>
 </div></main>
+<button type="button" id="down" title="Zum Ende der Antwort">↓ Nach unten</button>
 <form id="form">
   <div class="wrap">
     <textarea id="q" placeholder="Deine Frage … (Enter = senden, Umschalt+Enter = neue Zeile)" rows="1"></textarea>
@@ -89,6 +96,21 @@ const chat = document.getElementById("chat");
 const q = document.getElementById("q");
 const sendBtn = document.getElementById("send");
 const history = [];
+const downBtn = document.getElementById("down");
+
+// Nur mitscrollen, wenn man schon unten ist – sonst kann man beim
+// Schreiben der KI nach oben scrollen und in Ruhe lesen.
+function atBottom() {
+  return chat.scrollHeight - chat.scrollTop - chat.clientHeight < 60;
+}
+function toBottom() {
+  chat.scrollTop = chat.scrollHeight;
+  downBtn.classList.remove("show");
+}
+chat.addEventListener("scroll", () => {
+  if (atBottom()) downBtn.classList.remove("show");
+});
+downBtn.addEventListener("click", toBottom);
 
 fetch("/api/info").then(r => r.json()).then(i => {
   document.getElementById("info").textContent =
@@ -125,7 +147,7 @@ function add(cls, html) {
   d.className = "msg " + cls;
   d.innerHTML = html;
   log.appendChild(d);
-  chat.scrollTop = chat.scrollHeight;
+  toBottom();
   return d;
 }
 log.addEventListener("click", e => {
@@ -170,7 +192,12 @@ async function ask() {
         if (!line) continue;
         const m = JSON.parse(line);
         if (m.quellen) quellen = m.quellen;
-        if (m.text) { answer += m.text; box.innerHTML = render(answer); chat.scrollTop = chat.scrollHeight; }
+        if (m.text) {
+          answer += m.text;
+          const follow = atBottom();
+          box.innerHTML = render(answer);
+          if (follow) toBottom(); else downBtn.classList.add("show");
+        }
         if (m.fehler) fehler = m.fehler;
       }
     }

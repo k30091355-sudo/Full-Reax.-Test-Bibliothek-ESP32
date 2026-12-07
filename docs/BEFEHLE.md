@@ -10,7 +10,7 @@ Tasten heißen immer `"up"`, `"down"`, `"left"`, `"right"`, `"ok"`.
 
 | Befehl | Aufgabe |
 |---|---|
-| `init(cols=20, rows=4, address=0x27, sda=21, scl=22, **einstellungen)` | LCD starten. `address=None` sucht automatisch. Mehrfach aufrufbar. |
+| `init(cols=20, rows=4, address=0x27, sda=21, scl=22, required=True, **einstellungen)` | LCD starten. `address=None` sucht automatisch. Mehrfach aufrufbar. `required=False`: Fehlt das LCD, läuft das Programm ohne Anzeige weiter (Ton, Tasten, Listen, Uhr gehen). |
 | `add_lcd(cols=16, rows=2, address=None, sda=None, scl=None, **einstellungen)` | **Weiteres LCD** anmelden, gibt es zurück: `lcd2 = lcdlib.add_lcd(16, 2, address=0x26)`. Ohne `sda`/`scl` am selben Bus wie das erste – dann braucht es eine **andere Adresse** (Lötbrücken A0–A2). `address=None` sucht eine freie |
 | `use(lcd)` | Aktives LCD wechseln (`lcd2` oder Nummer `1`, `2` …). Alle `lcdlib.`-Befehle, Menüs und Meldungen gehen danach dorthin. Gibt das vorher aktive LCD zurück |
 | `get_lcds()` | Liste aller LCDs (`[lcd1, lcd2, …]`) |
@@ -431,7 +431,11 @@ Danach funktionieren zusätzlich alle lcdlib-Befehle.
 
 ## 13. Ton – `from lcdlib import sound`
 
-Verkabelung: [HARDWARE.md → Ton](HARDWARE.md#ton-lautsprecher). Beispiel: `examples/16_ton.py`.
+Verkabelung: [HARDWARE.md → Ton](HARDWARE.md#ton-lautsprecher). Beispiele: `examples/einfach/19_ton_ohne_lcd.py`, `examples/schwer/16_ton.py`.
+
+**Kein LCD nötig:** Für Ton (und Tasten, Listen, Uhr) muss kein LCD
+angeschlossen sein – `lcdlib.init(...)` einfach weglassen. Soll dasselbe
+Programm mit und ohne LCD laufen: `lcdlib.init(..., required=False)`.
 
 **Ganz einfach (wie Arduino)** – Piezo oder Lautsprecher über Transistor/PAM8403,
 kein `sound.init()` nötig, der Pin steht im Befehl:
@@ -501,7 +505,7 @@ Am besten **16 Bit, 16000 Hz, mono** (z. B. mit Audacity: *Datei → Exportieren
 ## 14. Uhrzeitmodul – `from lcdlib import rtc`
 
 Verkabelung: [HARDWARE.md → Uhrzeitmodul](HARDWARE.md#uhrzeitmodul-rtc).
-Beispiele: `examples/18_uhr_einfach.py` (nur die sechs Befehle), `examples/17_uhr.py` (Anzeige + Stellen mit Tasten).
+Beispiele: `examples/einfach/18_uhr_einfach.py` (nur die sechs Befehle), `examples/schwer/17_uhr.py` (Anzeige + Stellen mit Tasten).
 
 **Die sechs einfachen Befehle** – mehr braucht man meistens nicht. Das Modul
 wird beim ersten Befehl automatisch gesucht.

@@ -17,6 +17,8 @@ from ..utils.text import format_number, wrap, align as _align
 
 
 class LCD:
+    missing = False     # True: kein LCD angeschlossen (init(required=False))
+
     def __init__(self, i2c=None, **settings):
         self.config = Config(**settings)
         c = self.config

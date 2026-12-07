@@ -16,11 +16,19 @@
 #   sound.feedback()                     # Klick bei Tastendruck, Ton bei Fehlern
 #
 # Ein Lautsprecher darf NIE direkt an einen GPIO: siehe docs/HARDWARE.md.
+# Ein LCD ist für den Ton NICHT nötig – lcdlib.init(...) darf fehlen.
 
 from .. import state
 from ..core import errors as _errors
-from ..core.errors import report
+from ..core.errors import report as _report
 from . import notes as _notes
+
+
+
+def report(message):
+    """Ton-Fehler melden (Überschrift TON-FEHLER statt LCD ERROR)."""
+    return _report(message, "TON-FEHLER")
+
 
 _s = {"player": None, "feedback": False, "keys": True, "errors": True, "pins": ()}
 

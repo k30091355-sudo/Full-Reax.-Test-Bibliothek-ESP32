@@ -10,8 +10,8 @@ mit der Tastatur:
     Enter / Leertaste   = OK           q                = Beenden
 
 Aufruf (im Hauptordner des Repositorys):
-    python tools/simulator.py examples/04_menue.py
-    python tools/simulator.py examples/05_tastatur.py --size 16x2
+    python tools/simulator.py examples/einfach/04_menue.py
+    python tools/simulator.py examples/schwer/05_tastatur.py --size 16x2
 
 Hinweis: Linux/macOS-Terminal oder Windows (msvcrt). Eigene Zeichen werden
 als Platzhalter angezeigt, invertierte Zeichen (Markierung) in [eckigen
@@ -155,7 +155,7 @@ def screen_printer(emu, stop):
 
 def main():
     p = argparse.ArgumentParser(description="lcdlib-Simulator")
-    p.add_argument("script", help="Python-Datei (z. B. examples/04_menue.py)")
+    p.add_argument("script", help="Python-Datei (z. B. examples/einfach/04_menue.py)")
     p.add_argument("--size", default="20x4", help="16x2 oder 20x4")
     p.add_argument("--address", default="0x27")
     a = p.parse_args()

@@ -16,7 +16,7 @@ Hinweise:
   ESP32 verträgt das in der Praxis fast immer; sicherer ist ein
   I²C-Pegelwandler.
 - **Kein Text sichtbar?** Am blauen Poti auf dem Adapter den Kontrast drehen.
-- Adresse unbekannt? `examples/00_i2c_scanner.py` ausführen. Üblich sind
+- Adresse unbekannt? `examples/einfach/00_i2c_scanner.py` ausführen. Üblich sind
   `0x27` (PCF8574) und `0x3F` (PCF8574A).
 - **Zwei oder mehr LCDs?** Alle dürfen an dieselben SDA/SCL-Pins, brauchen
   aber **verschiedene Adressen**. Dafür auf einem Adapter eine der
@@ -151,9 +151,9 @@ Schritt für Schritt mit Thonny: **[ANLEITUNG.md](ANLEITUNG.md)**. Mit Befehlen:
    ```
 4. Ein Beispiel starten:
    ```
-   mpremote run examples/01_hallo_welt.py
+   mpremote run examples/einfach/01_hallo_welt.py
    ```
-   oder als Autostart kopieren: `mpremote cp examples/04_menue.py :main.py`
+   oder als Autostart kopieren: `mpremote cp examples/einfach/04_menue.py :main.py`
 
 Alternativ direkt von GitHub (benötigt WLAN am ESP32 oder mpremote):
 ```
@@ -178,8 +178,8 @@ Menüs/Tastaturen ca. 19 KB mehr, SD ca. 8 KB, WLAN ca. 3 KB.
 ### Ohne ESP32 ausprobieren
 
 ```
-python tools/simulator.py examples/04_menue.py
-python tools/simulator.py examples/05_tastatur.py --size 16x2
+python tools/simulator.py examples/einfach/04_menue.py
+python tools/simulator.py examples/schwer/05_tastatur.py --size 16x2
 ```
 Bedienung mit w/a/s/d (oder Pfeiltasten) und Enter.
 

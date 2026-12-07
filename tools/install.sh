@@ -25,4 +25,4 @@ fi
 echo "[3/3] Kopiere $SRC auf den ESP32 ..."
 $PY -m mpremote $CONN cp -r $SRC :
 $PY -m mpremote $CONN exec "import lcdlib; print('lcdlib', lcdlib.__version__, 'installiert')"
-echo "Fertig! Test:  $PY -m mpremote $CONN run examples/01_hallo_welt.py"
+echo "Fertig! Test:  $PY -m mpremote $CONN run examples/einfach/01_hallo_welt.py"

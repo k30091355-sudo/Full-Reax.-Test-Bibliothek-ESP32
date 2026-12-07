@@ -26,7 +26,7 @@ EXIT = "__exit__"   # Menüfunktion gibt EXIT zurück -> Menü schließen
 
 
 # ====================================================== Initialisierung
-def init(cols=20, rows=4, address=0x27, sda=21, scl=22, i2c=None, **settings):
+def init(cols=20, rows=4, address=0x27, sda=21, scl=22, i2c=None, required=True, **settings):
     """LCD starten.
 
     cols, rows   Displaygröße (16x2 oder 20x4)
@@ -34,13 +34,37 @@ def init(cols=20, rows=4, address=0x27, sda=21, scl=22, i2c=None, **settings):
     sda, scl     ESP32-Pins
     weitere:     i2c_freq, backlight, cursor, blink, autoscroll, charset,
                  rom, overflow ("cut"/"wrap"/"error"), errors ("print"/"raise")
+    required     True: ohne LCD Fehler. False: ohne LCD einfach weiterlaufen
+                 (Ausgaben gehen ins Leere; Ton, Tasten, Listen, Uhr gehen)
     Kann mehrfach aufgerufen werden (z. B. nach Hardwarewechsel).
-    Gibt das LCD zurück. Weitere LCDs: add_lcd(...)."""
+    Gibt das LCD zurück. Weitere LCDs: add_lcd(...).
+    Nur Ton/Tasten ohne LCD? Dann init() ganz weglassen."""
     from .core.lcd import LCD
     settings.update(cols=cols, rows=rows, address=address, sda=sda, scl=scl)
-    lcd = LCD(i2c, **settings)
+    try:
+        lcd = LCD(i2c, **settings)
+    except LCDError as e:
+        if required:
+            raise
+        _hint("LCD-Hinweis: {}\nProgramm läuft ohne Anzeige weiter.".format(e.message))
+        settings.update(address=address or 0x27, check_address=False)
+        lcd = LCD(_NoDisplay(), **settings)
+        lcd.missing = True
     state.lcds[:] = [lcd]
     return _activate(lcd)
+
+
+_hint = print           # das normale print (lcdlib.print schreibt aufs LCD)
+
+
+class _NoDisplay:
+    """Ersatz-I²C, wenn kein LCD angeschlossen ist: schluckt alle Daten."""
+
+    def writeto(self, address, data, *args):
+        return len(data)
+
+    def scan(self):
+        return []
 
 
 def _activate(lcd):

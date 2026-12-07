@@ -243,3 +243,107 @@ lcdlib.credits([
 `loops=2` lässt ihn zweimal laufen, `center=False` schreibt linksbündig.
 Das LCD verschiebt ganze Zeilen, der Text springt also Zeile für Zeile.
 
+
+## Frühstart erkennen (Taste zu früh gedrückt)
+
+`sleep()` schläft komplett – währenddessen wird keine Taste gelesen. Deshalb
+in kleinen Schritten warten und dabei die Taste prüfen. Gedrückt = 0 (PULL_UP).
+
+```python
+def Frühstart(wartezeit):
+    while RK.value()==0:                # erst loslassen
+        sleep(0.01)
+    start = ticks_ms()
+    while ticks_diff(ticks_ms(), start) < wartezeit:
+        if RK.value()==0:
+            return True                 # Frühstart
+        sleep(0.01)
+    return False                        # alles ok
+```
+
+Aufruf in einer Schleife, damit der Versuch bei Frühstart neu beginnt:
+
+```python
+    while True:
+        lcdlib.print_center(1,"Warte...")
+        if Frühstart(randint(2000,5000)):
+            lcdlib.message("Zu früh!", seconds=2)
+            continue                    # Versuch von vorne
+        break
+```
+
+## return True / return False – was heißt das?
+
+`return` beendet die Funktion sofort und gibt einen Wert zurück. `True` = ja,
+`False` = nein. `if meine_funktion():` läuft, wenn `True` zurückkommt.
+`lcdlib.confirm(...)` funktioniert genauso. Was hinter `return` steht, wird
+nie ausgeführt.
+
+## Fehler: TypeError: function takes 1 positional arguments but 0 were given
+
+Die Funktion erwartet einen Wert in den Klammern (`def f(zeit):`), wird aber
+ohne aufgerufen (`f()`). Lösung: beim Aufruf mitgeben, z. B. `f(Zeit)`. Oft
+steht noch eine alte Aufrufzeile im Programm – mit Strg+F suchen.
+
+## Fehler: SyntaxError: 'break'/'continue' outside loop
+
+`break` und `continue` gehen nur innerhalb von `while` oder `for`. Meist fehlt
+die Zeile `while True:` oder die Zeilen darunter sind nicht weiter eingerückt.
+In Thonny: Zeilen markieren und Tab drücken rückt alle 4 Leerzeichen ein.
+
+## Variable ist in der anderen Funktion 0 oder falsch (lokal vs. global)
+
+Wird einer Variablen in einer Funktion ein Wert zugewiesen (`Zeit=randint(...)`),
+gilt sie nur dort. Eine andere Funktion sieht die globale Variable mit dem
+alten Wert. Lösung: als Parameter übergeben (`f(Zeit)` / `def f(Zeit):`)
+oder in beiden Funktionen `global Zeit` schreiben.
+
+## Taster abfragen: value() mit Klammern
+
+`RK.value()` liest den Taster. `RK.value` ohne Klammern ist die Funktion
+selbst – `RK.value==0` ist dann immer falsch, es passiert nichts.
+
+## Welcher Pin für eine LED?
+
+Gut: GPIO 16, 17 oder 15. LED immer mit Vorwiderstand 220–330 Ω:
+GPIO → Widerstand → LED + (langes Bein), LED − → GND.
+Nicht nehmen: 21/22 (I²C), Tasten-Pins, 34–39 (nur Eingang), 6–11 (Flash),
+0, 2, 12 (Boot-Pins).
+
+```python
+LED = Pin(16, Pin.OUT)
+LED.on()
+LED.off()
+```
+
+## Uhrzeitmodul anschließen (DS3231, auch „für Pi“ mit + D C NC −)
+
++ → 3V3, D (SDA) → GPIO 21, C (SCL) → GPIO 22, NC frei lassen, − → GND.
+D und C dürfen an dieselben Pins wie SDA/SCL vom LCD (I²C-Bus).
+Test: `I2C(0, sda=Pin(21), scl=Pin(22)).scan()` zeigt 0x68 (Uhr) und 0x27 (LCD).
+
+## Ton ohne LCD
+
+Für Ton ist kein LCD nötig – `lcdlib.init(...)` einfach weglassen:
+
+```python
+from lcdlib import tone, noTone
+tone(4, 440, 300)       # 440 Hz, 300 ms
+```
+
+Soll ein Programm mit UND ohne angeschlossenes LCD laufen:
+`lcdlib.init(cols=20, rows=4, address=0x27, sda=21, scl=22, required=False)`.
+Fehlt das LCD, läuft es ohne Anzeige weiter.
+
+## Herz ♥ oder andere Symbole im Text
+
+Einmal oben: `lcdlib.map_char("♥","heart")`, danach geht ♥ in jedem Text.
+Eingebaute Symbole: heart, bell, lock, check, wifi, thermo, deg, up, down.
+Erscheint „?“, wurde ein anderes, ähnlich aussehendes Zeichen benutzt – das
+Zeichen aus map_char kopieren.
+
+## Platzierung zeigt „Platzhalter“
+
+Die Variable wurde in diesem Fall nie gesetzt und hat noch den Startwert.
+Meist ist der Name vertippt (z. B. `Plazierung` statt `Plazierung1`) – alle
+Zweige von if/elif/else prüfen.
