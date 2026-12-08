@@ -58,22 +58,46 @@
                 color: var(--accent-text); font-weight: 600; cursor: pointer; }
   button:disabled { opacity: .5; cursor: default; }
   main { position: relative; }
-  #down { position: fixed; left: 50%; transform: translateX(-50%); bottom: 84px;
+  #down { position: fixed; left: 50%; transform: translateX(-50%); bottom: 150px;
           padding: 6px 14px; border-radius: 16px; border: 1px solid var(--line);
           background: var(--card); color: var(--text); cursor: pointer; font-size: 14px;
           box-shadow: 0 2px 8px rgba(0,0,0,.15); display: none; }
   #down.show { display: block; }
+  #tokens { margin-left: auto; font-size: 13px; padding: 2px 10px; border-radius: 12px;
+            border: 1px solid var(--line); color: var(--text); white-space: nowrap; }
+  #tokens.low { border-color: var(--err); color: var(--err); }
+  form .wrap { flex-direction: column; }
+  .row { display: flex; gap: 8px; align-items: stretch; }
+  .tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+  .stufen { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .stufen button { border: 0; background: var(--card); color: var(--text); padding: 5px 10px;
+                   font: inherit; cursor: pointer; }
+  .stufen button + button { border-left: 1px solid var(--line); }
+  .stufen button.on { background: var(--accent); color: var(--accent-text); font-weight: 600; }
+  #bildBtn { padding: 0 12px; border: 1px solid var(--line); border-radius: 10px;
+             background: var(--bg); color: var(--text); font-size: 20px; cursor: pointer; }
+  #previews { display: flex; gap: 8px; flex-wrap: wrap; }
+  #previews:empty { display: none; }
+  .thumb { position: relative; }
+  .thumb img, .msg img { height: 64px; border-radius: 8px; border: 1px solid var(--line); display: block; }
+  .msg .imgs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+  .msg img { height: 110px; max-width: 100%; object-fit: cover; }
+  .thumb button { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%;
+                  border: 0; background: var(--err); color: #fff; cursor: pointer; font-size: 13px; line-height: 22px; padding: 0; }
+  body.drag #chat { outline: 3px dashed var(--accent); outline-offset: -8px; }
 </style>
 </head>
 <body>
 <header>
   <h1>lcdlib Support</h1>
   <span id="info">KI-Hilfe zur Bibliothek – läuft lokal mit Ollama</span>
+  <span id="tokens" title="Dein Guthaben. Es wird alle 120 Minuten wieder voll.">Tokens: …</span>
 </header>
 <main id="chat"><div class="wrap" id="log">
   <div class="msg">
     <p>Hallo! Stell mir eine Frage zu lcdlib, zum ESP32 oder zu einer Fehlermeldung.
-       Du kannst auch Code oder einen Traceback einfügen.</p>
+       Du kannst auch Code oder einen Traceback einfügen – oder ein <strong>Bild</strong>
+       (📷, Strg+V oder hineinziehen), z. B. ein Foto von deiner Verkabelung.</p>
     <p class="hint">Die KI kann Fehler machen – Code immer selbst ausprobieren.</p>
     <div class="examples">
       <button type="button">Wie mache ich ein Menü ohne Zurück?</button>
@@ -86,8 +110,22 @@
 <button type="button" id="down" title="Zum Ende der Antwort">↓ Nach unten</button>
 <form id="form">
   <div class="wrap">
-    <textarea id="q" placeholder="Deine Frage … (Enter = senden, Umschalt+Enter = neue Zeile)" rows="1"></textarea>
-    <button class="send" id="send" type="submit">Senden</button>
+    <div class="tools">
+      <span>Antwort:</span>
+      <div class="stufen" id="stufen">
+        <button type="button" data-stufe="schnell" title="Kurz und schnell – kostet am wenigsten">⚡ Schnell</button>
+        <button type="button" data-stufe="normal" title="Der Normalfall">Normal</button>
+        <button type="button" data-stufe="gruendlich" title="Prüft genauer und erklärt Schritt für Schritt – dauert länger und kostet mehr">🔍 Gründlich</button>
+      </div>
+      <span class="hint" id="preis"></span>
+    </div>
+    <div id="previews"></div>
+    <div class="row">
+      <button type="button" id="bildBtn" title="Bild anhängen (auch Strg+V oder hineinziehen)">📷</button>
+      <input type="file" id="datei" accept="image/*" multiple hidden>
+      <textarea id="q" placeholder="Deine Frage … (Enter = senden, Umschalt+Enter = neue Zeile)" rows="1"></textarea>
+      <button class="send" id="send" type="submit">Senden</button>
+    </div>
   </div>
 </form>
 <script>
@@ -112,10 +150,142 @@ chat.addEventListener("scroll", () => {
 });
 downBtn.addEventListener("click", toBottom);
 
-fetch("/api/info").then(r => r.json()).then(i => {
+// ---------- Wer bin ich? (eine zufällige Nummer pro Browser = pro PC)
+function speicher(key, wert) {
+  try {
+    if (wert === undefined) return localStorage.getItem(key);
+    localStorage.setItem(key, wert);
+  } catch (e) { return null; }
+}
+let pcId = speicher("supportPc");
+if (!pcId || !/^[A-Za-z0-9-]{8,64}$/.test(pcId)) {
+  pcId = (crypto.randomUUID ? crypto.randomUUID() :
+          Date.now().toString(36) + "-" + Math.random().toString(36).slice(2));
+  speicher("supportPc", pcId);
+}
+
+// ---------- Aufwand
+let info = {bild_kosten: 600, max_bilder: 4, stufen: {
+  schnell: {name: "Schnell", faktor: 1}, normal: {name: "Normal", faktor: 1.5},
+  gruendlich: {name: "Gründlich", faktor: 2.5}}};
+let stufe = speicher("supportStufe") || "normal";
+if (!info.stufen[stufe]) stufe = "normal";
+const stufenBox = document.getElementById("stufen");
+function zeigeStufe() {
+  stufenBox.querySelectorAll("button").forEach(b =>
+    b.classList.toggle("on", b.dataset.stufe === stufe));
+  const f = info.stufen[stufe].faktor.toLocaleString("de-DE");
+  document.getElementById("preis").textContent =
+    "kostet ×" + f + " · ein Bild " + info.bild_kosten + " Tokens";
+}
+stufenBox.addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  stufe = b.dataset.stufe;
+  speicher("supportStufe", stufe);
+  zeigeStufe();
+});
+zeigeStufe();
+
+// ---------- Tokens
+const tokensEl = document.getElementById("tokens");
+const zahl = n => Number(n).toLocaleString("de-DE");
+function zeigeTokens(t) {
+  if (!t) return;
+  if (t.unbegrenzt) {
+    tokensEl.textContent = "Tokens: unbegrenzt (dein PC)";
+    tokensEl.classList.remove("low");
+    return;
+  }
+  let text = "Tokens: " + zahl(t.rest) + " / " + zahl(t.limit);
+  if (t.rest < t.limit) {
+    const um = new Date(t.voll_um * 1000).toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"});
+    text += " · voll um " + um;
+  }
+  tokensEl.textContent = text;
+  tokensEl.classList.toggle("low", t.rest < t.limit * 0.15);
+}
+
+fetch("/api/info?pc=" + encodeURIComponent(pcId)).then(r => r.json()).then(i => {
+  info = Object.assign(info, i);
   document.getElementById("info").textContent =
     "Modell: " + i.model + " · " + i.abschnitte + " Doku-Abschnitte · läuft lokal";
+  tokensEl.title = "Dein Guthaben. Es wird alle " + i.periode_min + " Minuten wieder voll.";
+  zeigeTokens(i.tokens);
+  zeigeStufe();
 }).catch(() => {});
+
+// ---------- Bilder: Knopf, Strg+V, hineinziehen. Werden verkleinert (max. 1280 px).
+let bilder = [];
+const previews = document.getElementById("previews");
+const datei = document.getElementById("datei");
+document.getElementById("bildBtn").addEventListener("click", () => datei.click());
+datei.addEventListener("change", () => { addFiles(datei.files); datei.value = ""; });
+q.addEventListener("paste", e => {
+  const files = [...(e.clipboardData || {}).files || []].filter(f => f.type.startsWith("image/"));
+  if (files.length) { e.preventDefault(); addFiles(files); }
+});
+document.addEventListener("dragover", e => { e.preventDefault(); document.body.classList.add("drag"); });
+document.addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("drag"); });
+document.addEventListener("drop", e => {
+  e.preventDefault();
+  document.body.classList.remove("drag");
+  addFiles(e.dataTransfer.files);
+});
+
+function verkleinern(file) {
+  return new Promise((ok, fail) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, 1280 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * s);
+      c.height = Math.round(img.height * s);
+      const g = c.getContext("2d");
+      g.fillStyle = "#fff";
+      g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      ok(c.toDataURL("image/jpeg", 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); fail(); };
+    img.src = url;
+  });
+}
+async function addFiles(files) {
+  for (const f of files || []) {
+    if (!f.type.startsWith("image/")) continue;
+    if (bilder.length >= info.max_bilder) {
+      add("bot err", "<p>Höchstens " + info.max_bilder + " Bilder pro Frage.</p>");
+      break;
+    }
+    try {
+      bilder.push(await verkleinern(f));
+    } catch (e) {
+      add("bot err", "<p>Das Bild „" + esc(f.name) + "“ konnte nicht gelesen werden. " +
+          "Bitte als JPG oder PNG speichern (Screenshot geht immer).</p>");
+    }
+  }
+  zeigeBilder();
+}
+function zeigeBilder() {
+  previews.innerHTML = "";
+  bilder.forEach((src, i) => {
+    const d = document.createElement("div");
+    d.className = "thumb";
+    const img = document.createElement("img");
+    img.src = src;
+    img.alt = "Bild " + (i + 1);
+    const x = document.createElement("button");
+    x.type = "button";
+    x.textContent = "×";
+    x.title = "Bild entfernen";
+    x.addEventListener("click", () => { bilder.splice(i, 1); zeigeBilder(); });
+    d.append(img, x);
+    previews.appendChild(d);
+  });
+}
 
 function esc(s) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -165,19 +335,35 @@ log.addEventListener("click", e => {
 
 async function ask() {
   const frage = q.value.trim();
-  if (!frage || sendBtn.disabled) return;
+  if ((!frage && !bilder.length) || sendBtn.disabled) return;
+  const mitBildern = bilder;
+  bilder = [];
+  zeigeBilder();
   q.value = ""; autosize();
-  add("user", render(frage));
-  const box = add("bot", '<p class="hint">Denke nach …</p>');
+  const user = add("user", render(frage));
+  if (mitBildern.length) {
+    const d = document.createElement("div");
+    d.className = "imgs";
+    mitBildern.forEach(src => { const i = document.createElement("img"); i.src = src; i.alt = "Bild"; d.appendChild(i); });
+    user.prepend(d);
+  }
+  const box = add("bot", '<p class="hint">Denke nach …' +
+    (stufe === "gruendlich" ? " (gründlich – kann etwas dauern)" : "") + "</p>");
   sendBtn.disabled = true;
-  let answer = "", quellen = [], fehler = "";
+  let answer = "", quellen = [], fehler = "", kosten = null;
   try {
     const res = await fetch("/api/frage", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({frage, verlauf: history.slice(-6)})
+      body: JSON.stringify({frage, verlauf: history.slice(-6), stufe, pc: pcId,
+                            bilder: mitBildern.map(b => b.split(",")[1])})
     });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) {
+      const t = await res.text();
+      const e = new Error(t);
+      e.server = true;
+      throw e;
+    }
     const reader = res.body.getReader();
     const dec = new TextDecoder();
     let buf = "";
@@ -199,20 +385,26 @@ async function ask() {
           if (follow) toBottom(); else downBtn.classList.add("show");
         }
         if (m.fehler) fehler = m.fehler;
+        if (m.tokens) zeigeTokens(m.tokens);
+        if (m.kosten !== undefined) kosten = m.kosten;
       }
     }
   } catch (e) {
-    fehler = "Keine Verbindung zum Support-Server. Läuft server.py noch?";
+    fehler = e.server ? e.message : "Keine Verbindung zum Support-Server. Läuft server.py noch?";
   }
   if (fehler) {
     box.classList.add("err");
     box.innerHTML = render(answer) + "<p>" + esc(fehler) + "</p>";
   } else {
-    history.push({role: "user", content: frage}, {role: "assistant", content: answer});
-    if (quellen.length) {
+    history.push({role: "user", content: frage + (mitBildern.length ? " [mit Bild]" : "")},
+                 {role: "assistant", content: answer});
+    const teile = [];
+    if (quellen.length) teile.push("Quellen: " + quellen.join(" · "));
+    if (kosten) teile.push("kostete " + zahl(kosten) + " Tokens (" + info.stufen[stufe].name + ")");
+    if (teile.length) {
       const s = document.createElement("div");
       s.className = "src";
-      s.textContent = "Quellen: " + quellen.join(" · ");
+      s.textContent = teile.join(" · ");
       box.appendChild(s);
     }
   }

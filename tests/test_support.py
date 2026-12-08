@@ -80,7 +80,7 @@ class FakeOllama(BaseHTTPRequestHandler):
         self.end_headers()
         for part in ("Nimm ", "`Zurück=False`", "."):
             self.wfile.write((json.dumps({"message": {"content": part}, "done": False}) + "\n").encode())
-        self.wfile.write((json.dumps({"done": True}) + "\n").encode())
+        self.wfile.write((json.dumps({"done": True, "eval_count": 100}) + "\n").encode())
 
 
 def start(handler_cls, host="127.0.0.1"):
@@ -102,10 +102,10 @@ def site():
     ollama.shutdown()
 
 
-def ask(url, frage, verlauf=None):
-    data = json.dumps({"frage": frage, "verlauf": verlauf or []}).encode()
+def ask(url, frage, verlauf=None, headers=None, **extra):
+    data = json.dumps(dict({"frage": frage, "verlauf": verlauf or []}, **extra)).encode()
     req = urllib.request.Request(url + "/api/frage", data=data,
-                                 headers={"Content-Type": "application/json"})
+                                 headers=dict({"Content-Type": "application/json"}, **(headers or {})))
     with urllib.request.urlopen(req, timeout=10) as r:
         return [json.loads(l) for l in r.read().decode().splitlines() if l.strip()]
 
@@ -227,3 +227,151 @@ def test_bibliotheksmeldungen_werden_gefunden(kb):
         found = kb.search("LCD ERROR: " + first.replace("…", "x"))
         hits += any(first in c.text for c in found[:3])
     assert hits / len(msgs) >= 0.95, (hits, len(msgs))
+
+
+# ------------------------------------------------------------ Tokens, Bilder, Aufwand
+import base64  # noqa: E402
+
+JPEG = base64.b64encode(b"\xff\xd8\xff\xe0" + b"0" * 100).decode()
+PNG = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * 100).decode()
+BESUCHER = {"Cf-Connecting-IP": "203.0.113.7"}      # kommt über den Cloudflare-Tunnel
+
+
+class Uhr:
+    def __init__(self):
+        self.t = 1000.0
+
+    def __call__(self):
+        return self.t
+
+
+def test_guthaben_wird_nach_120_minuten_voll():
+    uhr = Uhr()
+    b = support.Budget(support.DEFAULTS, clock=uhr)
+    assert b.status("pc:a", "ip:1")["rest"] == 20000
+    b.charge("pc:a", "ip:1", 5000)
+    st = b.status("pc:a", "ip:1")
+    assert st["rest"] == 15000 and st["voll_um"] == 1000 + 7200
+    uhr.t += 7199
+    assert b.status("pc:a", "ip:1")["rest"] == 15000
+    uhr.t += 2
+    assert b.status("pc:a", "ip:1")["rest"] == 20000
+
+
+def test_guthaben_pro_pc_und_hoechstens_5_mal_pro_anschluss():
+    b = support.Budget(support.DEFAULTS, clock=Uhr())
+    b.charge("pc:a", "ip:1", 20000)
+    assert b.status("pc:a", "ip:1")["rest"] == 0
+    assert b.status("pc:b", "ip:1")["rest"] == 20000      # anderer PC, gleiche Schule
+    for pc in "bcde":
+        b.charge("pc:" + pc, "ip:1", 20000)
+    assert b.status("pc:f", "ip:1")["rest"] == 0          # Inkognito-Trick hilft nicht
+    assert b.status("pc:f", "ip:2")["rest"] == 20000
+
+
+def test_ohne_browser_id_nur_einmal_abziehen():
+    b = support.Budget(support.DEFAULTS, clock=Uhr())
+    b.charge("ip:1", "ip:1", 1000)
+    assert b.status("ip:1", "ip:1")["rest"] == 19000
+
+
+def test_hoeherer_aufwand_kostet_mehr():
+    cfg = support.DEFAULTS
+    k = [support.kosten("x" * 200, 400, st, 0, cfg) for st in ("schnell", "normal", "gruendlich")]
+    assert k[0] < k[1] < k[2]
+    assert support.kosten("frage", 0, "schnell", 2, cfg) == 1 + 2 * cfg["bild_kosten"]
+
+
+def test_ziel_10_bilder_und_30_minuten():
+    """Vorgabe: ca. 10 Bilder und ca. 30 Minuten Fragen (≈ 15 normale Antworten)."""
+    cfg = support.DEFAULTS
+    summe = 10 * cfg["bild_kosten"] + 15 * support.kosten("x" * 200, 450, "normal", 0, cfg)
+    assert summe <= cfg["tokens"] < summe * 1.5
+
+
+def test_bilder_pruefen():
+    assert support.pruefe_bilder([JPEG, "data:image/png;base64," + PNG]) == [JPEG, PNG]
+    assert support.pruefe_bilder(None) == []
+    for bad, text in (([JPEG] * 5, "Höchstens"), (["%%%"], "beschädigt"),
+                      ([base64.b64encode(b"GIF89a....").decode()], "JPG oder PNG"),
+                      ("kein-liste", "ungültig")):
+        with pytest.raises(ValueError, match=text):
+            support.pruefe_bilder(bad)
+
+
+def test_bild_und_aufwand_in_der_nachricht(kb):
+    found = kb.search("Menü", 2000)
+    msgs = support.build_messages("Was ist falsch?", [], found, support.DEFAULTS,
+                                  "gruendlich", [JPEG])
+    assert msgs[-1]["images"] == [JPEG]
+    assert "BILD:" in msgs[0]["content"] and "GRÜNDLICH" in msgs[0]["content"]
+    msgs = support.build_messages("x", [], found, support.DEFAULTS, "schnell")
+    assert "images" not in msgs[-1] and "SCHNELL" in msgs[0]["content"]
+
+
+def test_eigener_pc_unbegrenzt(site):
+    url, _ = site
+    info = json.loads(urllib.request.urlopen(url + "/api/info?pc=abcdefgh1").read())
+    assert info["tokens"]["unbegrenzt"] is True
+    assert set(info["stufen"]) == {"schnell", "normal", "gruendlich"}
+    msgs = ask(url, "Hallo", pc="abcdefgh1")
+    assert msgs[-2]["tokens"]["unbegrenzt"] and msgs[-2]["kosten"] > 0
+
+
+def test_besucher_zahlt_tokens(site):
+    url, _ = site
+    msgs = ask(url, "Wie mache ich ein Menü?", headers=BESUCHER, pc="besucher-1", stufe="normal")
+    preis = msgs[-2]["kosten"]
+    assert preis == support.kosten("Wie mache ich ein Menü?", 100, "normal", 0, support.DEFAULTS)
+    assert msgs[-2]["tokens"]["rest"] == 20000 - preis
+    # Bild kostet extra und wird an Ollama weitergegeben
+    msgs = ask(url, "", headers=BESUCHER, pc="besucher-1", stufe="schnell", bilder=[JPEG])
+    sent = FakeOllama.seen[-1]
+    assert sent["messages"][-1]["images"] == [JPEG]
+    assert sent["options"]["num_predict"] == support.STUFEN["schnell"]["num_predict"]
+    assert msgs[-2]["kosten"] == support.kosten(
+        "Was siehst du auf dem Bild? Stimmt da etwas nicht?", 100, "schnell", 1, support.DEFAULTS)
+
+
+def test_besucher_ohne_tokens_bekommt_hinweis(site):
+    url, _ = site
+    support.Handler.budget.charge("pc:besucher-2", "ip:203.0.113.7", 20000)
+    n = len(FakeOllama.seen)
+    msgs = ask(url, "Hallo", headers=BESUCHER, pc="besucher-2")
+    assert "aufgebraucht" in msgs[-1]["fehler"] and "Uhr" in msgs[-1]["fehler"]
+    assert msgs[0]["tokens"]["rest"] == 0
+    assert len(FakeOllama.seen) == n                  # Ollama wurde nicht gefragt
+
+
+def test_zu_wenig_tokens_fuer_bild(site):
+    url, _ = site
+    support.Handler.budget.charge("pc:besucher-3", "ip:203.0.113.7", 19900)
+    msgs = ask(url, "Schau mal", headers=BESUCHER, pc="besucher-3", bilder=[JPEG])
+    assert "Bild" in msgs[-1]["fehler"] and "ohne Bild" in msgs[-1]["fehler"]
+
+
+def test_kaputtes_bild_wird_abgelehnt(site):
+    url, _ = site
+    with pytest.raises(urllib.error.HTTPError) as e:
+        ask(url, "x", bilder=["%%%"])
+    assert e.value.code == 400 and "beschädigt" in e.value.read().decode()
+
+
+def test_lokal_begrenzt():
+    ollama = start(FakeOllama)
+    cfg = dict(support.DEFAULTS, port=0, lokal_begrenzt=True,
+               ollama="http://127.0.0.1:{}".format(ollama.server_port))
+    srv = support.make_server(cfg)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        url = "http://127.0.0.1:{}".format(srv.server_port)
+        info = json.loads(urllib.request.urlopen(url + "/api/info?pc=abcdefgh9").read())
+        assert info["tokens"]["unbegrenzt"] is False and info["tokens"]["rest"] == 20000
+    finally:
+        srv.shutdown()
+        ollama.shutdown()
+
+
+def test_modell_kann_keine_bilder():
+    assert "keine Bilder" in support._ollama_fehler("model does not support images", True, "gemma3:1b")
+    assert "Ollama meldet" in support._ollama_fehler("anderes", True, "x")

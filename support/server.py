@@ -11,17 +11,26 @@
 # Start:   python support/server.py
 #          python support/server.py --model gemma3:4b --port 8080
 #          python support/server.py --lan      (auch für andere Geräte im WLAN)
+#          python support/server.py --tokens 30000   (mehr Tokens pro PC)
 # Dann im Browser: http://localhost:8080
+#
+# Extras: Bilder (Foto vom Aufbau, Screenshot) mitschicken, drei Stufen
+# (Schnell / Normal / Gründlich) und ein Token-Guthaben pro PC, das alle
+# 120 Minuten wieder voll wird. Der eigene PC (localhost) hat unbegrenzt.
 #
 # Braucht nur Python 3.8+ und Ollama (https://ollama.com). Keine Zusatzpakete.
 
 import argparse
+import base64
+import binascii
 import json
 import math
 import os
 import re
 import socket
 import sys
+import threading
+import time
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -37,6 +46,35 @@ DEFAULTS = {
     "history": 6,               # so viele frühere Nachrichten werden mitgeschickt
     "num_ctx": 8192,            # Kontextgröße für Ollama (Tokens)
     "temperature": 0.2,
+    # Token-Guthaben (gilt für Besucher, z. B. über den Cloudflare-Link oder WLAN)
+    "tokens": 20000,            # pro PC: reicht für ca. 10 Bilder + 30 Minuten Fragen
+    "periode_min": 120,         # danach ist das Guthaben wieder voll
+    "bild_kosten": 600,         # Tokens pro Bild
+    "ip_faktor": 5,             # ein Internetanschluss zusammen höchstens 5 × tokens
+    "lokal_begrenzt": False,    # True: auch der eigene PC hat nur das Guthaben
+    "max_bilder": 4,            # Bilder pro Frage
+}
+
+# Aufwand: wie schnell bzw. wie gründlich geantwortet wird.
+#   faktor      – so viel mal mehr Tokens kostet eine Antwort
+#   doku        – so viel Doku wird mitgeschickt (× context_chars)
+#   num_predict – höchstens so viele Tokens lang ist die Antwort
+STUFEN = {
+    "schnell": {
+        "name": "Schnell", "faktor": 1.0, "doku": 0.5, "num_ctx": 4096, "num_predict": 400,
+        "hinweis": "AUFWAND SCHNELL: Antworte sehr kurz – höchstens 4 Sätze, "
+                   "Code nur die eine nötige Zeile bzw. Funktion.",
+    },
+    "normal": {
+        "name": "Normal", "faktor": 1.5, "doku": 1.0, "num_ctx": 8192, "num_predict": 1000,
+        "hinweis": "",
+    },
+    "gruendlich": {
+        "name": "Gründlich", "faktor": 2.5, "doku": 1.6, "num_ctx": 12288, "num_predict": 2000,
+        "hinweis": "AUFWAND GRÜNDLICH: Lies den Code der Person Zeile für Zeile. Prüfe "
+                   "jede Stelle, die mit der Frage zu tun hat, und kontrolliere deine "
+                   "Lösung, bevor du antwortest. Erkläre Schritt für Schritt, warum.",
+    },
 }
 
 # Diese Dateien bilden das Wissen der KI (relativ zum Projektordner).
@@ -321,9 +359,17 @@ def analyse(question):
     return "\n".join(out)
 
 
-def build_messages(question, history, found, cfg):
+def build_messages(question, history, found, cfg, stufe="normal", bilder=None):
     docs = "\n\n".join("### {} ({})\n{}".format(c.title, c.source, c.text) for c in found)
     system = SYSTEM_PROMPT
+    if STUFEN.get(stufe, STUFEN["normal"])["hinweis"]:
+        system += "\n\n" + STUFEN[stufe]["hinweis"]
+    if bilder:
+        system += ("\n\nBILD: Die Person hat {} Bild(er) mitgeschickt (z. B. Foto vom "
+                   "Aufbau/der Verkabelung, Foto vom LCD oder Screenshot von Thonny). "
+                   "Sag zuerst in einem Satz, was du darauf erkennst (Pins, Kabel, "
+                   "Text, Fehlermeldung), und beantworte dann die Frage. Kannst du "
+                   "etwas nicht sicher erkennen, sag das ehrlich.".format(len(bilder)))
     info = analyse(question)
     if info:
         system += ("\n\nAUTOMATISCHE FEHLERANALYSE (vom Programm sicher erkannt – nimm sie "
@@ -334,19 +380,110 @@ def build_messages(question, history, found, cfg):
     for m in history[-cfg["history"]:]:
         if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str):
             msgs.append({"role": m["role"], "content": m["content"][:4000]})
-    msgs.append({"role": "user", "content": question})
+    last = {"role": "user", "content": question}
+    if bilder:
+        last["images"] = list(bilder)
+    msgs.append(last)
     return msgs
 
 
+# ------------------------------------------------------------ Token-Guthaben
+class Budget:
+    """Token-Guthaben pro PC. Ein Guthaben wird beim ersten Benutzen gestartet
+    und ist nach `periode_min` Minuten wieder voll. Damit niemand mit einem
+    neuen Browserfenster (Inkognito) schummelt, hat zusätzlich jeder
+    Internetanschluss (IP) zusammen höchstens `ip_faktor` × Guthaben."""
+
+    def __init__(self, cfg, clock=time.time):
+        self.limit = int(cfg["tokens"])
+        self.ip_limit = int(cfg["tokens"] * cfg["ip_faktor"])
+        self.period = cfg["periode_min"] * 60
+        self.clock = clock
+        self.data = {}          # Schlüssel -> [Startzeit, verbraucht]
+        self.lock = threading.Lock()
+
+    def _get(self, key):
+        now = self.clock()
+        e = self.data.get(key)
+        if e is None or now - e[0] >= self.period:
+            e = self.data[key] = [now, 0]
+        return e
+
+    def _clean(self):
+        now = self.clock()
+        for k in [k for k, e in self.data.items() if now - e[0] >= self.period]:
+            del self.data[k]
+
+    def status(self, pc, ip):
+        with self.lock:
+            a, b = self._get(pc), self._get(ip)
+            rest_pc = self.limit - a[1]
+            rest_ip = self.ip_limit - b[1]
+            rest = max(0, min(rest_pc, rest_ip))
+            # wann ist wieder etwas da? (das Guthaben, das gerade bremst)
+            voll = a[0] if rest_pc <= rest_ip else b[0]
+            return {"limit": self.limit, "rest": rest,
+                    "voll_um": int(voll + self.period), "unbegrenzt": False}
+
+    def charge(self, pc, ip, amount):
+        with self.lock:
+            self._clean()
+            for key in {pc, ip}:        # ohne Browser-ID ist pc == ip: nur einmal
+                self._get(key)[1] += max(0, int(amount))
+
+
+def kosten(frage, antwort_tokens, stufe, bilder, cfg):
+    """Tokens für eine Frage: (Frage + Antwort) × Aufwand + Bilder."""
+    text = len(frage) // 4 + int(antwort_tokens)
+    return int(round(text * STUFEN[stufe]["faktor"])) + bilder * cfg["bild_kosten"]
+
+
+# ------------------------------------------------------------ Bilder
+MAX_BILD_BYTES = 3 * 1024 * 1024
+
+
+def pruefe_bilder(liste, max_bilder=4):
+    """Mitgeschickte Bilder prüfen (Base64, JPEG oder PNG). Gibt die Liste
+    der Base64-Texte zurück; wirft ValueError mit verständlicher Meldung."""
+    if not liste:
+        return []
+    if not isinstance(liste, list):
+        raise ValueError("Bilder ungültig.")
+    if len(liste) > max_bilder:
+        raise ValueError("Höchstens {} Bilder pro Frage.".format(max_bilder))
+    out = []
+    for b in liste:
+        if not isinstance(b, str):
+            raise ValueError("Bild ungültig.")
+        if b.startswith("data:"):
+            b = b.split(",", 1)[-1]
+        try:
+            raw = base64.b64decode(b, validate=True)
+        except (binascii.Error, ValueError):
+            raise ValueError("Bild ist beschädigt.")
+        if len(raw) > MAX_BILD_BYTES:
+            raise ValueError("Bild ist zu groß (höchstens 3 MB).")
+        if not (raw.startswith(b"\xff\xd8\xff") or raw.startswith(b"\x89PNG")):
+            raise ValueError("Nur Fotos/Screenshots als JPG oder PNG.")
+        out.append(b)
+    return out
+
+
 # ------------------------------------------------------------ Ollama
-def ollama_stream(cfg, messages):
+def ollama_stream(cfg, messages, stats=None, stufe="normal"):
     """Antwort von Ollama Stück für Stück liefern (Generator von Texten).
-    Wirft RuntimeError mit verständlicher Meldung bei Problemen."""
+    Wirft RuntimeError mit verständlicher Meldung bei Problemen.
+    stats (dict) bekommt am Ende "antwort_tokens" (Länge der Antwort)."""
+    st = STUFEN.get(stufe, STUFEN["normal"])
+    model = cfg.get("modelle", {}).get(stufe) or cfg["model"]
+    bild = any(m.get("images") for m in messages)
     body = json.dumps({
-        "model": cfg["model"],
+        "model": model,
         "messages": messages,
         "stream": True,
-        "options": {"num_ctx": cfg["num_ctx"], "temperature": cfg["temperature"]},
+        "options": {"num_ctx": st["num_ctx"],
+                    "num_predict": st["num_predict"],
+                    "temperature": cfg["temperature"]},
     }).encode("utf-8")
     req = urllib.request.Request(cfg["ollama"].rstrip("/") + "/api/chat", data=body,
                                  headers={"Content-Type": "application/json"})
@@ -359,8 +496,8 @@ def ollama_stream(cfg, messages):
             msg = ""
         if e.code == 404 or "not found" in msg:
             raise RuntimeError("Das Modell „{0}“ ist nicht installiert. In der "
-                               "Eingabeaufforderung ausführen: ollama pull {0}".format(cfg["model"]))
-        raise RuntimeError("Ollama meldet einen Fehler: {}".format(msg or e))
+                               "Eingabeaufforderung ausführen: ollama pull {0}".format(model))
+        raise RuntimeError(_ollama_fehler(msg or str(e), bild, model))
     except (urllib.error.URLError, OSError):
         raise RuntimeError("Ollama läuft nicht. Ollama starten (Startmenü → Ollama) "
                            "und die Frage erneut stellen.")
@@ -374,19 +511,58 @@ def ollama_stream(cfg, messages):
             except ValueError:
                 continue
             if data.get("error"):
-                raise RuntimeError("Ollama meldet einen Fehler: {}".format(data["error"]))
+                raise RuntimeError(_ollama_fehler(data["error"], bild, model))
             text = (data.get("message") or {}).get("content", "")
             if text:
                 yield text
             if data.get("done"):
+                if stats is not None and data.get("eval_count"):
+                    stats["antwort_tokens"] = int(data["eval_count"])
                 break
 
 
+def _ollama_fehler(msg, bild, model):
+    if bild and ("image" in msg.lower() or "vision" in msg.lower()):
+        return ("Das Modell „{}“ kann keine Bilder ansehen. Ein Modell mit Bildern "
+                "nehmen, z. B. gemma3:4b (ollama pull gemma3:4b).".format(model))
+    return "Ollama meldet einen Fehler: {}".format(msg)
+
+
 # ------------------------------------------------------------ Webserver
+_PC_ID = re.compile(r"^[A-Za-z0-9-]{8,64}$")
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "lcdlib-support"
     cfg = DEFAULTS
     kb = None
+    budget = None
+
+    # -------------------------------------------------- Wer fragt?
+    def _ip(self):
+        """IP des Besuchers. Über den Cloudflare-Tunnel kommt alles von
+        127.0.0.1 – dann steht die echte IP in Cf-Connecting-IP."""
+        ip = self.client_address[0]
+        cf = self.headers.get("Cf-Connecting-IP")
+        if ip in ("127.0.0.1", "::1", "::ffff:127.0.0.1") and cf:
+            return cf.strip()[:64]
+        return ip
+
+    def _eigener_pc(self):
+        ip = self.client_address[0]
+        return (ip in ("127.0.0.1", "::1", "::ffff:127.0.0.1")
+                and not self.headers.get("Cf-Connecting-IP")
+                and not self.cfg.get("lokal_begrenzt"))
+
+    def _keys(self, pc_id):
+        ip = "ip:" + self._ip()
+        pc = "pc:" + pc_id if isinstance(pc_id, str) and _PC_ID.match(pc_id) else ip
+        return pc, ip
+
+    def _tokens(self, pc_id):
+        if self._eigener_pc():
+            return {"limit": 0, "rest": 0, "voll_um": 0, "unbegrenzt": True}
+        return self.budget.status(*self._keys(pc_id))
 
     def log_message(self, fmt, *args):      # leiser als Standard
         pass
@@ -405,7 +581,13 @@ class Handler(BaseHTTPRequestHandler):
             with open(os.path.join(HERE, "index.html"), "rb") as f:
                 self._send(200, "text/html; charset=utf-8", f.read())
         elif path == "/api/info":
-            info = {"model": self.cfg["model"], "abschnitte": len(self.kb.chunks)}
+            query = self.path.split("?", 1)[1] if "?" in self.path else ""
+            pc_id = dict(p.split("=", 1) for p in query.split("&") if "=" in p).get("pc", "")
+            info = {"model": self.cfg["model"], "abschnitte": len(self.kb.chunks),
+                    "tokens": self._tokens(pc_id), "bild_kosten": self.cfg["bild_kosten"],
+                    "max_bilder": self.cfg["max_bilder"], "periode_min": self.cfg["periode_min"],
+                    "stufen": {k: {"name": v["name"], "faktor": v["faktor"]}
+                               for k, v in STUFEN.items()}}
             self._send(200, "application/json", json.dumps(info).encode("utf-8"))
         else:
             self._send(404, "text/plain; charset=utf-8", "Nicht gefunden".encode("utf-8"))
@@ -415,22 +597,36 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(404, "text/plain; charset=utf-8", b"Nicht gefunden")
         try:
             n = int(self.headers.get("Content-Length", 0))
-            if n <= 0 or n > 100000:
+            if n <= 0 or n > 16 * 1024 * 1024:
                 raise ValueError
             data = json.loads(self.rfile.read(n).decode("utf-8"))
+            if not isinstance(data, dict):
+                raise ValueError
             question = str(data.get("frage", "")).strip()[:4000]
             history = data.get("verlauf") or []
             if not isinstance(history, list):
                 history = []
+            history = [m for m in history if isinstance(m, dict)]
+            stufe = data.get("stufe") if data.get("stufe") in STUFEN else "normal"
+            pc_id = data.get("pc", "")
         except (ValueError, UnicodeDecodeError):
             return self._send(400, "text/plain; charset=utf-8", "Ungültige Anfrage".encode("utf-8"))
+        try:
+            bilder = pruefe_bilder(data.get("bilder"), self.cfg["max_bilder"])
+        except ValueError as e:
+            return self._send(400, "text/plain; charset=utf-8", str(e).encode("utf-8"))
+        if not question and bilder:
+            question = "Was siehst du auf dem Bild? Stimmt da etwas nicht?"
         if not question:
             return self._send(400, "text/plain; charset=utf-8", "Leere Frage".encode("utf-8"))
 
         # Für die Suche auch die letzte eigene Frage berücksichtigen
         # (Nachfragen wie „und mittig?“ haben sonst kaum Suchwörter).
-        prev = [m.get("content", "") for m in history if m.get("role") == "user"][-1:]
-        found = self.kb.search(" ".join(prev + [question]), self.cfg["context_chars"])
+        prev = [str(m.get("content", "")) for m in history if m.get("role") == "user"][-1:]
+        found = self.kb.search(" ".join(prev + [question]),
+                               int(self.cfg["context_chars"] * STUFEN[stufe]["doku"]))
+        eigener = self._eigener_pc()
+        pc, ip = self._keys(pc_id)
 
         self.send_response(200)
         self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
@@ -442,6 +638,22 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write((json.dumps(obj, ensure_ascii=False) + "\n").encode("utf-8"))
             self.wfile.flush()
 
+        # Guthaben prüfen (nur Besucher, nicht der eigene PC)
+        if not eigener:
+            st = self.budget.status(pc, ip)
+            brauche = len(bilder) * self.cfg["bild_kosten"] + 1
+            if st["rest"] < brauche:
+                um = time.strftime("%H:%M", time.localtime(st["voll_um"]))
+                text = ("Deine Tokens sind aufgebraucht. Um {} Uhr ist dein Guthaben "
+                        "wieder voll.".format(um) if st["rest"] <= 0 else
+                        "Für {} Bild(er) reichen deine Tokens nicht mehr ({} übrig, "
+                        "ein Bild kostet {}). Frag ohne Bild oder warte bis {} Uhr."
+                        .format(len(bilder), st["rest"], self.cfg["bild_kosten"], um))
+                out({"tokens": st})
+                out({"fehler": text})
+                return
+
+        stats, antwort = {}, []
         try:
             quellen = []
             for c in found:
@@ -449,13 +661,29 @@ class Handler(BaseHTTPRequestHandler):
                 if q not in quellen:
                     quellen.append(q)
             out({"quellen": quellen[:6]})
-            for text in ollama_stream(self.cfg, build_messages(question, history, found, self.cfg)):
+            msgs = build_messages(question, history, found, self.cfg, stufe, bilder)
+            for text in ollama_stream(self.cfg, msgs, stats, stufe):
+                antwort.append(text)
                 out({"text": text})
+            preis = self._abrechnen(eigener, pc, ip, question, stats, antwort, stufe, bilder)
+            out({"kosten": preis, "tokens": self._tokens(pc_id)})
             out({"fertig": True})
         except RuntimeError as e:
+            self._abrechnen(eigener, pc, ip, question, stats, antwort, stufe, bilder)
             out({"fehler": str(e)})
         except (BrokenPipeError, ConnectionResetError):
-            pass        # Browser hat die Seite geschlossen
+            # Browser geschlossen: bis dahin erzeugte Antwort trotzdem abrechnen
+            self._abrechnen(eigener, pc, ip, question, stats, antwort, stufe, bilder)
+
+    def _abrechnen(self, eigener, pc, ip, question, stats, antwort, stufe, bilder):
+        """Verbrauchte Tokens abziehen. Ohne Antwort (Fehler) kostet nichts."""
+        if not antwort:
+            return 0
+        n = stats.get("antwort_tokens") or len("".join(antwort)) // 4
+        preis = kosten(question, n, stufe, len(bilder), self.cfg)
+        if not eigener:
+            self.budget.charge(pc, ip, preis)
+        return preis
 
 
 def local_ip():
@@ -472,6 +700,7 @@ def local_ip():
 def make_server(cfg, host="127.0.0.1"):
     Handler.cfg = cfg
     Handler.kb = Knowledge()
+    Handler.budget = Budget(cfg)
     return ThreadingHTTPServer((host, cfg["port"]), Handler)
 
 
@@ -482,8 +711,21 @@ def main(argv=None):
     p.add_argument("--ollama", default=DEFAULTS["ollama"], help="Adresse von Ollama")
     p.add_argument("--lan", action="store_true",
                    help="auch für andere Geräte im WLAN erreichbar machen")
+    p.add_argument("--tokens", type=int, default=DEFAULTS["tokens"],
+                   help="Token-Guthaben pro PC (Standard 20000)")
+    p.add_argument("--minuten", type=int, default=DEFAULTS["periode_min"],
+                   help="nach so vielen Minuten ist das Guthaben wieder voll (Standard 120)")
+    p.add_argument("--bild-kosten", type=int, default=DEFAULTS["bild_kosten"],
+                   help="Tokens pro Bild (Standard 600)")
+    p.add_argument("--lokal-begrenzt", action="store_true",
+                   help="Guthaben auch für den eigenen PC (zum Ausprobieren)")
+    p.add_argument("--model-schnell", default="", help="anderes Modell für „Schnell“")
+    p.add_argument("--model-gruendlich", default="", help="anderes Modell für „Gründlich“")
     a = p.parse_args(argv)
-    cfg = dict(DEFAULTS, model=a.model, port=a.port, ollama=a.ollama)
+    cfg = dict(DEFAULTS, model=a.model, port=a.port, ollama=a.ollama, tokens=a.tokens,
+               periode_min=a.minuten, bild_kosten=a.bild_kosten,
+               lokal_begrenzt=a.lokal_begrenzt,
+               modelle={"schnell": a.model_schnell, "gruendlich": a.model_gruendlich})
     host = "0.0.0.0" if a.lan else "127.0.0.1"
     try:
         srv = make_server(cfg, host)
@@ -493,6 +735,9 @@ def main(argv=None):
     print("lcdlib-Support läuft ({} Doku-Abschnitte, Modell {}).".format(
         len(Handler.kb.chunks), cfg["model"]))
     print("Im Browser öffnen:  http://localhost:{}".format(cfg["port"]))
+    print("Tokens pro PC: {} (alle {} Minuten wieder voll, Bild = {}). "
+          "Dein eigener PC: {}.".format(cfg["tokens"], cfg["periode_min"], cfg["bild_kosten"],
+                                       "auch begrenzt" if cfg["lokal_begrenzt"] else "unbegrenzt"))
     if a.lan:
         print("Im WLAN (Handy usw.): http://{}:{}".format(local_ip(), cfg["port"]))
     print("Beenden mit Strg+C (oder Fenster schließen).")
