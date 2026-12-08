@@ -884,8 +884,8 @@ musst – bei Tippfehlern auch „Meintest du …?“. Alle Fehler mit Lösung:
 | `Keine SD-Karte gefunden` | Pins prüfen, Karte FAT32, Modul mit 5 V wenn es einen Regler hat |
 | `SD-Karte ist voll` / `Datei ... nicht gefunden` | lcdlib übersetzt die rohen `OSError`-Nummern in verständliche Sätze |
 
+Fehlermeldungen von lcdlib beginnen mit `LCD ERROR:` (beim Ton mit
 `TON-FEHLER:`, beim OLED `OLED-FEHLER:`) und sagen, was zu tun ist. Jede Meldung mit Lösung steht in
-`TON-FEHLER:`) und sagen, was zu tun ist. Jede Meldung mit Lösung steht in
 [FEHLER.md](FEHLER.md). Wer lieber eine Ausnahme statt einer Bildschirmmeldung möchte:
 `lcdlib.init(..., errors="raise")`.
 
