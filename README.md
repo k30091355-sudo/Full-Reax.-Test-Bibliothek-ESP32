@@ -25,6 +25,9 @@ Dazu kommen zwei Zusatzmodule:
 - **`lcdlib.sound`**: Ton über einen normalen Lautsprecher (I2S-Verstärker
   MAX98357A oder PWM mit Transistor/PAM8403): Piep, Melodien im Hintergrund,
   eingebaute Töne, WAV-Dateien, Tastenklicks.
+- **`lcdlib.oled`**: ein oder **zwei OLEDs nebeneinander** (SSD1306/SH1106)
+  für Text, **40 Emojis** (Smileys, Herz, Stern, Pokal …) in jeder Größe,
+  auch genau über der Mitte beider OLEDs, und Lauftext über beide.
 
 Bedient wird alles mit **fünf Tasten**: ↑ ↓ ← → OK. Sie werden **einmal**
 festgelegt und gelten für alle Module.
@@ -53,6 +56,7 @@ lcdlib.print_at(0, 0, "LCD FUNKTIONIERT")
 | **[docs/BEFEHLE.md](docs/BEFEHLE.md)** | Vollständige Befehlsliste |
 | **[docs/API.md](docs/API.md)** | **Alle Befehle** (über 370) mit genau den Parametern, die es gibt – automatisch aus dem Quellcode |
 | **[docs/FEHLER.md](docs/FEHLER.md)** | **Jede Fehlermeldung mit Lösung** – und `lcdlib.run(An, globals())` erklärt Abstürze direkt in Thonny |
+| **[docs/OLED.md](docs/OLED.md)** | **OLEDs**: Text, Emojis (mit Bild aller Namen), Lauftext, zwei OLEDs nebeneinander anschließen |
 | **[docs/HARDWARE.md](docs/HARDWARE.md)** | Verkabelung, Einschränkungen, Hardware-Checkliste |
 | **[docs/SCHALTPLAN.md](docs/SCHALTPLAN.md)** | **Schaltplan-Maker** (`schaltplan/Schaltplan-Maker.html`): Aufbau im Browser zeichnen, Fehler prüfen, passenden Code erzeugen |
 | **[docs/CODE.md](docs/CODE.md)** | Wie der gesamte Code aufgebaut ist und funktioniert |

@@ -51,6 +51,9 @@ SCRIPTS = {
                             "down", "down", "ok"],
     "18_uhr_einfach.py": [],
     "19_ton_ohne_lcd.py": [],
+    "22_oled_text.py": [],
+    "23_oled_emojis.py": [],
+    "24_oled_lauftext.py": [],
     "20_abspann.py": [("wait", 9000)],
     "16_ton.py": [("wait", 1000), "ok", ("wait", 500), "down", "ok", ("wait", 3000),
                   "down", "ok", ("wait", 2000), "down", "ok", ("wait", 8000),
@@ -65,15 +68,22 @@ def test_example_runs(name, rig, monkeypatch, capsys):
     monkeypatch.setattr(time, "sleep", lambda s: timing.sleep_ms(int(s * 1000)))
     # Beispiele rufen init() mit Standardwerten auf – Emulator ist 20x4 an 0x27
     rig.keys(*SCRIPTS[name])
+    from tools import fake_machine
     if "uhr" in name:
-        from tools import fake_machine
         fake_machine.attach_rtc("DS3231", (2026, 12, 3, 14, 30, 0))
+    oleds = []
+    if "oled" in name:
+        oleds = [fake_machine.attach_oled(0x3C), fake_machine.attach_oled(0x3D)]
     try:
         runpy.run_path(path(name), run_name="__main__")
     finally:
-        from lcdlib import rtc, sound
+        from lcdlib import oled, rtc, sound
         sound.deinit()
         rtc.deinit()
+        oled.deinit()
+    if oleds:
+        assert "OLED-FEHLER" not in capsys.readouterr().out
+        assert any(e.data_bytes > 2048 for e in oleds)          # es wurde gezeichnet
     assert rig.script == [] or all(isinstance(x, tuple) for x in rig.script), rig.script
 
 
@@ -145,6 +155,35 @@ def test_example_21_reaktionstest(rig, monkeypatch):
     zeit = int(shots[0][0].split()[1])
     assert 240 <= zeit <= 300
     assert "Tschüss" in rig.screen()[1]
+
+
+def test_example_25_oled_stimmung(rig, monkeypatch, capsys):
+    """LCD-Menü + zwei OLEDs: Frühstart -> wütend, schnell -> lachen + Pokal, Bestzeit -> Krone."""
+    from lcdlib import oled
+    from lcdlib.utils import timing
+    from tools import fake_machine
+    monkeypatch.setattr(time, "ticks_ms", lambda: timing.ticks_ms(), raising=False)
+    monkeypatch.setattr(time, "ticks_diff", lambda a, b: timing.ticks_diff(a, b), raising=False)
+    monkeypatch.setattr(time, "sleep_ms", lambda ms: timing.sleep_ms(ms), raising=False)
+    import random
+    monkeypatch.setattr(random, "randint", lambda lo, hi: 2000)     # immer 2 s warten
+    a, b = fake_machine.attach_oled(0x3C), fake_machine.attach_oled(0x3D)
+    shown, texts = [], []
+    orig_emoji, orig_scroll = oled.emoji, oled.scroll_text
+    monkeypatch.setattr(oled, "emoji", lambda n, *x, **k: (shown.append(n), orig_emoji(n, *x, **k))[1])
+    monkeypatch.setattr(oled, "scroll_text", lambda t, *x, **k: (texts.append(t), orig_scroll(t, *x, **k))[1])
+    rig.keys("ok", "ok",                                    # Start, sofort OK = zu früh
+             "ok", ("wait", 2000), ("wait", 200), "ok",     # Start, 2 s, nach 200 ms OK
+             "down", "ok", ("wait", 2500), "ok", "down", "ok")  # Bestzeit, Beenden
+    try:
+        runpy.run_path(path("25_oled_stimmung.py"), run_name="__main__")
+    finally:
+        oled.deinit()
+    assert shown[:3] == ["glücklich", "mittel", "wütend"], shown
+    assert "überrascht" in shown and "lachen" in shown and shown[-2:] == ["krone", "schlafen"], shown
+    assert len(texts) == 1 and texts[0].startswith("Neue Bestzeit {pokal}")
+    assert "OLED-FEHLER" not in capsys.readouterr().out
+    assert a.data_bytes > 2048 and b.data_bytes > 2048
 
 
 def test_example_17_uhr(rig, monkeypatch):

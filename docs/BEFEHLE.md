@@ -563,7 +563,35 @@ und die Datum/Uhrzeit-Spalten in CSV-Dateien. Die Systemuhr wird alle
 
 ---
 
-## 15. Fehler-Hilfe – Abstürze auf Deutsch erklärt
+## 15. OLED – `from lcdlib import oled`
+
+Ein oder zwei OLEDs (SSD1306 / SH1106) für **Text, Emojis und Lauftext**.
+Zwei OLEDs nebeneinander sind eine Fläche von 256 × 64 Punkten. Ein Emoji
+ohne Position steht genau über der Mitte. Ausführlich mit Verkabelung und
+Bild aller Emojis: **[OLED.md](OLED.md)**. Beispiele: `examples/einfach/22_oled_text.py`
+bis `24_oled_lauftext.py`, `examples/schwer/25_oled_stimmung.py`.
+
+| Befehl | Aufgabe | Beispiel |
+|---|---|---|
+| `oled.print(text)` | Text Zeile für Zeile (rutscht nach oben) | `oled.print("Hallo")` |
+| `oled.print_line(zeile, text)` | Zeile 0–7 neu schreiben; `align="center"`, `size=2`, `display=1`/`2` | `oled.print_line(0, "Punkte: 7")` |
+| `oled.print_at(x, y, text)` | Text an eine Stelle in Punkten (`None` = Mitte) | `oled.print_at(None, 50, "OK")` |
+| `oled.emoji(name)` | Emoji groß in der Mitte; `size=32`, `x=`, `y=`, `display=1`/`2` | `oled.emoji("zwinkern")` |
+| `oled.scroll_text(text)` | Lauftext über beide OLEDs; `size`, `y`, `loops`, `step` | `oled.scroll_text("Top {herz}")` |
+| `oled.clear()` | alles löschen (`display=1`/`2`: nur ein OLED) | `oled.clear()` |
+| `oled.emojis()` | alle Emoji-Namen anzeigen | `oled.emojis()` |
+
+`{name}` im Text wird zum Emoji: `oled.print("Ich {herz} dich")`. Bei `.format()`
+doppelte Klammern: `"{{herz}} {} ms".format(zeit)`.
+
+Weitere Befehle (optional): `oled.init(sda2=…, scl2=…, chip="SH1106", swap=True, flip=True, gap=6)`,
+`oled.emoji_demo()`, `oled.contrast(0–255)`, `oled.invert()`, `oled.flip()`, `oled.on()`/`oled.off()`,
+`oled.pixel`, `oled.line`, `oled.rect`, `oled.circle`, `oled.text_width`, `oled.auto_show(False)` + `oled.show()`,
+`oled.info()`, `oled.count()`, `oled.width()`, `oled.height()`.
+
+---
+
+## 16. Fehler-Hilfe – Abstürze auf Deutsch erklärt
 
 Ganz unten im Programm statt `An()`:
 

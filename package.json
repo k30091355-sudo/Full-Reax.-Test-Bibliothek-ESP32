@@ -94,6 +94,30 @@
       "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/menus/screen.py"
     ],
     [
+      "lcdlib/oled/__init__.py",
+      "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/oled/__init__.py"
+    ],
+    [
+      "lcdlib/oled/canvas.py",
+      "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/oled/canvas.py"
+    ],
+    [
+      "lcdlib/oled/driver.py",
+      "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/oled/driver.py"
+    ],
+    [
+      "lcdlib/oled/emoji_data.py",
+      "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/oled/emoji_data.py"
+    ],
+    [
+      "lcdlib/oled/emoji_draw.py",
+      "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/oled/emoji_draw.py"
+    ],
+    [
+      "lcdlib/oled/font.py",
+      "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/oled/font.py"
+    ],
+    [
       "lcdlib/rtc/__init__.py",
       "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/rtc/__init__.py"
     ],

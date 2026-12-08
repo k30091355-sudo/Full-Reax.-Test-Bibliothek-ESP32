@@ -1050,6 +1050,124 @@ Mehrere JSON-Zeilen über eine Verbindung senden, nach jeder Zeile auf "OK" wart
 
 Alle gespeicherten Listen senden (wie lcdlib.send_lists).
 
+## oled – `from lcdlib import oled`
+
+### oled.init(sda=None, scl=None, address=None, sda2=None, scl2=None, address2=None, count=None, chip="SSD1306", height=64, gap=0, swap=False, flip=False, freq=400000, i2c=None, i2c2=None)
+
+OLED(s) starten. Ohne Angaben wird automatisch gesucht.
+
+### oled.deinit()
+
+OLEDs vergessen (beim nächsten Befehl wird neu gesucht).
+
+### oled.is_ready()
+
+True, wenn die OLEDs gestartet sind.
+
+### oled.text_width(text, size=1)
+
+Breite eines Textes in Punkten (Emojis {name} mitgezählt).
+
+### oled.print(*werte, sep=" ", size=1)
+
+Text ausgeben wie in Thonny: Zeile für Zeile, ist das OLED voll, rutscht alles nach oben. size=2: doppelt so groß.
+
+### oled.print_line(row, text="", align="left", size=1, display=None, invert=False)
+
+Eine Zeile neu schreiben (der Rest der Zeile wird gelöscht). row: 0 = oben (bei size=1 gibt es 8 Zeilen: 0 bis 7, bei size=2: 0 bis 3) align: "left", "center" oder "right" display: 1 = nur linkes OLED, 2 = nur rechtes (weglassen = ganze Breite)
+
+### oled.print_at(x, y, text, size=1, display=None, invert=False)
+
+Text an eine Stelle in PUNKTEN schreiben (x nach rechts, y nach unten). x=None: waagrecht in die Mitte, y=None: senkrecht in die Mitte. Bei zwei OLEDs geht x von 0 bis 255 (rechtes OLED ab 128). Mehrere Zeilen mit "\n". Der Hintergrund des Textes wird gelöscht.
+
+### oled.clear(display=None)
+
+Alles löschen (oder nur display=1 / display=2).
+
+### oled.emoji(name, x=None, y=None, size=None, display=None, invert=False)
+
+Emoji zeichnen. Ohne x/y: genau in die Mitte – bei zwei OLEDs also halb aufs linke, halb aufs rechte OLED. size: Größe in Punkten (weglassen = so hoch wie das OLED, also 64) x, y: linke obere Ecke in Punkten display: 1 = Mitte des linken OLEDs, 2 = Mitte des rechten Alle Namen: oled.emojis()
+
+### oled.emojis(show=True)
+
+Alle Emoji-Namen. show=True: auch in der Kommandozeile anzeigen.
+
+### oled.emoji_demo(pause_ms=1500, names=None)
+
+Alle Emojis nacheinander mit Namen zeigen – zum Aussuchen.
+
+### oled.scroll_text(text, y=None, size=2, loops=1, speed_ms=20, step=2, display=None, invert=False)
+
+Lauftext von rechts nach links – bei zwei OLEDs über BEIDE hinweg. Emojis gehen auch: oled.scroll_text("Gewonnen {pokal} {herz}") y: obere Kante in Punkten (weglassen = Mitte); size: 1 bis 8 (Standard 2) loops: wie oft durchlaufen; speed_ms: Wartezeit pro Schritt; step: Punkte pro Schritt (größer = schneller)
+
+### oled.pixel(x, y, color=1)
+
+Einen Punkt setzen (color=1) oder löschen (color=0).
+
+### oled.get_pixel(x, y)
+
+1, wenn der Punkt leuchtet, sonst 0.
+
+### oled.line(x0, y0, x1, y1, color=1)
+
+Linie von (x0, y0) nach (x1, y1).
+
+### oled.rect(x, y, w, h, fill=False, color=1)
+
+Rechteck (fill=True: gefüllt; color=0 löscht den Bereich).
+
+### oled.circle(x, y, r, fill=False, color=1)
+
+Kreis um (x, y) mit Radius r (fill=True: gefüllt).
+
+### oled.show()
+
+Gezeichnetes anzeigen (nur nötig nach oled.auto_show(False)).
+
+### oled.auto_show(on=True)
+
+False: erst alles zeichnen, dann mit oled.show() auf einmal zeigen (schneller, kein Flackern bei vielen Befehlen hintereinander).
+
+### oled.contrast(value)
+
+Helligkeit 0 (dunkel) bis 255 (hell).
+
+### oled.invert(on=True)
+
+True: dunkle Schrift auf hellem Grund.
+
+### oled.flip(on=True)
+
+True: Bild um 180° drehen (OLED steht auf dem Kopf).
+
+### oled.on()
+
+OLED wieder einschalten.
+
+### oled.off()
+
+OLED ausschalten (Bild bleibt gespeichert, oled.on() zeigt es wieder).
+
+### oled.width()
+
+Breite in Punkten: 128 (ein OLED) oder 256 (zwei OLEDs).
+
+### oled.height()
+
+Höhe in Punkten: 64 (oder 32).
+
+### oled.count()
+
+Anzahl der OLEDs (0, 1 oder 2).
+
+### oled.info()
+
+Zeigt, welche OLEDs gefunden wurden.
+
+### oled.lauftext(text, y=None, size=2, loops=1, speed_ms=20, step=2, display=None, invert=False)
+
+Lauftext von rechts nach links – bei zwei OLEDs über BEIDE hinweg. Emojis gehen auch: oled.scroll_text("Gewonnen {pokal} {herz}") y: obere Kante in Punkten (weglassen = Mitte); size: 1 bis 8 (Standard 2) loops: wie oft durchlaufen; speed_ms: Wartezeit pro Schritt; step: Punkte pro Schritt (größer = schneller)
+
 ---
 
-372 Befehle insgesamt.
+401 Befehle insgesamt.

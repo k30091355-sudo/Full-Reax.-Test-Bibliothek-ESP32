@@ -8,7 +8,8 @@ KNOWN = {
     0x20: "PCF8574 (LCD-Adapter, A0-A2 auf GND)",
     0x27: "PCF8574 (LCD-Adapter, Standard)",
     0x38: "PCF8574A (LCD-Adapter, A0-A2 auf GND)",
-    0x3C: "OLED-Display (SSD1306)",
+    0x3C: "OLED-Display (SSD1306/SH1106) – from lcdlib import oled",
+    0x3D: "OLED-Display (zweite Adresse) – from lcdlib import oled",
     0x3F: "PCF8574A (LCD-Adapter, Standard)",
     0x48: "ADS1115 / Temperatursensor",
     0x51: "RTC PCF8563 (Uhrzeitmodul)",
@@ -20,6 +21,9 @@ KNOWN = {
 
 LCD_ADDRESSES = (0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27,
                  0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F)
+
+
+OLED_LIKE = (0x3C, 0x3D)         # Adressen, unter denen meistens ein OLED antwortet
 
 
 def hexaddr(a):
@@ -77,8 +81,10 @@ def scan_i2c(i2c=None, sda=21, scl=22, freq=100000, show=True):
 
 
 def find_lcd(i2c):
-    """Erste Adresse, die nach einem LCD-Adapter aussieht, oder None."""
-    for a in scan(i2c):
-        if a in LCD_ADDRESSES:
+    """Erste Adresse, die nach einem LCD-Adapter aussieht, oder None.
+    0x3C/0x3D sind meistens OLEDs: Sie werden nur genommen, wenn sonst nichts da ist."""
+    found = [a for a in scan(i2c) if a in LCD_ADDRESSES]
+    for a in found:
+        if a not in OLED_LIKE:
             return a
-    return None
+    return found[0] if found else None

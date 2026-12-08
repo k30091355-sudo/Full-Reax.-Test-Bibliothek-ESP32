@@ -29,7 +29,7 @@ def test_anleitung_bilder_vollstaendig():
     r = run("tools/anleitung_bilder.py")
     assert r.returncode == 0, r.stderr
     text = ""
-    for name in ("ANLEITUNG.md", "ANLEITUNG_CMD.md"):
+    for name in ("ANLEITUNG.md", "ANLEITUNG_CMD.md", "OLED.md"):
         text += open(os.path.join(ROOT, "docs", name), encoding="utf-8").read()
     used = set(re.findall(r"bilder/([a-z0-9_]+\.svg)", text))
     have = set(f for f in os.listdir(os.path.join(ROOT, "docs", "bilder")) if f.endswith(".svg"))

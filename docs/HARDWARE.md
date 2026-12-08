@@ -97,6 +97,19 @@ from lcdlib import rtc
 rtc.init()
 ```
 
+### OLED (SSD1306 / SH1106)
+
+| OLED | ESP32 |
+|---|---|
+| GND | GND |
+| VCC | 3V3 |
+| SCL | GPIO 22 (wie das LCD) |
+| SDA | GPIO 21 (wie das LCD) |
+
+Adresse `0x3C`. **Zwei OLEDs** nebeneinander: eins auf `0x3D` umlöten oder
+an eigene Pins (`oled.init(sda2=18, scl2=19)`). Alles dazu in
+[OLED.md](OLED.md#verkabelung).
+
 ### Ton (Lautsprecher)
 
 > **Nie einen Lautsprecher direkt an einen GPIO anschließen!** Ein

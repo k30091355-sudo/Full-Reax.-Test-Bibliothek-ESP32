@@ -74,6 +74,7 @@ GROUPS = [   # (Dateipfad-Anfang, Überschrift)
     ("lcdlib/ui", "Meldungen und UI-Elemente"),
     ("lcdlib/lists", "Listen"),
     ("lcdlib/sound", "Ton (TON-FEHLER)"),
+    ("lcdlib/oled", "OLED (OLED-FEHLER)"),
     ("lcdlib/rtc", "Uhrzeitmodul"),
     ("lcdlib/sd", "SD-Karte"),
     ("lcdlib/transfer", "WLAN-Übertragung"),
@@ -123,7 +124,7 @@ def library_messages():
                     continue
                 fn = node.func
                 name = fn.id if isinstance(fn, ast.Name) else getattr(fn, "attr", "")
-                if name not in ("report", "LCDError"):
+                if name not in ("report", "_report", "_lcd_report", "LCDError"):
                     continue
                 text = _text(node.args[0])
                 if not text or text in seen:
@@ -180,7 +181,7 @@ def build():
             else:
                 L.append("- " + line.strip().split(". ", 1)[-1])
         L.append("")
-    L += ["## Meldungen der Bibliothek (LCD ERROR / TON-FEHLER)", "",
+    L += ["## Meldungen der Bibliothek (LCD ERROR / TON-FEHLER / OLED-FEHLER)", "",
           "Diese Meldungen schreibt lcdlib selbst in die Kommandozeile – das",
           "Programm läuft dabei meist weiter. Die Lösung steht schon im Text",
           "(„…“ steht für Werte wie Pins, Namen oder Zahlen).", ""]

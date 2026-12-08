@@ -12,6 +12,11 @@ mit der Tastatur:
 Aufruf (im Hauptordner des Repositorys):
     python tools/simulator.py examples/einfach/04_menue.py
     python tools/simulator.py examples/schwer/05_tastatur.py --size 16x2
+    python tools/simulator.py examples/einfach/23_oled_emojis.py --oled 2
+
+OLEDs (from lcdlib import oled) werden automatisch mit angezeigt, wenn das
+Programm sie benutzt (--oled 1 oder 2 erzwingt die Anzahl, --oled 0 keine).
+--png bild.png speichert am Ende ein Bild der OLEDs.
 
 Hinweis: Linux/macOS-Terminal oder Windows (msvcrt). Eigene Zeichen werden
 als Platzhalter angezeigt, invertierte Zeichen (Markierung) in [eckigen
@@ -167,10 +172,18 @@ def key_reader(stop):
         termios.tcsetattr(fd, termios.TCSADRAIN, old)
 
 
-def screen_printer(emu, stop):
+def render_all(emu, oleds):
+    out = render(emu)
+    if oleds:
+        from tools import oled_bild
+        out += "\n" + oled_bild.braille(oleds)
+    return out
+
+
+def screen_printer(emu, stop, oleds=()):
     last = None
     while not stop.is_set():
-        out = render(emu)
+        out = render_all(emu, oleds)
         if out != last:
             sys.stdout.write("\033[H\033[J" + out + "\n")
             sys.stdout.flush()
@@ -183,9 +196,20 @@ def main():
     p.add_argument("script", help="Python-Datei (z. B. examples/einfach/04_menue.py)")
     p.add_argument("--size", default="20x4", help="16x2 oder 20x4")
     p.add_argument("--address", default="0x27")
+    p.add_argument("--oled", type=int, default=None, help="Anzahl OLEDs: 0, 1 oder 2")
+    p.add_argument("--oled-chip", default="SSD1306", help="SSD1306 oder SH1106")
+    p.add_argument("--png", default=None, help="am Ende ein Bild der OLEDs speichern")
     a = p.parse_args()
     cols, rows = (int(x) for x in a.size.lower().split("x"))
     emu = fake_machine.attach_lcd(cols, rows, int(a.address, 16))
+    n_oled = a.oled
+    if n_oled is None:
+        try:
+            src = open(a.script, encoding="utf-8").read()
+        except OSError:
+            src = ""
+        n_oled = 2 if ("import oled" in src or "lcdlib.oled" in src) else 0
+    oleds = [fake_machine.attach_oled(0x3C + i, a.oled_chip.upper()) for i in range(min(2, n_oled))]
     # Uhrzeitmodul (DS3231) mit der Uhrzeit des PCs (Normalzeit, wie im echten Modul)
     import time as _t
     _std = _t.gmtime(_t.time() + 3600)
@@ -201,7 +225,7 @@ def main():
     lcdlib.init = sim_init
     stop = threading.Event()
     threading.Thread(target=key_reader, args=(stop,), daemon=True).start()
-    threading.Thread(target=screen_printer, args=(emu, stop), daemon=True).start()
+    threading.Thread(target=screen_printer, args=(emu, stop, oleds), daemon=True).start()
     try:
         runpy.run_path(a.script, run_name="__main__")
         time.sleep(0.3)
@@ -209,7 +233,11 @@ def main():
         pass
     finally:
         stop.set()
-        print(render(emu))
+        print(render_all(emu, oleds))
+        if a.png and oleds:
+            from tools import oled_bild
+            oled_bild.png(a.png, oleds)
+            print("Bild gespeichert:", a.png)
         print("Programm beendet.")
 
 

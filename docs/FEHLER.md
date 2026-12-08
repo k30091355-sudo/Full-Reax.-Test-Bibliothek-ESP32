@@ -317,6 +317,7 @@ Auch so: `ZeroDivisionError: division by zero`
 
 - Mit Standardwert lesen: daten.get("Signal", 1)
 - Schreibweise des Namens prüfen.
+- Steht der Name in geschweiften Klammern in einem Text mit .format()? Dann .format(name=wert) schreiben – oder bei einem OLED-Emoji die Klammern doppelt schreiben (siehe docs/OLED.md).
 
 ### OSError: [Errno 2] ENOENT
 
@@ -490,7 +491,7 @@ Auch so: `SyntaxError: can't assign to expression`
 
 - Datei als UTF-8 speichern; Umlaute im Dateinamen vermeiden.
 
-## Meldungen der Bibliothek (LCD ERROR / TON-FEHLER)
+## Meldungen der Bibliothek (LCD ERROR / TON-FEHLER / OLED-FEHLER)
 
 Diese Meldungen schreibt lcdlib selbst in die Kommandozeile – das
 Programm läuft dabei meist weiter. Die Lösung steht schon im Text
@@ -673,6 +674,49 @@ Programm läuft dabei meist weiter. Die Lösung steht schon im Text
 
 - **WAV-Format wird nicht unterstützt (… Hz): …**
   Tipp: als WAV, 16 Bit, mono, 8000–44100 Hz speichern.
+
+### OLED (OLED-FEHLER)
+
+- **align muss "left", "center" oder "right" sein.**
+
+- **count muss 1 oder 2 sein (nicht …).**
+
+- **display=… gibt es nicht. …**
+
+- **Für das zweite OLED sda2 UND scl2 angeben.**
+
+- **height muss 64 oder 32 sein (nicht …).**
+
+- **Kein OLED an Adresse ….**
+  Gefunden: …
+
+- **Kein OLED gefunden (erwartet 0x3C oder 0x3D).**
+  Gefunden: …
+  VCC an 3.3V, GND, SDA, SCL prüfen (Standard: SDA=21, SCL=22).
+
+- **Nur ein OLED gefunden (…), count=2 verlangt zwei.**
+  Zwei OLEDs am selben Bus brauchen verschiedene Adressen
+  (0x3C und 0x3D: Widerstand auf der Rückseite umlöten)
+  oder das zweite an eigene Pins: oled.init(sda2=.., scl2=..).
+
+- **OLED-Typ '…' unbekannt. Möglich: SSD1306, SH1106.**
+
+- **size muss 1 bis 8 sein (1 = klein, 2 = doppelt so groß ...).**
+
+- **size muss zwischen 8 und 128 liegen (z. B. 16, 32, 48, 64).**
+
+- **size=… ist zu groß für ein … Punkte hohes OLED.**
+
+- **Zeile … gibt es nicht. Bei size=… gehen die Zeilen 0 bis ….**
+
+- **Zweites OLED an Adresse … nicht gefunden.**
+  Gefunden: …
+
+- **Zweites OLED nicht gefunden (Pins SDA=…, SCL=…).**
+  Gefunden: …
+
+- **… (Adresse 0x…) antwortet nicht (…).**
+  Kabel SDA/SCL, VCC und GND prüfen.
 
 ### Uhrzeitmodul
 

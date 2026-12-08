@@ -411,3 +411,68 @@ def test_menu_ohne_ausgang():
 ])
 def test_menu_mit_ausgang_keine_warnung(aenderung):
     assert _menu_warnung(KEIN_AUSGANG.replace(*aenderung)) == []
+
+
+# ------------------------------------------------------------ "{name}".format(...)
+def test_format_mit_emoji_namen():
+    code = ("from lcdlib import oled\nzeit = 5\n"
+            "oled.scroll_text(\"Bestzeit {pokal} {} ms\".format(zeit))\n")
+    b = [x for x in pruefer.pruefe(code) if "KeyError" in x["text"]]
+    assert len(b) == 1 and b[0]["zeile"] == 3 and "{{pokal}}" in b[0]["text"]
+
+
+@pytest.mark.parametrize("zeile, fehler", [
+    ('"Zeit {zeit} ms".format(zeit)', True),
+    ('"Zeit {zeit} ms".format(zeit=zeit)', False),
+    ('"{{herz}} {} ms".format(5)', False),
+    ('"{0} {1:>3}".format(1, 2)', False),
+    ('"{name.x}".format(**werte)', False),
+    ('"{a[0]}".format(a=[1])', False),
+])
+def test_format_namen(zeile, fehler):
+    b = [x for x in pruefer.pruefe("werte = {}\nprint(" + zeile + ")\n") if "KeyError" in x["text"]]
+    assert bool(b) == fehler, b
+
+
+def test_oled_befehle_bekannt():
+    lib = pruefer.library()
+    for name in ("oled.print", "oled.emoji", "oled.scroll_text", "oled.print_line", "oled.init"):
+        assert lib.lookup(name) is not None, name
+    code = "from lcdlib import oled\noled.emoji('herz', grosse=32)\noled.blink()\n"
+    texte = " ".join(b["text"] for b in pruefer.pruefe(code))
+    assert "grosse" in texte and "oled.blink gibt es nicht" in texte
+
+
+OLED_KOPF = "from lcdlib import oled\n"
+
+
+@pytest.mark.parametrize("zeile, art, stueck", [
+    ('oled.emoji("glücklch")', "fehler", "Meintest du: glücklich"),
+    ('oled.emoji("hertz", size=32)', "fehler", "herz"),
+    ('oled.emoji("gluecklich", display=3)', "fehler", "display=3"),
+    ('oled.print("Hallo {hertz}")', "hinweis", "{hertz}"),
+    ('oled.scroll_text(text="Sieg {pokall}")', "hinweis", "pokal"),
+    ('oled.print_line(0, f"{{stern}} {{stren}}")', "hinweis", "{stren}"),
+    ('oled.message("Hallo")', "hinweis", "LCD-Befehl"),
+    ('oled.Menu("Start")', "hinweis", "keine Menüs"),
+    ('oled.print_center(1, "x")', "hinweis", 'align="center"'),
+])
+def test_oled_pruefungen(zeile, art, stueck):
+    b = [x for x in befunde(OLED_KOPF + zeile + "\n", art) if stueck in x["text"]]
+    assert b and b[0]["zeile"] == 2, befunde(OLED_KOPF + zeile + "\n")
+
+
+@pytest.mark.parametrize("zeile", [
+    'oled.emoji("gluecklich")', 'oled.emoji("sauer", display=2)', 'oled.emoji(name)',
+    'oled.print("Gut {herz} {ok}")', 'oled.scroll_text("Sieger {pokal}", size=3)',
+    'oled.print_line(0, "Mitte", align="center", display=1)',
+])
+def test_oled_richtig_ohne_befund(zeile):
+    code = OLED_KOPF + "name = 'herz'\n" + zeile + "\n"
+    assert not [b for b in befunde(code) if b["art"] in ("fehler", "hinweis")], befunde(code)
+
+
+def test_oled_beispiele_sauber():
+    for f in sorted(glob.glob(os.path.join(ROOT, "examples", "*", "2[2-5]_oled_*.py"))):
+        b = [x for x in befunde(open(f, encoding="utf-8").read()) if x["art"] == "fehler"]
+        assert not b, (f, b)

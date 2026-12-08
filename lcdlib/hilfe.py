@@ -248,7 +248,10 @@ RULES = [
      "KeyError: 'Signal'",
      "Im Dictionary (z. B. aus einer JSON-Datei) gibt es den Eintrag {name} nicht.",
      ["Mit Standardwert lesen: daten.get(\"Signal\", 1)",
-      "Schreibweise des Namens prüfen."]),
+      "Schreibweise des Namens prüfen.",
+      "Steht der Name in geschweiften Klammern in einem Text mit .format()? Dann "
+      ".format(name=wert) schreiben – oder bei einem OLED-Emoji die Klammern doppelt "
+      "schreiben (siehe docs/OLED.md)."]),
 
     ("datei", ("OSError",), [("enoent",), ("errno 2]",), ("no such file",)],
      "OSError: [Errno 2] ENOENT",

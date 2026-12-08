@@ -25,7 +25,7 @@ ROOT = os.path.dirname(HERE)
 LIB = os.path.join(ROOT, "lcdlib")
 
 # Unterpakete, die man selbst importiert (from lcdlib import sound …)
-MODULES = ("sound", "rtc", "sd", "transfer")
+MODULES = ("sound", "rtc", "sd", "transfer", "oled")
 # interne Namen, die nicht als Befehl gelten
 INTERN = {"state", "hold", "release"}
 
@@ -462,6 +462,19 @@ def _similar(name, candidates):
 _LIB = None
 
 
+def _emoji_draw():
+    """lcdlib.oled.emoji_draw (Emoji-Namen) oder None."""
+    try:
+        sys.path.insert(0, ROOT)
+        from lcdlib.oled import emoji_draw
+        return emoji_draw
+    except Exception:
+        return None
+    finally:
+        if sys.path and sys.path[0] == ROOT:
+            sys.path.pop(0)
+
+
 def library():
     global _LIB
     if _LIB is None:
@@ -567,6 +580,8 @@ class Checker:
         self._check_value_attr()
         self._check_menu_value()
         self._check_menu_exit()
+        self._check_format()
+        self._check_oled()
         self._tips()
         return self.result()
 
@@ -1186,6 +1201,122 @@ class Checker:
                                  "{}.value()".format(t.value.id, t.value.id), fname)
 
     # -------------------------------------------------- menu.run() verworfen
+    # -------------------------------------------------- "{name}".format(...)
+    def _check_format(self):
+        """"{pokal} {} ms".format(zeit) -> KeyError: Namen in { } brauchen name=...
+        Bei OLED-Emojis ist die Lösung {{pokal}} (doppelte Klammern)."""
+        import string
+        em = _emoji_draw()
+        emojis = set(em.ORDER) | set(em.ALIASES) if em else set()
+        for scope, fname in self._scopes():
+            for n in self._walk(scope):
+                if not (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                        and n.func.attr == "format" and isinstance(n.func.value, ast.Constant)
+                        and isinstance(n.func.value.value, str)):
+                    continue
+                if any(k.arg is None for k in n.keywords):
+                    continue                            # **werte: nicht prüfbar
+                given = {k.arg for k in n.keywords}
+                try:
+                    fields = [f for _, f, _, _ in string.Formatter().parse(n.func.value.value)
+                              if f]
+                except ValueError:
+                    self.add("fehler", n, "Die Klammern { } im Text passen nicht zusammen → "
+                             "ValueError. Eine { allein schreibt man als {{.", fname)
+                    continue
+                for f in fields:
+                    name = re.split(r"[.\[!:]", f, maxsplit=1)[0]
+                    if not name or name.isdigit() or name in given:
+                        continue
+                    if name in emojis or name.replace("ue", "ü") in emojis:
+                        self.add("fehler", n, "„{{{0}}}“ in .format(): .format() sucht einen Wert "
+                                 "namens {0} → KeyError: '{0}'. Für das OLED-Emoji doppelte "
+                                 "Klammern schreiben: {{{{{0}}}}}".format(name), fname)
+                    else:
+                        self.add("fehler", n, "„{{{0}}}“ in .format(), aber kein {0}=… in den "
+                                 "Klammern → KeyError: '{0}'. Entweder .format({0}={0}) "
+                                 "oder {{}} ohne Namen.".format(name), fname)
+
+    # -------------------------------------------------- OLED
+    # Funktion -> (Position des Texts, Name des Parameters)
+    _OLED_TEXT = {"print_line": (1, "text"), "print_at": (2, "text"),
+                  "scroll_text": (0, "text"), "lauftext": (0, "text")}
+    @staticmethod
+    def _arg(call, pos, name):
+        if name and any(k.arg == name for k in call.keywords):
+            return next(k.value for k in call.keywords if k.arg == name)
+        return call.args[pos] if pos is not None and len(call.args) > pos else None
+
+    def _check_oled(self):
+        """OLED: unbekannte Emoji-Namen, {name} im Text, display=3,
+        LCD-Befehle (Menü, message …) auf dem OLED."""
+        em = _emoji_draw()
+        if em is None:
+            return
+        names = list(em.ORDER) + list(em.ALIASES)
+
+        def vorschlag(name):
+            s = _similar(em.norm(name), names)
+            return " Meintest du: {} ?".format(", ".join(s[:3])) if s else ""
+
+        module_types = self._scope_types(self.tree) if not self.funcs else {}
+        for scope, fname in self._scopes():
+            types = dict(module_types)
+            types.update(self._scope_types(scope))
+            for n in self._walk(scope):
+                if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Load):
+                    base = self.resolve(n.value, types)
+                    if isinstance(base, Entry) and base.name == "lcdlib.oled" \
+                            and n.attr not in base.members and not n.attr.startswith("_"):
+                        if n.attr == "print_center":
+                            self.add("hinweis", n, "Auf dem OLED: oled.print_line(zeile, "
+                                     "\"Text\", align=\"center\").", fname)
+                        elif self.lib.lookup("lcdlib." + n.attr):
+                            self.add("hinweis", n, "lcdlib.{}(…) ist ein LCD-Befehl. OLEDs "
+                                     "haben keine Menüs, Meldungen oder Tastaturen – die "
+                                     "bleiben auf dem LCD. Aufs OLED kommen nur Text "
+                                     "(oled.print, oled.print_line), Emojis (oled.emoji) "
+                                     "und Lauftext (oled.scroll_text).".format(n.attr), fname)
+                    continue
+                if not isinstance(n, ast.Call):
+                    continue
+                e = self.resolve(n.func, types)
+                if not (isinstance(e, Entry) and e.name.startswith("lcdlib.oled.")):
+                    continue
+                fn = e.name.rsplit(".", 1)[1]
+                d = self._arg(n, None, "display")
+                if isinstance(d, ast.Constant) and d.value is not None \
+                        and d.value not in (1, 2):
+                    self.add("fehler", n, "display={!r} gibt es nicht: 1 = linkes OLED, "
+                             "2 = rechtes OLED, weglassen = beide zusammen.".format(d.value),
+                             fname)
+                if fn == "emoji":
+                    a = self._arg(n, 0, "name")
+                    if isinstance(a, ast.Constant) and isinstance(a.value, str) \
+                            and not em.exists(a.value):
+                        self.add("fehler", n, "Emoji „{}“ gibt es nicht → OLED-FEHLER.{} "
+                                 "Alle Namen: oled.emojis()".format(a.value, vorschlag(a.value)),
+                                 fname)
+                    continue
+                if fn == "print":
+                    texts = list(n.args)
+                elif fn in self._OLED_TEXT:
+                    texts = [self._arg(n, *self._OLED_TEXT[fn])]
+                else:
+                    continue
+                for t in texts:
+                    parts = [t] if isinstance(t, ast.Constant) else \
+                        [v for v in t.values if isinstance(v, ast.Constant)] \
+                        if isinstance(t, ast.JoinedStr) else []
+                    for p in parts:
+                        if not isinstance(p.value, str):
+                            continue
+                        for tok in re.findall(r"\{([^{}]+)\}", p.value):
+                            if not em.exists(tok):
+                                self.add("hinweis", n, "„{{{0}}}“ ist kein Emoji-Name – das "
+                                         "OLED zeigt den Text {{{0}}} so an.{1}".format(
+                                             tok, vorschlag(tok)), fname)
+
     # -------------------------------------------------- Menü ohne Ausgang
     def _returns_exit(self, f):
         for n in ast.walk(f):

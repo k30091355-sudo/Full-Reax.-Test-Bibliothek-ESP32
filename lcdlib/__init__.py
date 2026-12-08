@@ -108,6 +108,7 @@ def add_lcd(cols=16, rows=2, address=None, sda=None, scl=None, **settings):
     used = [o.address for o in state.lcds if o.i2c is bus]
     if address is None:
         free = [a for a in scan(bus) if a in LCD_ADDRESSES and a not in used]
+        free.sort(key=lambda a: a in (0x3C, 0x3D))     # 0x3C/0x3D sind meist OLEDs
         if not free:
             raise LCDError("Kein weiteres LCD gefunden (SDA={}, SCL={}).\nSchon benutzt: {}\n"
                            "Tipp: lcdlib.scan_i2c()".format(sda, scl, ", ".join(hexaddr(a) for a in used)))

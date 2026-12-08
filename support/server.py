@@ -96,6 +96,7 @@ SOURCES = [
     "docs/API.md",
     "docs/ANLEITUNG.md",
     "docs/HARDWARE.md",
+    "docs/OLED.md",
     "docs/SCHALTPLAN.md",
     "docs/ANLEITUNG_CMD.md",
     "README.md",
@@ -145,6 +146,16 @@ Menüfunktion lcdlib.EXIT zurück, schließt sich das Menü. Untermenüs liegen 
 - Menüfunktionen werden OHNE Werte aufgerufen: def Funktion(): mit leeren Klammern, \
 und bei menu.add die Funktion OHNE () übergeben.
 - Für Ton, Tasten, Listen und Uhr ist kein LCD nötig.
+- OLED (`from lcdlib import oled`): nur Text, Emojis, Lauftext und Zeichnen – \
+KEINE Menüs, message() oder Tastaturen auf dem OLED (die bleiben auf dem LCD). \
+Ohne oled.init() geht es direkt los. Zwei OLEDs sind eine Fläche von 256x64 \
+Punkten; oled.emoji("name") ohne x/y steht genau in der Mitte (halb links, \
+halb rechts), display=1 = linkes, display=2 = rechtes OLED.
+- Benutze nur Emoji-Namen aus den Auszügen (z. B. glücklich, mittel, traurig, \
+zwinkern, herz, pokal); erfinde keine. {name} im OLED-Text wird zum Emoji – \
+in .format() oder f-Strings muss es {{name}} heißen, sonst KeyError.
+- Zwei OLEDs am selben Bus brauchen verschiedene Adressen (0x3C/0x3D, \
+umlöten) oder das zweite an eigenen Pins: oled.init(sda2=.., scl2=..).
 - Behaupte nie, dass du Code auf echter Hardware getestet hast.
 
 BEISPIEL für eine gute Antwort:
@@ -328,7 +339,7 @@ _ERR_ANY = re.compile(r"\b([A-Z][A-Za-z]*(?:Error|Exception))\s*:\s*(.+)")
 
 def find_error(text):
     """Fehlermeldung in einer Frage finden. Gibt (Art, Meldung) oder None.
-    Erkennt Python-Fehler (auch mitten im Satz), „LCD ERROR:“/„TON-FEHLER:“
+    Erkennt Python-Fehler (auch mitten im Satz), „LCD ERROR:“/„TON-FEHLER:“/„OLED-FEHLER:“
     mit der Meldung in der Zeile darunter und den ESP32-Stack-Overflow."""
     lines = [l.strip() for l in text.splitlines()]
     best = None
@@ -339,7 +350,7 @@ def find_error(text):
         if "stack overflow" in low and "mp_task" in low:
             best = ("RuntimeError", "maximum recursion depth exceeded (stack overflow)")
             continue
-        if line.rstrip(":") in ("LCD ERROR", "TON-FEHLER"):
+        if line.rstrip(":") in ("LCD ERROR", "TON-FEHLER", "OLED-FEHLER"):
             nxt = " ".join(l for l in lines[i + 1:i + 3] if l and not l.startswith(">>>"))
             best = ("LCDError", nxt or line)
             continue

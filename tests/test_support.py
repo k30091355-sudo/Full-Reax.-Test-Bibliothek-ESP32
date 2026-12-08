@@ -39,6 +39,13 @@ def test_wissensbasis_geladen(kb):
     ("wie spiele ich einen ton mit tone", "tone("),
     ("taster zeigt immer 1", "GND"),
     ("wie mache ich einen ladebalken", "progress("),
+    ("wie zeige ich einen smiley auf dem oled", "oled.emoji("),
+    ("lauftext über zwei oleds", "scroll_text("),
+    ("zwei oled nebeneinander anschließen", "0x3D"),
+    ("welche emojis gibt es", "zwinkern"),
+    ("oled zeigt streifen am rand", "SH1106"),
+    ("oled zwinkern animation", "zwinkern"),
+    ("KeyError pokal bei format mit oled emoji", "{{pokal}}"),
 ])
 def test_suche_findet_passende_stellen(kb, frage, erwartet):
     found = kb.search(frage, 7000)
@@ -170,6 +177,7 @@ TypeError: function takes 1 positional arguments but 0 were given'''
     ("LCD ERROR:\nAdresse 0x27 nicht gefunden.\nKeine I2C-Geräte am Bus",
      ("LCDError", "Adresse 0x27 nicht gefunden. Keine I2C-Geräte am Bus")),
     ("TON-FEHLER:\nTon: Pin fehlt.", ("LCDError", "Ton: Pin fehlt.")),
+    ("OLED-FEHLER:\nEmoji 'hertz' gibt es nicht.", ("LCDError", "Emoji 'hertz' gibt es nicht.")),
     ("***ERROR*** A stack overflow in task mp_task has been detected.",
      ("RuntimeError", "maximum recursion depth exceeded (stack overflow)")),
     ("MemoryError: memory allocation failed, allocating 472 bytes",
@@ -409,3 +417,19 @@ def test_antwort_pruefen_text_ohne_code():
     assert support.antwort_pruefen("Nimm lcdlib.zeige_text() dafür.")[0].startswith("lcdlib.zeige_text")
     assert support.antwort_pruefen("Nimm lcdlib.print() dafür.") == []
     assert support.antwort_pruefen("") == []
+
+
+def test_oled_meldungen_in_fehler_doku():
+    text = open(os.path.join(ROOT, "docs", "FEHLER.md"), encoding="utf-8").read()
+    assert "### OLED (OLED-FEHLER)" in text and "Kein OLED gefunden" in text
+
+
+def test_oled_regeln_im_systemprompt():
+    p = support.SYSTEM_PROMPT
+    assert "KEINE Menüs" in p and "{{name}}" in p and "sda2" in p
+
+
+def test_oled_fehler_wird_analysiert(kb):
+    q = "OLED-FEHLER:\nKein OLED gefunden (erwartet 0x3C oder 0x3D).\nGefunden: 0x27"
+    found = kb.search(q)
+    assert any("Kein OLED gefunden" in c.text for c in found[:3]), titles(found[:3])

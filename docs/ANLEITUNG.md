@@ -404,7 +404,7 @@ Programm das LCD findet, muss es diese Nummer kennen. Das kleine Programm
 | `Keine I2C-Geräte gefunden.` | der ESP32 sieht das LCD nicht | USB ziehen, Kabel prüfen: SDA an GPIO 21, SCL an GPIO 22 (vertauscht?), GND an GND, VCC an VIN; dann neu einstecken, **STOP**, nochmal ▶ |
 
 Fehlermeldungen der Bibliothek erscheinen ebenfalls unten in der
-Kommandozeile und beginnen mit `LCD ERROR:` (beim Ton mit `TON-FEHLER:`) –
+Kommandozeile und beginnen mit `LCD ERROR:` (beim Ton mit `TON-FEHLER:`, beim OLED mit `OLED-FEHLER:`) –
 sie sagen, was zu tun ist.
 Beispiel: Steht im Programm die falsche Adresse, kommt diese Meldung:
 
@@ -884,7 +884,7 @@ musst – bei Tippfehlern auch „Meintest du …?“. Alle Fehler mit Lösung:
 | `Keine SD-Karte gefunden` | Pins prüfen, Karte FAT32, Modul mit 5 V wenn es einen Regler hat |
 | `SD-Karte ist voll` / `Datei ... nicht gefunden` | lcdlib übersetzt die rohen `OSError`-Nummern in verständliche Sätze |
 
-Fehlermeldungen von lcdlib beginnen mit `LCD ERROR:` (beim Ton mit
+`TON-FEHLER:`, beim OLED `OLED-FEHLER:`) und sagen, was zu tun ist. Jede Meldung mit Lösung steht in
 `TON-FEHLER:`) und sagen, was zu tun ist. Jede Meldung mit Lösung steht in
 [FEHLER.md](FEHLER.md). Wer lieber eine Ausnahme statt einer Bildschirmmeldung möchte:
 `lcdlib.init(..., errors="raise")`.
