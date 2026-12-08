@@ -447,6 +447,7 @@ Was jedes Beispiel auf dem LCD zeigt, steht mit Bildern in
 | einfach | `06_zahlen.py` | Zahlentastatur |
 | einfach | `18_uhr_einfach.py` | Uhrzeitmodul mit sechs Befehlen |
 | einfach | `19_ton_ohne_lcd.py` | Ton ganz ohne LCD |
+| einfach/ton | `1_piep.py` … `7_klingel.py` | Ton in winzigen Schritten: Piep, an/aus, Tonleiter, Sirene, Melodie, Klingel |
 | einfach | `20_abspann.py` | Text läuft von unten nach oben |
 | einfach | `21_reaktionstest.py` | kleiner Reaktionstest mit LED und Frühstart |
 | schwer | `05_tastatur.py` | Buchstabentastatur |

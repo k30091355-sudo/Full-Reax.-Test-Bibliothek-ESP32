@@ -432,7 +432,7 @@ Danach funktionieren zusätzlich alle lcdlib-Befehle.
 
 ## 13. Ton – `from lcdlib import sound`
 
-Verkabelung: [HARDWARE.md → Ton](HARDWARE.md#ton-lautsprecher). Beispiele: `examples/einfach/19_ton_ohne_lcd.py`, `examples/schwer/16_ton.py`.
+Verkabelung: [HARDWARE.md → Ton](HARDWARE.md#ton-lautsprecher). Beispiele: `examples/einfach/ton/` (7 ganz kleine Programme nur mit `tone`/`noTone`), `examples/einfach/19_ton_ohne_lcd.py`, `examples/schwer/16_ton.py`.
 
 **Kein LCD nötig:** Für Ton (und Tasten, Listen, Uhr) muss kein LCD
 angeschlossen sein – `lcdlib.init(...)` einfach weglassen. Soll dasselbe

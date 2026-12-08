@@ -348,6 +348,7 @@ Details: [docs/VERGLEICH.md](docs/VERGLEICH.md)
 | `06_zahlen.py` | Zahlentastatur, PIN |
 | `18_uhr_einfach.py` | Uhrzeitmodul mit `seth`/`geth` … ganz einfach |
 | `19_ton_ohne_lcd.py` | Töne und Melodie – ganz ohne LCD |
+| `ton/1_piep.py` … `ton/7_klingel.py` | **Ton ganz einfach, ohne LCD:** Piep, an/aus, tief/hoch, Tonleiter, Sirene, Melodie, Klingel mit Taster – nur `tone()` und `noTone()` |
 | `20_abspann.py` | Text läuft von unten nach oben (`credits`) |
 | `21_reaktionstest.py` | Kleiner Reaktionstest mit LED, Frühstart und Bestzeit |
 

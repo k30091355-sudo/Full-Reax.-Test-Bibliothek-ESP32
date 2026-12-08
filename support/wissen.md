@@ -351,6 +351,10 @@ tone(LAUTSPRECHER, 440)        # Dauerton ...
 noTone(LAUTSPRECHER)           # ... wieder aus
 ```
 
+Fertige Mini-Programme (ohne LCD, nur tone/noTone): examples/einfach/ton/
+1_piep, 2_an_und_aus, 3_tief_und_hoch, 4_tonleiter, 5_sirene, 6_melodie
+(Alle meine Entchen), 7_klingel (Taster an Pin 27 → Ton).
+
 Mit Melodien und Lautstärke:
 ```python
 from lcdlib import sound
