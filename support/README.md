@@ -210,6 +210,7 @@ erfinden.
 |---|---|
 | „Ollama läuft nicht“ | Ollama starten (Startmenü → Ollama) |
 | „Das Modell … ist nicht installiert“ | `ollama pull gemma3:4b` ausführen |
+| Seite zeigt alten Stand (z. B. weniger Doku-Abschnitte als das Fenster, keine 📷-Taste) | Ein alter Support läuft noch im Hintergrund: alle Support-Fenster schließen; in PowerShell `netstat -ano \| findstr :8080`, dann `taskkill /PID <Nummer> /F`; neu starten, im Browser Strg+F5 |
 | „Port 8080 ist schon belegt“ | `python server.py --port 8081` und <http://localhost:8081> öffnen |
 | Antworten sehr langsam | Stufe „⚡ Schnell“, kleineres Modell (`gemma3:1b`) oder PC mit Grafikkarte |
 | „… kann keine Bilder ansehen“ | Modell mit Bildern nehmen: `gemma3:4b` |

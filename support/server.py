@@ -846,11 +846,23 @@ def local_ip():
         s.close()
 
 
+class _Server(ThreadingHTTPServer):
+    # Unter Windows erlaubt SO_REUSEADDR, dass ZWEI Server denselben Port
+    # belegen – dann antwortet womöglich noch ein alter Support im Hintergrund.
+    # Darum dort exklusiv binden: ein zweiter Start meldet „Port belegt“.
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self):
+        if os.name == "nt" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def make_server(cfg, host="127.0.0.1"):
     Handler.cfg = cfg
     Handler.kb = Knowledge()
     Handler.budget = Budget(cfg)
-    return ThreadingHTTPServer((host, cfg["port"]), Handler)
+    return _Server((host, cfg["port"]), Handler)
 
 
 def main(argv=None):
@@ -879,7 +891,9 @@ def main(argv=None):
     try:
         srv = make_server(cfg, host)
     except OSError:
-        print("Port {} ist schon belegt. Anderen Port wählen: --port 8081".format(cfg["port"]))
+        print("Port {} ist schon belegt.".format(cfg["port"]))
+        print("Meist läuft der Support schon in einem anderen Fenster (alte Version?).")
+        print("Alle Support-Fenster schließen und neu starten – oder anderen Port: --port 8081")
         return 1
     print("lcdlib-Support läuft ({} Doku-Abschnitte, Modell {}).".format(
         len(Handler.kb.chunks), cfg["model"]))
