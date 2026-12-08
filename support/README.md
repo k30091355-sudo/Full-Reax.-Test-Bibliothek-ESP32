@@ -100,19 +100,52 @@ python server.py --lokal-begrenzt      (auch der eigene PC zählt – zum Auspro
 
 ## Über das Internet erreichbar (Cloudflare-Link)
 
-Erst `start_support.bat` starten, dann in einer **zweiten**
-Eingabeaufforderung:
+So bekommen andere einen Link zu deinem Support (ohne Cloudflare-Konto).
 
-```
-cloudflared tunnel --url http://127.0.0.1:8080
-```
+**Einmalig:** `cloudflared` für Windows herunterladen
+(<https://github.com/cloudflare/cloudflared/releases>, Datei
+`cloudflared-windows-amd64.exe`). Sie landet meist im Ordner „Downloads“.
 
-Wichtig: `127.0.0.1` schreiben, nicht `localhost` – sonst kommt
-„connectex: No connection could be made …“. Der Link
-`https://….trycloudflare.com` steht im Fenster und ändert sich bei jedem
-Start. Er geht nur, solange PC, Ollama, der Support und das
-cloudflared-Fenster laufen. Jeder mit dem Link kann fragen – dafür gibt es
-das Token-Guthaben.
+**Jedes Mal:**
+
+1. `support\start_support.bat` doppelklicken – dieses Fenster offen lassen.
+2. **PowerShell** öffnen (Startmenü → „PowerShell“) und in den Ordner mit
+   der Datei wechseln:
+   ```
+   cd $HOME\Downloads
+   ```
+3. Den Tunnel starten:
+   ```
+   .\cloudflared-windows-amd64.exe tunnel --url http://127.0.0.1:8080
+   ```
+   Tipp: `.\cloudf` tippen und die **Tab-Taste** drücken – PowerShell
+   ergänzt den Namen.
+4. Nach ein paar Sekunden steht ein Kasten im Fenster:
+   ```
+   |  Your quick Tunnel has been created! Visit it at ...  |
+   |  https://irgendwas-irgendwas-irgendwas.trycloudflare.com  |
+   ```
+   **Diesen Link** öffnen bzw. weitergeben. `Registered tunnel connection`
+   darunter heißt: die Verbindung steht. Der Link kann bis zu einer Minute
+   brauchen, bis er geht – bei „Server nicht gefunden“ kurz warten und neu
+   laden.
+
+**Wichtig:**
+
+- **Beide Fenster offen lassen** (Support und PowerShell). Strg+C oder
+  Schließen beendet den Link. Außerdem müssen PC und Ollama laufen.
+- **Jeder Start gibt einen neuen Link.** Der alte geht danach nicht mehr –
+  den neuen weitergeben.
+- **`127.0.0.1` schreiben, nicht `localhost`.** Mit `localhost` versucht
+  cloudflared `[::1]:8080`, der Support hört dort nicht → Fehler
+  „connectex … actively refused“.
+- Wird `start_support.bat` neu gestartet (z. B. nach einem Update), läuft
+  der Tunnel weiter – Link einfach neu laden.
+- Jeder mit dem Link kann fragen – dafür gibt es das Token-Guthaben.
+
+Kürzer geht es, wenn du die Datei einmal umbenennst:
+`Rename-Item cloudflared-windows-amd64.exe cloudflared.exe` – danach reicht
+`.\cloudflared.exe tunnel --url http://127.0.0.1:8080`.
 
 ## Code-Prüfung (ohne KI)
 
@@ -181,5 +214,7 @@ erfinden.
 | Antworten sehr langsam | Stufe „⚡ Schnell“, kleineres Modell (`gemma3:1b`) oder PC mit Grafikkarte |
 | „… kann keine Bilder ansehen“ | Modell mit Bildern nehmen: `gemma3:4b` |
 | „Deine Tokens sind aufgebraucht“ | warten bis zur angezeigten Uhrzeit, oder `--tokens` erhöhen |
-| cloudflared: „connectex … refused“ | `--url http://127.0.0.1:8080` statt `localhost`; läuft `start_support.bat`? |
+| cloudflared: „connectex … refused“ / `dial tcp [::1]:8080` | `--url http://127.0.0.1:8080` statt `localhost`; läuft `start_support.bat`? |
+| PowerShell: „.\cloudflared.exe … wurde nicht als Name … erkannt“ | Datei heißt anders: `dir *cloudflare*` zeigt den Namen, meist `.\cloudflared-windows-amd64.exe`; in den richtigen Ordner wechseln (`cd $HOME\Downloads`) |
+| Browser: „Server nicht gefunden“ bei `….trycloudflare.com` | Link ist alt (Tunnel wurde beendet/neu gestartet) → neuen Link aus dem PowerShell-Fenster nehmen; oder kurz warten, neue Links brauchen bis zu einer Minute |
 | Antwort erfindet Befehle | größeres Modell nehmen; Frage genauer stellen; fehlendes Wissen in `wissen.md` ergänzen |
