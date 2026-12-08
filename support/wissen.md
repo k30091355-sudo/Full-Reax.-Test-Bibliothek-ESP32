@@ -330,6 +330,39 @@ LED.off()
 D und C dürfen an dieselben Pins wie SDA/SCL vom LCD (I²C-Bus).
 Test: `I2C(0, sda=Pin(21), scl=Pin(22)).scan()` zeigt 0x68 (Uhr) und 0x27 (LCD).
 
+## Lautsprecher / Buzzer anschließen – welchen Code brauche ich?
+
+lcdlib KANN Ton: `from lcdlib import tone, noTone` (ganz einfach, wie
+Arduino) oder `from lcdlib import sound` (Melodien, Lautstärke, WAV).
+Ein LCD ist dafür nicht nötig.
+
+Anschluss: Passiver Piezo-Summer (Buzzer): + an GPIO 4, − an GND (darf
+direkt). Normaler Lautsprecher (4–8 Ω) NIE direkt an einen Pin, sondern über
+PAM8403-Modul/Transistor (GPIO 4) oder I2S-Verstärker MAX98357A
+(BCLK 14, LRC 13, DIN 4). Details: docs/HARDWARE.md → Ton.
+
+Ganz einfach:
+```python
+from lcdlib import tone, noTone
+
+LAUTSPRECHER = 4               # Pin, an dem Buzzer/Verstärker hängt
+tone(LAUTSPRECHER, 1000, 200)  # 1000 Hz für 200 ms
+tone(LAUTSPRECHER, 440)        # Dauerton ...
+noTone(LAUTSPRECHER)           # ... wieder aus
+```
+
+Mit Melodien und Lautstärke:
+```python
+from lcdlib import sound
+
+sound.init(pin=4, volume=7)    # Buzzer oder PAM8403/Transistor
+# sound.init(bclk=14, lrc=13, din=4)   # stattdessen: MAX98357A (auch WAV)
+sound.beep()                   # kurzer Piep
+sound.play("C4 E4 G4 C5:2", wait=True)  # Melodie
+sound.effect("fertig")         # eingebauter Ton, Namen: sound.effects()
+sound.volume(5)                # 0 bis 10
+```
+
 ## Ton ohne LCD
 
 Für Ton ist kein LCD nötig – `lcdlib.init(...)` einfach weglassen:

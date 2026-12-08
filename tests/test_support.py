@@ -489,3 +489,35 @@ def test_zitat_aus_der_frage_ist_kein_ki_fehler():
     # erfindet die KI selbst etwas, wird es weiter gemeldet
     falsch = antwort + "\n```python\nlcdlib.blinke(3)\n```"
     assert any("blinke" in t for t in support.antwort_pruefen(falsch, frage=frage))
+
+
+@pytest.mark.parametrize("text, ja", [
+    ("die antwortmachtkein sinn", True), ("das stimmt nicht", True),
+    ("macht keinen Sinn", True), ("das ist falsch, nochmal bitte", True),
+    ("Danke!", False), ("ist das sinnvoll so", False), ("wie mache ich ein menü", False),
+    ("das stimmt nicht\nimport lcdlib\nlcdlib.init()", False),
+])
+def test_beschwerde_erkennen(text, ja):
+    assert support.ist_beschwerde(text) == ja
+
+
+def test_beschwerde_beantwortet_die_frage_davor_neu(site):
+    """Genau der Verlauf aus dem Bild: falsche Antwort, dann „macht kein Sinn“."""
+    url, _ = site
+    verlauf = [{"role": "user", "content": "wiie konfiguriere ich einen lautsprechr also "
+                                           "welchen code brauche ichh"},
+               {"role": "assistant", "content": "Bei OSError ENODEV fehlt der Kontakt."}]
+    msgs = ask(url, "die antwortmachtkein sinn", verlauf)
+    st = schritte(msgs)
+    assert st[0].startswith("Okay, ich beantworte deine Frage davor nochmal"), st
+    sent = FakeOllama.seen[-1]["messages"]
+    system = sent[0]["content"]
+    # die Doku zum Lautsprecher ist dabei, die falsche Antwort nicht mehr
+    assert "from lcdlib import tone" in system and "Behaupte NIE" in system
+    assert not any("ENODEV" in m["content"] for m in sent[1:])
+    assert "lautsprechr" in sent[-1]["content"]
+
+
+def test_wissen_lautsprecher_code(kb):
+    found = kb.search("wiie konfiguriere ich einen lautsprechr also welchen code brauche ichh", 3500)
+    assert any("Lautsprecher / Buzzer" in c.title for c in found[:2]), titles(found[:3])

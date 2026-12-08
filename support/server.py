@@ -127,6 +127,9 @@ oder Aufzählungen nur, wenn es mehrere Punkte gibt.
 Erfinde keine Befehle. Steht etwas nicht in den Auszügen, sag ehrlich, \
 dass du es nicht sicher weißt.
 9. Code in ```python-Blöcken mit 4 Leerzeichen Einrückung.
+10. Sagt die Person, die letzte Antwort sei falsch oder ergebe keinen Sinn: \
+höchstens ein kurzer Satz Entschuldigung, dann die URSPRÜNGLICHE Frage neu \
+und richtig beantworten – nur mit den DOKU-AUSZÜGEN.
 
 WICHTIGES WISSEN:
 - Taster mit Pin.PULL_UP: losgelassen = 1, gedrückt = 0.
@@ -145,6 +148,10 @@ Menüfunktion lcdlib.EXIT zurück, schließt sich das Menü. Untermenüs liegen 
 übereinander: return in einer Funktion führt ins Menü darunter zurück.
 - Menüfunktionen werden OHNE Werte aufgerufen: def Funktion(): mit leeren Klammern, \
 und bei menu.add die Funktion OHNE () übergeben.
+- lcdlib KANN: LCD, Tasten, Menüs, Listen, Ton/Lautsprecher/Buzzer \
+(`from lcdlib import tone, noTone` oder `from lcdlib import sound`), OLED \
+(`from lcdlib import oled`), Uhrzeitmodul, SD-Karte, WLAN-Übertragung. \
+Behaupte NIE, lcdlib könne etwas davon nicht – schau in die Auszüge.
 - Für Ton, Tasten, Listen und Uhr ist kein LCD nötig.
 - OLED (`from lcdlib import oled`): nur Text, Emojis, Lauftext und Zeichnen – \
 KEINE Menüs, message() oder Tastaturen auf dem OLED (die bleiben auf dem LCD). \
@@ -178,6 +185,7 @@ kein keine auch noch schon dann wenn als so da hier dort mal nur sich sein \
 kann muss soll will geht gibt hat habe haben wird werden mache machen bitte \
 hi hallo hey moin servus danke ok okay ja nein also welch welche welchen welcher \
 welches brauche brauchst braucht benötige genau eigentlich einfach irgendwie \
+antwort antworten sinn macht ergibt stimmt quatsch unsinn nochmal verstehe \
 the a an of to is""".split())
 
 
@@ -482,6 +490,19 @@ def pruefung_text(befunde, befehle, fehlen):
 
 
 _BLOCK = re.compile(r"```[ \t]*(?:python|py|micropython)?[ \t]*\n(.*?)```", re.S | re.I)
+
+
+_BESCHWERDE = re.compile(
+    r"(kein(en|e)?|null)\s*sinn\b|stimmt\s+(doch\s+)?nicht|ist\s+(doch\s+)?falsch|"
+    r"falsche\s+antwort|quatsch|unsinn|versteh\w*\s+(ich\s+)?nicht|"
+    r"noch\s*mal|bitte\s+richtig|passt\s+nicht|hat\s+nichts\s+mit|"
+    r"das\s+geht\s+(doch\s+)?(nicht|ja)|war\s+nicht\s+(die|meine)\s+frage", re.I)
+
+
+def ist_beschwerde(frage):
+    """Kurze Nachfrage wie „die Antwort macht keinen Sinn“ – gemeint ist die
+    Frage davor, die nochmal (richtig) beantwortet werden soll."""
+    return len(frage) < 200 and "\n" not in frage.strip() and bool(_BESCHWERDE.search(frage))
 
 
 def antwort_pruefen(antwort, limit=5, frage=""):
@@ -791,7 +812,15 @@ class Handler(BaseHTTPRequestHandler):
         # Für die Suche auch die letzte eigene Frage berücksichtigen
         # (Nachfragen wie „und mittig?“ haben sonst kaum Suchwörter).
         prev = [str(m.get("content", "")) for m in history if m.get("role") == "user"][-1:]
-        found = self.kb.search(" ".join(prev + [question]),
+        nochmal = bool(prev) and ist_beschwerde(question)
+        if nochmal:
+            # „Macht keinen Sinn“: die falsche Antwort nicht weiter mitschicken
+            # und für die Suche nur die eigentliche Frage nehmen
+            while history and history[-1].get("role") == "assistant":
+                history = history[:-1]
+            if history and history[-1].get("role") == "user":
+                history = history[:-1]
+        found = self.kb.search(" ".join(prev if nochmal else prev + [question]),
                                int(self.cfg["context_chars"] * STUFEN[stufe]["doku"]))
         eigener = self._eigener_pc()
         pc, ip = self._keys(pc_id)
@@ -825,6 +854,9 @@ class Handler(BaseHTTPRequestHandler):
         def schritt(text):
             out({"schritt": text})
 
+        if nochmal:
+            schritt("Okay, ich beantworte deine Frage davor nochmal: „{}“".format(
+                prev[0] if len(prev[0]) <= 60 else prev[0][:58] + "…"))
         if bilder:
             schritt("Ich sehe mir {} an …".format(
                 "dein Bild" if len(bilder) == 1 else "deine {} Bilder".format(len(bilder))))
@@ -880,6 +912,10 @@ class Handler(BaseHTTPRequestHandler):
                     ki_frage = pruefer.frage_fuer_ki(question, befunde, MAX_CODE[stufe])
                 except Exception:
                     ki_frage = question[:MAX_CODE[stufe] + 2000]
+            if nochmal:
+                ki_frage = ("{}\n\n(Meine Frage war: „{}“ – die vorige Antwort war falsch "
+                            "oder hat nicht gepasst. Bitte beantworte genau diese Frage neu "
+                            "und richtig, nur mit den Doku-Auszügen.)".format(question, prev[0]))
             msgs = build_messages(ki_frage, history, found, self.cfg, stufe, bilder,
                                   pruefung_text(befunde, befehle, fehlen))
             for text in ollama_stream(self.cfg, msgs, stats, stufe):
