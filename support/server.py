@@ -11,23 +11,39 @@
 # Start:   python support/server.py
 #          python support/server.py --model gemma3:4b --port 8080
 #          python support/server.py --lan      (auch für andere Geräte im WLAN)
+#          python support/server.py --tokens 30000   (mehr Tokens pro PC)
 # Dann im Browser: http://localhost:8080
+#
+# Extras: Bilder (Foto vom Aufbau, Screenshot) mitschicken, drei Stufen
+# (Schnell / Normal / Gründlich) und ein Token-Guthaben pro PC, das alle
+# 120 Minuten wieder voll wird. Der eigene PC (localhost) hat unbegrenzt.
 #
 # Braucht nur Python 3.8+ und Ollama (https://ollama.com). Keine Zusatzpakete.
 
 import argparse
+import base64
+import binascii
 import json
 import math
 import os
 import re
 import socket
 import sys
+import threading
+import time
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+
+try:
+    import pruefer          # Code-Prüfer + alle Befehle der Bibliothek
+except Exception as _e:     # pragma: no cover – Support läuft trotzdem
+    print("Hinweis: Code-Prüfer nicht verfügbar:", _e)
+    pruefer = None
 
 DEFAULTS = {
     "model": "gemma3:4b",
@@ -37,35 +53,120 @@ DEFAULTS = {
     "history": 6,               # so viele frühere Nachrichten werden mitgeschickt
     "num_ctx": 8192,            # Kontextgröße für Ollama (Tokens)
     "temperature": 0.2,
+    # Token-Guthaben (gilt für Besucher, z. B. über den Cloudflare-Link oder WLAN)
+    "tokens": 20000,            # pro PC: reicht für ca. 10 Bilder + 30 Minuten Fragen
+    "periode_min": 120,         # danach ist das Guthaben wieder voll
+    "bild_kosten": 600,         # Tokens pro Bild
+    "ip_faktor": 5,             # ein Internetanschluss zusammen höchstens 5 × tokens
+    "lokal_begrenzt": False,    # True: auch der eigene PC hat nur das Guthaben
+    "max_bilder": 4,            # Bilder pro Frage
+}
+
+# So viel Code bekommt die KI höchstens (längere Programme werden klug gekürzt;
+# der Code-Prüfer sieht immer alles).
+MAX_CODE = {"schnell": 5000, "normal": 8000, "gruendlich": 16000}
+
+# Aufwand: wie schnell bzw. wie gründlich geantwortet wird.
+#   faktor      – so viel mal mehr Tokens kostet eine Antwort
+#   doku        – so viel Doku wird mitgeschickt (× context_chars)
+#   num_predict – höchstens so viele Tokens lang ist die Antwort
+STUFEN = {
+    "schnell": {
+        "name": "Schnell", "faktor": 1.0, "doku": 0.5, "num_ctx": 4096, "num_predict": 400,
+        "hinweis": "AUFWAND SCHNELL: Antworte sehr kurz – höchstens 4 Sätze, "
+                   "Code nur die eine nötige Zeile bzw. Funktion.",
+    },
+    "normal": {
+        "name": "Normal", "faktor": 1.5, "doku": 1.0, "num_ctx": 8192, "num_predict": 1000,
+        "hinweis": "",
+    },
+    "gruendlich": {
+        "name": "Gründlich", "faktor": 2.5, "doku": 1.6, "num_ctx": 12288, "num_predict": 2000,
+        "hinweis": "AUFWAND GRÜNDLICH: Lies den Code der Person Zeile für Zeile. Prüfe "
+                   "jede Stelle, die mit der Frage zu tun hat, und kontrolliere deine "
+                   "Lösung, bevor du antwortest. Erkläre Schritt für Schritt, warum.",
+    },
 }
 
 # Diese Dateien bilden das Wissen der KI (relativ zum Projektordner).
 SOURCES = [
     "support/wissen.md",
+    "docs/FEHLER.md",
     "docs/BEFEHLE.md",
+    "docs/API.md",
     "docs/ANLEITUNG.md",
     "docs/HARDWARE.md",
+    "docs/OLED.md",
     "docs/SCHALTPLAN.md",
     "docs/ANLEITUNG_CMD.md",
     "README.md",
 ]
 # Bevorzugte Quellen bekommen bei der Suche einen kleinen Bonus.
-BOOST = {"support/wissen.md": 1.3, "docs/BEFEHLE.md": 1.2}
+BOOST = {"support/wissen.md": 1.3, "docs/FEHLER.md": 1.25, "docs/BEFEHLE.md": 1.2}
 
 SYSTEM_PROMPT = """Du bist der Support für die MicroPython-Bibliothek „lcdlib“ \
-(ESP32 mit I²C-LCD, z. B. 20x4, Programmierung mit Thonny).
+(ESP32 mit I²C-LCD, z. B. 20x4, Programmierung mit Thonny). Die Fragenden \
+sind meist Anfänger.
 
-Regeln:
-- Antworte auf Deutsch, einfach und verständlich für Anfänger.
-- Benutze nur Befehle und Parameter, die in den DOKU-AUSZÜGEN stehen. \
+SO ANTWORTEST DU:
+1. Beantworte GENAU die gestellte Frage – nicht mehr. Kein allgemeines \
+Lehrbuch, keine Einleitung wie „Gute Frage“, keine Zusammenfassung am Ende.
+2. Der erste Satz ist schon die Antwort bzw. die Ursache des Fehlers.
+3. Bei Fehlern im Code: Nenne die genaue Stelle (Funktion oder Zeile), zeige \
+die falsche Zeile, erkläre in ein bis zwei Sätzen WARUM sie falsch ist, und \
+zeige die korrigierte Zeile. Zeige nur die geänderten Zeilen bzw. die eine \
+geänderte Funktion – nicht das ganze Programm neu.
+4. Behalte die Namen, Schreibweisen und die Einrückung aus dem Code der \
+fragenden Person bei. Benenne nichts um, „verbessere“ nichts ungefragt.
+5. Siehst du einen weiteren echten Fehler (Absturz, falsches Ergebnis), \
+erwähne ihn am Ende kurz in einem Satz. Stil-Tipps lässt du weg.
+6. Bittet die Person um eine Erklärung ohne Code, gib keinen Code.
+7. Kurz halten: lieber 5 genaue Sätze als 20 allgemeine. Überschriften \
+oder Aufzählungen nur, wenn es mehrere Punkte gibt.
+8. Benutze nur Befehle und Parameter, die in den DOKU-AUSZÜGEN stehen. \
 Erfinde keine Befehle. Steht etwas nicht in den Auszügen, sag ehrlich, \
 dass du es nicht sicher weißt.
-- Gib kurze, vollständige Code-Beispiele in ```python-Blöcken mit 4 Leerzeichen Einrückung.
+9. Code in ```python-Blöcken mit 4 Leerzeichen Einrückung.
+
+WICHTIGES WISSEN:
+- Taster mit Pin.PULL_UP: losgelassen = 1, gedrückt = 0.
 - Aus einer Funktion, die aus einem Menü gestartet wurde, geht man mit \
-`return` zurück – niemals Hauptmenü() erneut aufrufen. Wiederholen mit while.
+`return` zurück – niemals Hauptmenü() oder die eigene Funktion erneut \
+aufrufen (sonst „maximum recursion depth“). Wiederholen mit while.
+- Variablen, die in einer Funktion zugewiesen werden, sind dort lokal; \
+andere Funktionen sehen sie nicht (Wert als Parameter übergeben oder global).
+- `break`/`continue` gehen nur direkt in einer Schleife; aus einer Funktion \
+geht man mit return.
 - Der Zurück-Eintrag in Menüs heißt „Zurück“.
+- MENÜ-LOGIK: menu.add("Text", Funktion) – nach dem Ende der Funktion ist man \
+WIEDER IM SELBEN MENÜ (es bleibt offen). menu.add("Text", value=1) – das Menü \
+schließt sich und menu.run() gibt 1 zurück (wahl = menu.run()). Gibt eine \
+Menüfunktion lcdlib.EXIT zurück, schließt sich das Menü. Untermenüs liegen \
+übereinander: return in einer Funktion führt ins Menü darunter zurück.
+- Menüfunktionen werden OHNE Werte aufgerufen: def Funktion(): mit leeren Klammern, \
+und bei menu.add die Funktion OHNE () übergeben.
+- Für Ton, Tasten, Listen und Uhr ist kein LCD nötig.
+- OLED (`from lcdlib import oled`): nur Text, Emojis, Lauftext und Zeichnen – \
+KEINE Menüs, message() oder Tastaturen auf dem OLED (die bleiben auf dem LCD). \
+Ohne oled.init() geht es direkt los. Zwei OLEDs sind eine Fläche von 256x64 \
+Punkten; oled.emoji("name") ohne x/y steht genau in der Mitte (halb links, \
+halb rechts), display=1 = linkes, display=2 = rechtes OLED.
+- Benutze nur Emoji-Namen aus den Auszügen (z. B. glücklich, mittel, traurig, \
+zwinkern, herz, pokal); erfinde keine. {name} im OLED-Text wird zum Emoji – \
+in .format() oder f-Strings muss es {{name}} heißen, sonst KeyError.
+- Zwei OLEDs am selben Bus brauchen verschiedene Adressen (0x3C/0x3D, \
+umlöten) oder das zweite an eigenen Pins: oled.init(sda2=.., scl2=..).
 - Behaupte nie, dass du Code auf echter Hardware getestet hast.
-- Bei Fehlermeldungen: erst kurz erklären, was sie bedeuten, dann die Lösung."""
+
+BEISPIEL für eine gute Antwort:
+Frage: „Mein Frühstart wird nie erkannt: if RK.value==0: …“
+Antwort: „Bei `RK.value` fehlen die Klammern. Ohne `()` wird der Taster nicht \
+abgefragt, sondern die Funktion selbst mit 0 verglichen – das ist immer \
+falsch. Richtig:
+```python
+        if RK.value()==0:
+```
+"""
 
 
 # ------------------------------------------------------------ Wissensbasis
@@ -216,26 +317,282 @@ class Knowledge:
         return out
 
 
-def build_messages(question, history, found, cfg):
+# ------------------------------------------------------------ Fehleranalyse
+def _load_hilfe():
+    """lcdlib/hilfe.py laden, ohne das Paket lcdlib (braucht machine) zu importieren."""
+    import importlib.util
+    path = os.path.join(ROOT, "lcdlib", "hilfe.py")
+    spec = importlib.util.spec_from_file_location("lcdlib_hilfe", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+try:
+    HILFE = _load_hilfe()
+except Exception:            # pragma: no cover – ohne hilfe.py einfach weiter
+    HILFE = None
+
+_ERR_LINE = re.compile(r"^([A-Z][A-Za-z]*(?:Error|Exception)|KeyboardInterrupt)\s*(?::\s*(.*))?$")
+_ERR_ANY = re.compile(r"\b([A-Z][A-Za-z]*(?:Error|Exception))\s*:\s*(.+)")
+
+
+def find_error(text):
+    """Fehlermeldung in einer Frage finden. Gibt (Art, Meldung) oder None.
+    Erkennt Python-Fehler (auch mitten im Satz), „LCD ERROR:“/„TON-FEHLER:“/„OLED-FEHLER:“
+    mit der Meldung in der Zeile darunter und den ESP32-Stack-Overflow."""
+    lines = [l.strip() for l in text.splitlines()]
+    best = None
+    for i, line in enumerate(lines):
+        low = line.lower()
+        if low.startswith(("except", "raise", "#")):
+            continue
+        if "stack overflow" in low and "mp_task" in low:
+            best = ("RuntimeError", "maximum recursion depth exceeded (stack overflow)")
+            continue
+        if line.rstrip(":") in ("LCD ERROR", "TON-FEHLER", "OLED-FEHLER"):
+            nxt = " ".join(l for l in lines[i + 1:i + 3] if l and not l.startswith(">>>"))
+            best = ("LCDError", nxt or line)
+            continue
+        m = _ERR_LINE.match(line)
+        if m:
+            best = (m.group(1), (m.group(2) or "").strip())
+            continue
+        m = _ERR_ANY.search(line)
+        if m and "def " not in line and "(" not in line[:m.start()]:
+            best = (m.group(1), m.group(2).strip())
+    return best
+
+
+def analyse(question):
+    """Sichere Fehleranalyse (Text) zu einer eingefügten Fehlermeldung oder None."""
+    if HILFE is None:
+        return None
+    err = find_error(question)
+    if not err:
+        return None
+    kind, msg = err
+    if msg.startswith("LCD ERROR: "):
+        msg = msg[11:]
+    out = ["Fehler: {}{}".format(kind, ": " + msg if msg else "")]
+    pos = HILFE.where(question)
+    if pos:
+        s = "Stelle laut Traceback: Zeile {}".format(pos[1])
+        if pos[2] and pos[2] != "<module>":
+            s += " in der Funktion {}".format(pos[2])
+        out.append(s)
+        if kind in ("RuntimeError", "RecursionError"):
+            rep = HILFE._recursion_func(question)
+            if rep:
+                out.append("Diese Funktion wiederholt sich im Traceback: " + rep)
+    out += HILFE.explain_text(kind, msg)
+    return "\n".join(out)
+
+
+def pruefung(question):
+    """Code-Prüfung und Befehle zur Frage: (befunde, befehle, fehlen)."""
+    if pruefer is None:
+        return [], [], []
+    try:
+        befunde = pruefer.pruefe_text(question)
+    except Exception:           # Prüfer darf den Support nie stoppen
+        befunde = []
+    try:
+        befehle, fehlen = pruefer.befehle_in(question)
+    except Exception:
+        befehle, fehlen = [], []
+    return befunde, befehle, fehlen
+
+
+_ART = {"fehler": "FEHLER", "warnung": "WARNUNG", "hinweis": "HINWEIS", "tipp": "TIPP"}
+
+
+def pruefung_text(befunde, befehle, fehlen):
+    """Teil des Systemprompts mit den sicheren Ergebnissen."""
+    out = []
+    if befunde:
+        out.append("AUTOMATISCHE CODE-PRÜFUNG (sicher erkannt; Zeilen zählen im eingefügten "
+                   "Code). Gehe auf jeden FEHLER und jede WARNUNG ein, die zur Frage passt – "
+                   "mit der korrigierten Zeile. HINWEIS/TIPP nur kurz am Ende:")
+        for b in befunde[:12]:
+            where = "Zeile {}".format(b["zeile"]) if b["zeile"] else ""
+            if b["funktion"]:
+                where += " in {}".format(b["funktion"])
+            out.append("- {} {}{}: {}".format(
+                _ART[b["art"]], where, " `{}`".format(b["code"]) if b["code"] else "", b["text"]))
+    if befehle:
+        out.append("BEFEHLE AUS DER FRAGE (genaue Schreibweise – nur diese Parameter gibt es):")
+        for e in befehle:
+            out.append("- " + pruefer.beschreibe(e))
+    if fehlen:
+        out.append("DIESE BEFEHLE GIBT ES NICHT (sag das klar, erfinde nichts):")
+        for name, sim in fehlen:
+            out.append("- {}{}".format(name, " – ähnlich: " + ", ".join(sim) if sim else ""))
+    return "\n".join(out)
+
+
+_BLOCK = re.compile(r"```[ \t]*(?:python|py|micropython)?[ \t]*\n(.*?)```", re.S | re.I)
+
+
+def antwort_pruefen(antwort, limit=5):
+    """KI-Antwort gegen die echte Bibliothek prüfen: Befehle oder Parameter,
+    die es nicht gibt (die KI hat sich vertan). Liste kurzer Texte."""
+    if pruefer is None or not antwort:
+        return []
+    meldungen = []
+    for block in _BLOCK.findall(antwort):
+        if not block.strip():
+            continue
+        try:
+            befunde = pruefer.pruefe(block)
+        except Exception:
+            continue
+        for b in befunde:
+            if b["art"] == "fehler":
+                t = (b["code"] + ": " if b["code"] else "") + b["text"]
+                if t not in meldungen:
+                    meldungen.append(t)
+    try:
+        fehlen = pruefer.befehle_in(antwort)[1]
+    except Exception:
+        fehlen = []
+    for name, aehnlich in fehlen:
+        if any(name in m for m in meldungen):
+            continue
+        meldungen.append("{} gibt es nicht.{}".format(
+            name, " Meintest du: " + ", ".join(aehnlich[:3]) + " ?" if aehnlich else ""))
+    return meldungen[:limit]
+
+
+def build_messages(question, history, found, cfg, stufe="normal", bilder=None, extra=None):
     docs = "\n\n".join("### {} ({})\n{}".format(c.title, c.source, c.text) for c in found)
-    system = SYSTEM_PROMPT + "\n\nDOKU-AUSZÜGE:\n\n" + (docs or "(keine passenden Stellen gefunden)")
+    system = SYSTEM_PROMPT
+    if extra is None:
+        extra = pruefung_text(*pruefung(question))
+    if extra:
+        system += "\n\n" + extra
+    if STUFEN.get(stufe, STUFEN["normal"])["hinweis"]:
+        system += "\n\n" + STUFEN[stufe]["hinweis"]
+    if bilder:
+        system += ("\n\nBILD: Die Person hat {} Bild(er) mitgeschickt (z. B. Foto vom "
+                   "Aufbau/der Verkabelung, Foto vom LCD oder Screenshot von Thonny). "
+                   "Sag zuerst in einem Satz, was du darauf erkennst (Pins, Kabel, "
+                   "Text, Fehlermeldung), und beantworte dann die Frage. Kannst du "
+                   "etwas nicht sicher erkennen, sag das ehrlich.".format(len(bilder)))
+    info = analyse(question)
+    if info:
+        system += ("\n\nAUTOMATISCHE FEHLERANALYSE (vom Programm sicher erkannt – nimm sie "
+                   "als Grundlage, nenne die Stelle und wende die Lösung auf den Code der "
+                   "Person an):\n" + info)
+    system += "\n\nDOKU-AUSZÜGE:\n\n" + (docs or "(keine passenden Stellen gefunden)")
     msgs = [{"role": "system", "content": system}]
     for m in history[-cfg["history"]:]:
         if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str):
             msgs.append({"role": m["role"], "content": m["content"][:4000]})
-    msgs.append({"role": "user", "content": question})
+    last = {"role": "user", "content": question}
+    if bilder:
+        last["images"] = list(bilder)
+    msgs.append(last)
     return msgs
 
 
+# ------------------------------------------------------------ Token-Guthaben
+class Budget:
+    """Token-Guthaben pro PC. Ein Guthaben wird beim ersten Benutzen gestartet
+    und ist nach `periode_min` Minuten wieder voll. Damit niemand mit einem
+    neuen Browserfenster (Inkognito) schummelt, hat zusätzlich jeder
+    Internetanschluss (IP) zusammen höchstens `ip_faktor` × Guthaben."""
+
+    def __init__(self, cfg, clock=time.time):
+        self.limit = int(cfg["tokens"])
+        self.ip_limit = int(cfg["tokens"] * cfg["ip_faktor"])
+        self.period = cfg["periode_min"] * 60
+        self.clock = clock
+        self.data = {}          # Schlüssel -> [Startzeit, verbraucht]
+        self.lock = threading.Lock()
+
+    def _get(self, key):
+        now = self.clock()
+        e = self.data.get(key)
+        if e is None or now - e[0] >= self.period:
+            e = self.data[key] = [now, 0]
+        return e
+
+    def _clean(self):
+        now = self.clock()
+        for k in [k for k, e in self.data.items() if now - e[0] >= self.period]:
+            del self.data[k]
+
+    def status(self, pc, ip):
+        with self.lock:
+            a, b = self._get(pc), self._get(ip)
+            rest_pc = self.limit - a[1]
+            rest_ip = self.ip_limit - b[1]
+            rest = max(0, min(rest_pc, rest_ip))
+            # wann ist wieder etwas da? (das Guthaben, das gerade bremst)
+            voll = a[0] if rest_pc <= rest_ip else b[0]
+            return {"limit": self.limit, "rest": rest,
+                    "voll_um": int(voll + self.period), "unbegrenzt": False}
+
+    def charge(self, pc, ip, amount):
+        with self.lock:
+            self._clean()
+            for key in {pc, ip}:        # ohne Browser-ID ist pc == ip: nur einmal
+                self._get(key)[1] += max(0, int(amount))
+
+
+def kosten(frage, antwort_tokens, stufe, bilder, cfg):
+    """Tokens für eine Frage: (Frage + Antwort) × Aufwand + Bilder."""
+    text = len(frage) // 4 + int(antwort_tokens)
+    return int(round(text * STUFEN[stufe]["faktor"])) + bilder * cfg["bild_kosten"]
+
+
+# ------------------------------------------------------------ Bilder
+MAX_BILD_BYTES = 3 * 1024 * 1024
+
+
+def pruefe_bilder(liste, max_bilder=4):
+    """Mitgeschickte Bilder prüfen (Base64, JPEG oder PNG). Gibt die Liste
+    der Base64-Texte zurück; wirft ValueError mit verständlicher Meldung."""
+    if not liste:
+        return []
+    if not isinstance(liste, list):
+        raise ValueError("Bilder ungültig.")
+    if len(liste) > max_bilder:
+        raise ValueError("Höchstens {} Bilder pro Frage.".format(max_bilder))
+    out = []
+    for b in liste:
+        if not isinstance(b, str):
+            raise ValueError("Bild ungültig.")
+        if b.startswith("data:"):
+            b = b.split(",", 1)[-1]
+        try:
+            raw = base64.b64decode(b, validate=True)
+        except (binascii.Error, ValueError):
+            raise ValueError("Bild ist beschädigt.")
+        if len(raw) > MAX_BILD_BYTES:
+            raise ValueError("Bild ist zu groß (höchstens 3 MB).")
+        if not (raw.startswith(b"\xff\xd8\xff") or raw.startswith(b"\x89PNG")):
+            raise ValueError("Nur Fotos/Screenshots als JPG oder PNG.")
+        out.append(b)
+    return out
+
+
 # ------------------------------------------------------------ Ollama
-def ollama_stream(cfg, messages):
+def ollama_stream(cfg, messages, stats=None, stufe="normal"):
     """Antwort von Ollama Stück für Stück liefern (Generator von Texten).
-    Wirft RuntimeError mit verständlicher Meldung bei Problemen."""
+    Wirft RuntimeError mit verständlicher Meldung bei Problemen.
+    stats (dict) bekommt am Ende "antwort_tokens" (Länge der Antwort)."""
+    st = STUFEN.get(stufe, STUFEN["normal"])
+    model = cfg.get("modelle", {}).get(stufe) or cfg["model"]
+    bild = any(m.get("images") for m in messages)
     body = json.dumps({
-        "model": cfg["model"],
+        "model": model,
         "messages": messages,
         "stream": True,
-        "options": {"num_ctx": cfg["num_ctx"], "temperature": cfg["temperature"]},
+        "options": {"num_ctx": st["num_ctx"],
+                    "num_predict": st["num_predict"],
+                    "temperature": cfg["temperature"]},
     }).encode("utf-8")
     req = urllib.request.Request(cfg["ollama"].rstrip("/") + "/api/chat", data=body,
                                  headers={"Content-Type": "application/json"})
@@ -248,8 +605,8 @@ def ollama_stream(cfg, messages):
             msg = ""
         if e.code == 404 or "not found" in msg:
             raise RuntimeError("Das Modell „{0}“ ist nicht installiert. In der "
-                               "Eingabeaufforderung ausführen: ollama pull {0}".format(cfg["model"]))
-        raise RuntimeError("Ollama meldet einen Fehler: {}".format(msg or e))
+                               "Eingabeaufforderung ausführen: ollama pull {0}".format(model))
+        raise RuntimeError(_ollama_fehler(msg or str(e), bild, model))
     except (urllib.error.URLError, OSError):
         raise RuntimeError("Ollama läuft nicht. Ollama starten (Startmenü → Ollama) "
                            "und die Frage erneut stellen.")
@@ -263,19 +620,58 @@ def ollama_stream(cfg, messages):
             except ValueError:
                 continue
             if data.get("error"):
-                raise RuntimeError("Ollama meldet einen Fehler: {}".format(data["error"]))
+                raise RuntimeError(_ollama_fehler(data["error"], bild, model))
             text = (data.get("message") or {}).get("content", "")
             if text:
                 yield text
             if data.get("done"):
+                if stats is not None and data.get("eval_count"):
+                    stats["antwort_tokens"] = int(data["eval_count"])
                 break
 
 
+def _ollama_fehler(msg, bild, model):
+    if bild and ("image" in msg.lower() or "vision" in msg.lower()):
+        return ("Das Modell „{}“ kann keine Bilder ansehen. Ein Modell mit Bildern "
+                "nehmen, z. B. gemma3:4b (ollama pull gemma3:4b).".format(model))
+    return "Ollama meldet einen Fehler: {}".format(msg)
+
+
 # ------------------------------------------------------------ Webserver
+_PC_ID = re.compile(r"^[A-Za-z0-9-]{8,64}$")
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "lcdlib-support"
     cfg = DEFAULTS
     kb = None
+    budget = None
+
+    # -------------------------------------------------- Wer fragt?
+    def _ip(self):
+        """IP des Besuchers. Über den Cloudflare-Tunnel kommt alles von
+        127.0.0.1 – dann steht die echte IP in Cf-Connecting-IP."""
+        ip = self.client_address[0]
+        cf = self.headers.get("Cf-Connecting-IP")
+        if ip in ("127.0.0.1", "::1", "::ffff:127.0.0.1") and cf:
+            return cf.strip()[:64]
+        return ip
+
+    def _eigener_pc(self):
+        ip = self.client_address[0]
+        return (ip in ("127.0.0.1", "::1", "::ffff:127.0.0.1")
+                and not self.headers.get("Cf-Connecting-IP")
+                and not self.cfg.get("lokal_begrenzt"))
+
+    def _keys(self, pc_id):
+        ip = "ip:" + self._ip()
+        pc = "pc:" + pc_id if isinstance(pc_id, str) and _PC_ID.match(pc_id) else ip
+        return pc, ip
+
+    def _tokens(self, pc_id):
+        if self._eigener_pc():
+            return {"limit": 0, "rest": 0, "voll_um": 0, "unbegrenzt": True}
+        return self.budget.status(*self._keys(pc_id))
 
     def log_message(self, fmt, *args):      # leiser als Standard
         pass
@@ -294,32 +690,57 @@ class Handler(BaseHTTPRequestHandler):
             with open(os.path.join(HERE, "index.html"), "rb") as f:
                 self._send(200, "text/html; charset=utf-8", f.read())
         elif path == "/api/info":
-            info = {"model": self.cfg["model"], "abschnitte": len(self.kb.chunks)}
+            query = self.path.split("?", 1)[1] if "?" in self.path else ""
+            pc_id = dict(p.split("=", 1) for p in query.split("&") if "=" in p).get("pc", "")
+            info = {"model": self.cfg["model"], "abschnitte": len(self.kb.chunks),
+                    "tokens": self._tokens(pc_id), "bild_kosten": self.cfg["bild_kosten"],
+                    "max_bilder": self.cfg["max_bilder"], "periode_min": self.cfg["periode_min"],
+                    "stufen": {k: {"name": v["name"], "faktor": v["faktor"]}
+                               for k, v in STUFEN.items()}}
             self._send(200, "application/json", json.dumps(info).encode("utf-8"))
         else:
             self._send(404, "text/plain; charset=utf-8", "Nicht gefunden".encode("utf-8"))
 
     def do_POST(self):
+        if self.path == "/api/pruefen":
+            return self._pruefen()
         if self.path != "/api/frage":
             return self._send(404, "text/plain; charset=utf-8", b"Nicht gefunden")
         try:
             n = int(self.headers.get("Content-Length", 0))
-            if n <= 0 or n > 100000:
+            if n <= 0 or n > 16 * 1024 * 1024:
                 raise ValueError
             data = json.loads(self.rfile.read(n).decode("utf-8"))
-            question = str(data.get("frage", "")).strip()[:4000]
+            if not isinstance(data, dict):
+                raise ValueError
+            # nur hinten kürzen: Leerzeilen vorne gehören zur Datei (Zeilennummern!)
+            question = str(data.get("frage", "")).rstrip()[:80000]   # ganze Programme
+            if not question.strip():
+                question = ""
             history = data.get("verlauf") or []
             if not isinstance(history, list):
                 history = []
+            history = [m for m in history if isinstance(m, dict)]
+            stufe = data.get("stufe") if data.get("stufe") in STUFEN else "normal"
+            pc_id = data.get("pc", "")
         except (ValueError, UnicodeDecodeError):
             return self._send(400, "text/plain; charset=utf-8", "Ungültige Anfrage".encode("utf-8"))
+        try:
+            bilder = pruefe_bilder(data.get("bilder"), self.cfg["max_bilder"])
+        except ValueError as e:
+            return self._send(400, "text/plain; charset=utf-8", str(e).encode("utf-8"))
+        if not question and bilder:
+            question = "Was siehst du auf dem Bild? Stimmt da etwas nicht?"
         if not question:
             return self._send(400, "text/plain; charset=utf-8", "Leere Frage".encode("utf-8"))
 
         # Für die Suche auch die letzte eigene Frage berücksichtigen
         # (Nachfragen wie „und mittig?“ haben sonst kaum Suchwörter).
-        prev = [m.get("content", "") for m in history if m.get("role") == "user"][-1:]
-        found = self.kb.search(" ".join(prev + [question]), self.cfg["context_chars"])
+        prev = [str(m.get("content", "")) for m in history if m.get("role") == "user"][-1:]
+        found = self.kb.search(" ".join(prev + [question]),
+                               int(self.cfg["context_chars"] * STUFEN[stufe]["doku"]))
+        eigener = self._eigener_pc()
+        pc, ip = self._keys(pc_id)
 
         self.send_response(200)
         self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
@@ -331,6 +752,26 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write((json.dumps(obj, ensure_ascii=False) + "\n").encode("utf-8"))
             self.wfile.flush()
 
+        # Guthaben prüfen (nur Besucher, nicht der eigene PC)
+        if not eigener:
+            st = self.budget.status(pc, ip)
+            brauche = len(bilder) * self.cfg["bild_kosten"] + 1
+            if st["rest"] < brauche:
+                um = time.strftime("%H:%M", time.localtime(st["voll_um"]))
+                text = ("Deine Tokens sind aufgebraucht. Um {} Uhr ist dein Guthaben "
+                        "wieder voll.".format(um) if st["rest"] <= 0 else
+                        "Für {} Bild(er) reichen deine Tokens nicht mehr ({} übrig, "
+                        "ein Bild kostet {}). Frag ohne Bild oder warte bis {} Uhr."
+                        .format(len(bilder), st["rest"], self.cfg["bild_kosten"], um))
+                out({"tokens": st})
+                out({"fehler": text})
+                return
+
+        befunde, befehle, fehlen = pruefung(question)
+        if befunde:
+            out({"pruefung": befunde})
+        stats, antwort = {}, []
+        ki_frage = question
         try:
             quellen = []
             for c in found:
@@ -338,13 +779,60 @@ class Handler(BaseHTTPRequestHandler):
                 if q not in quellen:
                     quellen.append(q)
             out({"quellen": quellen[:6]})
-            for text in ollama_stream(self.cfg, build_messages(question, history, found, self.cfg)):
+            ki_frage = question
+            if pruefer is not None:
+                try:
+                    ki_frage = pruefer.frage_fuer_ki(question, befunde, MAX_CODE[stufe])
+                except Exception:
+                    ki_frage = question[:MAX_CODE[stufe] + 2000]
+            msgs = build_messages(ki_frage, history, found, self.cfg, stufe, bilder,
+                                  pruefung_text(befunde, befehle, fehlen))
+            for text in ollama_stream(self.cfg, msgs, stats, stufe):
+                antwort.append(text)
                 out({"text": text})
+            preis = self._abrechnen(eigener, pc, ip, ki_frage, stats, antwort, stufe, bilder)
+            out({"kosten": preis, "tokens": self._tokens(pc_id)})
+            try:
+                check = antwort_pruefen("".join(antwort))
+            except Exception:
+                check = []
+            if check:
+                out({"antwort_check": check})
             out({"fertig": True})
         except RuntimeError as e:
+            self._abrechnen(eigener, pc, ip, ki_frage, stats, antwort, stufe, bilder)
             out({"fehler": str(e)})
         except (BrokenPipeError, ConnectionResetError):
-            pass        # Browser hat die Seite geschlossen
+            # Browser geschlossen: bis dahin erzeugte Antwort trotzdem abrechnen
+            self._abrechnen(eigener, pc, ip, ki_frage, stats, antwort, stufe, bilder)
+
+    def _pruefen(self):
+        """Code nur prüfen, ohne KI – sofort und kostenlos."""
+        try:
+            n = int(self.headers.get("Content-Length", 0))
+            if n <= 0 or n > 400000:
+                raise ValueError
+            data = json.loads(self.rfile.read(n).decode("utf-8"))
+            code = str(data.get("code", ""))
+        except (ValueError, UnicodeDecodeError, AttributeError):
+            return self._send(400, "text/plain; charset=utf-8", "Ungültige Anfrage".encode("utf-8"))
+        befunde, befehle, fehlen = pruefung(code)
+        res = {"befunde": befunde,
+               "befehle": [pruefer.beschreibe(e) for e in befehle] if pruefer else [],
+               "fehlen": [{"name": n_, "aehnlich": s_} for n_, s_ in fehlen],
+               "code_gefunden": bool(pruefer and pruefer.looks_like_code(
+                   pruefer.extract_code(code)[0]))}
+        self._send(200, "application/json", json.dumps(res, ensure_ascii=False).encode("utf-8"))
+
+    def _abrechnen(self, eigener, pc, ip, question, stats, antwort, stufe, bilder):
+        """Verbrauchte Tokens abziehen. Ohne Antwort (Fehler) kostet nichts."""
+        if not antwort:
+            return 0
+        n = stats.get("antwort_tokens") or len("".join(antwort)) // 4
+        preis = kosten(question, n, stufe, len(bilder), self.cfg)
+        if not eigener:
+            self.budget.charge(pc, ip, preis)
+        return preis
 
 
 def local_ip():
@@ -361,6 +849,7 @@ def local_ip():
 def make_server(cfg, host="127.0.0.1"):
     Handler.cfg = cfg
     Handler.kb = Knowledge()
+    Handler.budget = Budget(cfg)
     return ThreadingHTTPServer((host, cfg["port"]), Handler)
 
 
@@ -371,8 +860,21 @@ def main(argv=None):
     p.add_argument("--ollama", default=DEFAULTS["ollama"], help="Adresse von Ollama")
     p.add_argument("--lan", action="store_true",
                    help="auch für andere Geräte im WLAN erreichbar machen")
+    p.add_argument("--tokens", type=int, default=DEFAULTS["tokens"],
+                   help="Token-Guthaben pro PC (Standard 20000)")
+    p.add_argument("--minuten", type=int, default=DEFAULTS["periode_min"],
+                   help="nach so vielen Minuten ist das Guthaben wieder voll (Standard 120)")
+    p.add_argument("--bild-kosten", type=int, default=DEFAULTS["bild_kosten"],
+                   help="Tokens pro Bild (Standard 600)")
+    p.add_argument("--lokal-begrenzt", action="store_true",
+                   help="Guthaben auch für den eigenen PC (zum Ausprobieren)")
+    p.add_argument("--model-schnell", default="", help="anderes Modell für „Schnell“")
+    p.add_argument("--model-gruendlich", default="", help="anderes Modell für „Gründlich“")
     a = p.parse_args(argv)
-    cfg = dict(DEFAULTS, model=a.model, port=a.port, ollama=a.ollama)
+    cfg = dict(DEFAULTS, model=a.model, port=a.port, ollama=a.ollama, tokens=a.tokens,
+               periode_min=a.minuten, bild_kosten=a.bild_kosten,
+               lokal_begrenzt=a.lokal_begrenzt,
+               modelle={"schnell": a.model_schnell, "gruendlich": a.model_gruendlich})
     host = "0.0.0.0" if a.lan else "127.0.0.1"
     try:
         srv = make_server(cfg, host)
@@ -382,6 +884,9 @@ def main(argv=None):
     print("lcdlib-Support läuft ({} Doku-Abschnitte, Modell {}).".format(
         len(Handler.kb.chunks), cfg["model"]))
     print("Im Browser öffnen:  http://localhost:{}".format(cfg["port"]))
+    print("Tokens pro PC: {} (alle {} Minuten wieder voll, Bild = {}). "
+          "Dein eigener PC: {}.".format(cfg["tokens"], cfg["periode_min"], cfg["bild_kosten"],
+                                       "auch begrenzt" if cfg["lokal_begrenzt"] else "unbegrenzt"))
     if a.lan:
         print("Im WLAN (Handy usw.): http://{}:{}".format(local_ip(), cfg["port"]))
     print("Beenden mit Strg+C (oder Fenster schließen).")

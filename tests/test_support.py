@@ -39,6 +39,13 @@ def test_wissensbasis_geladen(kb):
     ("wie spiele ich einen ton mit tone", "tone("),
     ("taster zeigt immer 1", "GND"),
     ("wie mache ich einen ladebalken", "progress("),
+    ("wie zeige ich einen smiley auf dem oled", "oled.emoji("),
+    ("lauftext über zwei oleds", "scroll_text("),
+    ("zwei oled nebeneinander anschließen", "0x3D"),
+    ("welche emojis gibt es", "zwinkern"),
+    ("oled zeigt streifen am rand", "SH1106"),
+    ("oled zwinkern animation", "zwinkern"),
+    ("KeyError pokal bei format mit oled emoji", "{{pokal}}"),
 ])
 def test_suche_findet_passende_stellen(kb, frage, erwartet):
     found = kb.search(frage, 7000)
@@ -61,6 +68,7 @@ def test_nachricht_enthaelt_doku_und_verlauf(kb):
 class FakeOllama(BaseHTTPRequestHandler):
     seen = []
     model_ok = True
+    parts = ("Nimm ", "`Zurück=False`", ".")
 
     def log_message(self, *a):
         pass
@@ -78,9 +86,9 @@ class FakeOllama(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "application/x-ndjson")
         self.end_headers()
-        for part in ("Nimm ", "`Zurück=False`", "."):
+        for part in FakeOllama.parts:
             self.wfile.write((json.dumps({"message": {"content": part}, "done": False}) + "\n").encode())
-        self.wfile.write((json.dumps({"done": True}) + "\n").encode())
+        self.wfile.write((json.dumps({"done": True, "eval_count": 100}) + "\n").encode())
 
 
 def start(handler_cls, host="127.0.0.1"):
@@ -97,15 +105,16 @@ def site():
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     FakeOllama.seen = []
     FakeOllama.model_ok = True
+    FakeOllama.parts = ("Nimm ", "`Zurück=False`", ".")
     yield "http://127.0.0.1:{}".format(srv.server_port), ollama
     srv.shutdown()
     ollama.shutdown()
 
 
-def ask(url, frage, verlauf=None):
-    data = json.dumps({"frage": frage, "verlauf": verlauf or []}).encode()
+def ask(url, frage, verlauf=None, headers=None, **extra):
+    data = json.dumps(dict({"frage": frage, "verlauf": verlauf or []}, **extra)).encode()
     req = urllib.request.Request(url + "/api/frage", data=data,
-                                 headers={"Content-Type": "application/json"})
+                                 headers=dict({"Content-Type": "application/json"}, **(headers or {})))
     with urllib.request.urlopen(req, timeout=10) as r:
         return [json.loads(l) for l in r.read().decode().splitlines() if l.strip()]
 
@@ -151,3 +160,276 @@ def test_ungueltige_anfragen(site):
         assert e.value.code == 400
     with pytest.raises(urllib.error.HTTPError):
         urllib.request.urlopen(url + "/../server.py")
+
+
+# ------------------------------------------------------------ Fehleranalyse
+TRACEBACK = '''MPY: soft reboot
+Traceback (most recent call last):
+  File "<stdin>", line 258, in Trainieren
+  File "<stdin>", line 221, in Training
+  File "<stdin>", line 107, in Reax_Test
+TypeError: function takes 1 positional arguments but 0 were given'''
+
+
+@pytest.mark.parametrize("text,expected", [
+    (TRACEBACK, ("TypeError", "function takes 1 positional arguments but 0 were given")),
+    ("ich bekomme NameError: name 'Ziet' isn't defined", ("NameError", "name 'Ziet' isn't defined")),
+    ("LCD ERROR:\nAdresse 0x27 nicht gefunden.\nKeine I2C-Geräte am Bus",
+     ("LCDError", "Adresse 0x27 nicht gefunden. Keine I2C-Geräte am Bus")),
+    ("TON-FEHLER:\nTon: Pin fehlt.", ("LCDError", "Ton: Pin fehlt.")),
+    ("OLED-FEHLER:\nEmoji 'hertz' gibt es nicht.", ("LCDError", "Emoji 'hertz' gibt es nicht.")),
+    ("***ERROR*** A stack overflow in task mp_task has been detected.",
+     ("RuntimeError", "maximum recursion depth exceeded (stack overflow)")),
+    ("MemoryError: memory allocation failed, allocating 472 bytes",
+     ("MemoryError", "memory allocation failed, allocating 472 bytes")),
+    ("Traceback (most recent call last):\n  File \"<stdin>\", line 5, in <module>\nKeyboardInterrupt: ",
+     ("KeyboardInterrupt", "")),
+    ("SyntaxError: 'break'/'continue' outside loop", ("SyntaxError", "'break'/'continue' outside loop")),
+])
+def test_fehler_in_frage_erkennen(text, expected):
+    assert support.find_error(text) == expected
+
+
+def test_code_mit_except_ist_kein_fehler():
+    code = "def f():\n    try:\n        x = 1\n    except OSError:\n        raise ValueError('x')\nwie geht das?"
+    assert support.find_error(code) is None
+    assert support.analyse("Wie mache ich ein Menü?") is None
+
+
+def test_analyse_nennt_stelle_und_loesung():
+    a = support.analyse(TRACEBACK)
+    assert "Zeile 107 in der Funktion Reax_Test" in a
+    assert "Sie braucht 1, bekommen hat sie 0." in a and "So behebst du es:" in a
+
+
+def test_analyse_landet_im_systemprompt(kb):
+    msgs = support.build_messages(TRACEBACK, [], kb.search(TRACEBACK), support.DEFAULTS)
+    system = msgs[0]["content"]
+    assert "AUTOMATISCHE FEHLERANALYSE" in system and "Reax_Test" in system
+    assert system.index("FEHLERANALYSE") < system.index("DOKU-AUSZÜGE:\n")
+    plain = support.build_messages("Wie geht ein Menü?", [], [], support.DEFAULTS)
+    assert "FEHLERANALYSE" not in plain[0]["content"]
+
+
+def test_jeder_python_fehler_wird_gefunden(kb):
+    """Für jede bekannte MicroPython-Meldung liegt die passende Lösung
+    aus docs/FEHLER.md unter den ersten drei Suchtreffern."""
+    sys.path.insert(0, os.path.join(ROOT, "tests"))
+    from test_hilfe import MICROPYTHON
+    from lcdlib import hilfe
+    heads = {r[0]: r[3] for r in hilfe.RULES}
+    for kind, msg, rid in MICROPYTHON:
+        q = "{}: {}".format(kind, msg) if msg else kind
+        found = kb.search(q)
+        assert any(heads[rid] in c.title for c in found[:3]), (q, titles(found[:3]))
+
+
+def test_bibliotheksmeldungen_werden_gefunden(kb):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "fehler_doku", os.path.join(ROOT, "tools", "fehler_doku.py"))
+    fd = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fd)
+    msgs = fd.library_messages()
+    hits = 0
+    for group, text in msgs:
+        first = [l.strip() for l in text.split("\n") if l.strip()][0]
+        found = kb.search("LCD ERROR: " + first.replace("…", "x"))
+        hits += any(first in c.text for c in found[:3])
+    assert hits / len(msgs) >= 0.95, (hits, len(msgs))
+
+
+# ------------------------------------------------------------ Tokens, Bilder, Aufwand
+import base64  # noqa: E402
+
+JPEG = base64.b64encode(b"\xff\xd8\xff\xe0" + b"0" * 100).decode()
+PNG = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * 100).decode()
+BESUCHER = {"Cf-Connecting-IP": "203.0.113.7"}      # kommt über den Cloudflare-Tunnel
+
+
+class Uhr:
+    def __init__(self):
+        self.t = 1000.0
+
+    def __call__(self):
+        return self.t
+
+
+def test_guthaben_wird_nach_120_minuten_voll():
+    uhr = Uhr()
+    b = support.Budget(support.DEFAULTS, clock=uhr)
+    assert b.status("pc:a", "ip:1")["rest"] == 20000
+    b.charge("pc:a", "ip:1", 5000)
+    st = b.status("pc:a", "ip:1")
+    assert st["rest"] == 15000 and st["voll_um"] == 1000 + 7200
+    uhr.t += 7199
+    assert b.status("pc:a", "ip:1")["rest"] == 15000
+    uhr.t += 2
+    assert b.status("pc:a", "ip:1")["rest"] == 20000
+
+
+def test_guthaben_pro_pc_und_hoechstens_5_mal_pro_anschluss():
+    b = support.Budget(support.DEFAULTS, clock=Uhr())
+    b.charge("pc:a", "ip:1", 20000)
+    assert b.status("pc:a", "ip:1")["rest"] == 0
+    assert b.status("pc:b", "ip:1")["rest"] == 20000      # anderer PC, gleiche Schule
+    for pc in "bcde":
+        b.charge("pc:" + pc, "ip:1", 20000)
+    assert b.status("pc:f", "ip:1")["rest"] == 0          # Inkognito-Trick hilft nicht
+    assert b.status("pc:f", "ip:2")["rest"] == 20000
+
+
+def test_ohne_browser_id_nur_einmal_abziehen():
+    b = support.Budget(support.DEFAULTS, clock=Uhr())
+    b.charge("ip:1", "ip:1", 1000)
+    assert b.status("ip:1", "ip:1")["rest"] == 19000
+
+
+def test_hoeherer_aufwand_kostet_mehr():
+    cfg = support.DEFAULTS
+    k = [support.kosten("x" * 200, 400, st, 0, cfg) for st in ("schnell", "normal", "gruendlich")]
+    assert k[0] < k[1] < k[2]
+    assert support.kosten("frage", 0, "schnell", 2, cfg) == 1 + 2 * cfg["bild_kosten"]
+
+
+def test_ziel_10_bilder_und_30_minuten():
+    """Vorgabe: ca. 10 Bilder und ca. 30 Minuten Fragen (≈ 15 normale Antworten)."""
+    cfg = support.DEFAULTS
+    summe = 10 * cfg["bild_kosten"] + 15 * support.kosten("x" * 200, 450, "normal", 0, cfg)
+    assert summe <= cfg["tokens"] < summe * 1.5
+
+
+def test_bilder_pruefen():
+    assert support.pruefe_bilder([JPEG, "data:image/png;base64," + PNG]) == [JPEG, PNG]
+    assert support.pruefe_bilder(None) == []
+    for bad, text in (([JPEG] * 5, "Höchstens"), (["%%%"], "beschädigt"),
+                      ([base64.b64encode(b"GIF89a....").decode()], "JPG oder PNG"),
+                      ("kein-liste", "ungültig")):
+        with pytest.raises(ValueError, match=text):
+            support.pruefe_bilder(bad)
+
+
+def test_bild_und_aufwand_in_der_nachricht(kb):
+    found = kb.search("Menü", 2000)
+    msgs = support.build_messages("Was ist falsch?", [], found, support.DEFAULTS,
+                                  "gruendlich", [JPEG])
+    assert msgs[-1]["images"] == [JPEG]
+    assert "BILD:" in msgs[0]["content"] and "GRÜNDLICH" in msgs[0]["content"]
+    msgs = support.build_messages("x", [], found, support.DEFAULTS, "schnell")
+    assert "images" not in msgs[-1] and "SCHNELL" in msgs[0]["content"]
+
+
+def test_eigener_pc_unbegrenzt(site):
+    url, _ = site
+    info = json.loads(urllib.request.urlopen(url + "/api/info?pc=abcdefgh1").read())
+    assert info["tokens"]["unbegrenzt"] is True
+    assert set(info["stufen"]) == {"schnell", "normal", "gruendlich"}
+    msgs = ask(url, "Hallo", pc="abcdefgh1")
+    assert msgs[-2]["tokens"]["unbegrenzt"] and msgs[-2]["kosten"] > 0
+
+
+def test_besucher_zahlt_tokens(site):
+    url, _ = site
+    msgs = ask(url, "Wie mache ich ein Menü?", headers=BESUCHER, pc="besucher-1", stufe="normal")
+    preis = msgs[-2]["kosten"]
+    assert preis == support.kosten("Wie mache ich ein Menü?", 100, "normal", 0, support.DEFAULTS)
+    assert msgs[-2]["tokens"]["rest"] == 20000 - preis
+    # Bild kostet extra und wird an Ollama weitergegeben
+    msgs = ask(url, "", headers=BESUCHER, pc="besucher-1", stufe="schnell", bilder=[JPEG])
+    sent = FakeOllama.seen[-1]
+    assert sent["messages"][-1]["images"] == [JPEG]
+    assert sent["options"]["num_predict"] == support.STUFEN["schnell"]["num_predict"]
+    assert msgs[-2]["kosten"] == support.kosten(
+        "Was siehst du auf dem Bild? Stimmt da etwas nicht?", 100, "schnell", 1, support.DEFAULTS)
+
+
+def test_besucher_ohne_tokens_bekommt_hinweis(site):
+    url, _ = site
+    support.Handler.budget.charge("pc:besucher-2", "ip:203.0.113.7", 20000)
+    n = len(FakeOllama.seen)
+    msgs = ask(url, "Hallo", headers=BESUCHER, pc="besucher-2")
+    assert "aufgebraucht" in msgs[-1]["fehler"] and "Uhr" in msgs[-1]["fehler"]
+    assert msgs[0]["tokens"]["rest"] == 0
+    assert len(FakeOllama.seen) == n                  # Ollama wurde nicht gefragt
+
+
+def test_zu_wenig_tokens_fuer_bild(site):
+    url, _ = site
+    support.Handler.budget.charge("pc:besucher-3", "ip:203.0.113.7", 19900)
+    msgs = ask(url, "Schau mal", headers=BESUCHER, pc="besucher-3", bilder=[JPEG])
+    assert "Bild" in msgs[-1]["fehler"] and "ohne Bild" in msgs[-1]["fehler"]
+
+
+def test_kaputtes_bild_wird_abgelehnt(site):
+    url, _ = site
+    with pytest.raises(urllib.error.HTTPError) as e:
+        ask(url, "x", bilder=["%%%"])
+    assert e.value.code == 400 and "beschädigt" in e.value.read().decode()
+
+
+def test_lokal_begrenzt():
+    ollama = start(FakeOllama)
+    cfg = dict(support.DEFAULTS, port=0, lokal_begrenzt=True,
+               ollama="http://127.0.0.1:{}".format(ollama.server_port))
+    srv = support.make_server(cfg)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        url = "http://127.0.0.1:{}".format(srv.server_port)
+        info = json.loads(urllib.request.urlopen(url + "/api/info?pc=abcdefgh9").read())
+        assert info["tokens"]["unbegrenzt"] is False and info["tokens"]["rest"] == 20000
+    finally:
+        srv.shutdown()
+        ollama.shutdown()
+
+
+def test_modell_kann_keine_bilder():
+    assert "keine Bilder" in support._ollama_fehler("model does not support images", True, "gemma3:1b")
+    assert "Ollama meldet" in support._ollama_fehler("anderes", True, "x")
+
+
+# ------------------------------------------------------------ KI-Antwort prüfen
+FALSCH = ("So geht es:\n```python\nimport lcdlib\nlcdlib.init(sda=21, scl=22)\n",
+          "lcdlib.blink(3)\nlcdlib.print(\"Hi\", farbe=2)\n```\n")
+
+
+def test_falsche_ki_antwort_wird_gemeldet(site):
+    url, _ = site
+    FakeOllama.parts = FALSCH
+    msgs = ask(url, "Wie lasse ich das Display blinken?")
+    check = [m for m in msgs if "antwort_check" in m]
+    assert check, msgs
+    text = " ".join(check[0]["antwort_check"])
+    assert "lcdlib.blink gibt es nicht" in text and "cursor_blink" in text
+    assert "farbe" in text
+    assert msgs[-1] == {"fertig": True}
+
+
+def test_richtige_ki_antwort_ohne_warnung(site):
+    url, _ = site
+    FakeOllama.parts = ("```python\nimport lcdlib\nlcdlib.init(sda=21, scl=22)\n",
+                        "lcdlib.print(\"Hallo\")\nmenu = lcdlib.Menu(\"Start\")\n"
+                        "menu.add(\"Los\", value=1)\nwahl = menu.run()\n```")
+    msgs = ask(url, "Wie zeige ich Text?")
+    assert not [m for m in msgs if "antwort_check" in m]
+
+
+def test_antwort_pruefen_text_ohne_code():
+    assert support.antwort_pruefen("Nimm lcdlib.zeige_text() dafür.")[0].startswith("lcdlib.zeige_text")
+    assert support.antwort_pruefen("Nimm lcdlib.print() dafür.") == []
+    assert support.antwort_pruefen("") == []
+
+
+def test_oled_meldungen_in_fehler_doku():
+    text = open(os.path.join(ROOT, "docs", "FEHLER.md"), encoding="utf-8").read()
+    assert "### OLED (OLED-FEHLER)" in text and "Kein OLED gefunden" in text
+
+
+def test_oled_regeln_im_systemprompt():
+    p = support.SYSTEM_PROMPT
+    assert "KEINE Menüs" in p and "{{name}}" in p and "sda2" in p
+
+
+def test_oled_fehler_wird_analysiert(kb):
+    q = "OLED-FEHLER:\nKein OLED gefunden (erwartet 0x3C oder 0x3D).\nGefunden: 0x27"
+    found = kb.search(q)
+    assert any("Kein OLED gefunden" in c.text for c in found[:3]), titles(found[:3])

@@ -607,7 +607,7 @@ def bild_install_bat():
         ("lcdlib 1.x.x installiert", "#7ee787"),
         "",
         ("Fertig! Test:  python -m mpremote run", "#7ee787"),
-        ("               examples\\01_hallo_welt.py", "#7ee787"),
+        ("       examples\\einfach\\01_hallo_welt.py", "#7ee787"),
         "Drücken Sie eine beliebige Taste . . .",
     ], title="install_windows.bat")
     return p.save("15_install_bat.svg")
@@ -622,14 +622,14 @@ def bild_lcd():
         p.text(156, 108 + i * 30, s.ljust(20), 24, "#ffffff", "bold", font=MONO)
     for i in range(4):
         p.add('<circle cx="{}" cy="56" r="5" fill="#d4ac0d"/>'.format(130 + i * 14))
-    p.text(380, 275, "So sieht ein 20×4-LCD nach examples\\01_hallo_welt.py aus", 14, anchor="middle")
+    p.text(380, 275, "So sieht ein 20×4-LCD nach examples\\einfach\\01_hallo_welt.py aus", 14, anchor="middle")
     return p.save("16_lcd_hallo.svg")
 
 
 def bild_editor():
     p = Pic(760, 400, "main.py im Windows-Editor bearbeiten")
     p.cmd(20, 16, 720, 90, [
-        "C:\\...-main>copy examples\\04_menue.py main.py",
+        "C:\\...-main>copy examples\\einfach\\04_menue.py main.py",
         "C:\\...-main>notepad main.py",
     ])
     top = p.window(60, 120, 640, 260, "main.py – Editor")
@@ -1008,12 +1008,12 @@ def bild_thonny_upload_fertig():
 def bild_thonny_starten():
     p = Pic(760, 460, "Thonny: Beispiel öffnen und starten")
     pos = thonny(p, 20, 16, 720, 430, files=["00_i2c_scanner.py", "01_hallo_welt.py",
-                                             "04_menue.py", "05_tastatur.py"],
+                                             "02_lcd_befehle.py", "04_menue.py"],
                  editor=["# 01 – Der erste Test: LCD funktioniert?", "import lcdlib", "",
                          "lcdlib.init(cols=20, rows=4, address=0x27,",
                          "            sda=21, scl=22)",
                          "lcdlib.print_at(0, 0, \"LCD FUNKTIONIERT\")"],
-                 tab="01_hallo_welt.py", folder="...\\Full-Reax...-main\\examples", shell=[">>> %Run -c $EDITOR_CONTENT", ">>> "])
+                 tab="01_hallo_welt.py", folder="...\\Full-Reax...-main\\examples\\einfach", shell=[">>> %Run -c $EDITOR_CONTENT", ">>> "])
     fx, fy = pos["file_01_hallo_welt.py"]
     p.badge(fx - 8, fy - 5, 1)
     p.text(fx + 150, fy, "Doppelklick", 12, RED, "bold")
@@ -1042,7 +1042,8 @@ def bild_thonny_examples():
     p.note(420, 150, 310, ["Links oben bei „Dieser Computer“ steht",
                            "der Projektordner (wie in Schritt 12).",
                            "",
-                           "1  examples doppelt anklicken",
+                           "1  examples doppelt anklicken,",
+                           "   danach einfach doppelt anklicken",
                            "",
                            "Unten bei „MicroPython device“ sollen",
                            "boot.py und lcdlib stehen (Schritt 12)."])
@@ -1055,10 +1056,10 @@ def bild_thonny_scanner_start():
              ("0x27   PCF8574 (LCD-Adapter, Standard)", GREEN), ">>> "]
     pos = thonny(p, 20, 16, 720, 470,
                  files=["00_i2c_scanner.py", "01_hallo_welt.py", "02_lcd_befehle.py",
-                        "03_tasten.py", "04_menue.py", "05_tastatur.py"],
+                        "03_tasten.py", "04_menue.py", "06_zahlen.py"],
                  editor=["# 00 – I²C-Scanner", "import lcdlib", "",
                          "lcdlib.scan_i2c(sda=21, scl=22)"],
-                 tab="00_i2c_scanner.py", folder="...\\...-main\\examples", shell=shell)
+                 tab="00_i2c_scanner.py", folder="...\\...-main\\examples\\einfach", shell=shell)
     fx, fy = pos["file_00_i2c_scanner.py"]
     p.rect(fx - 8, fy - 16, 230, 22, fill="#cce4f7", stroke="#99c9ef", r=3)
     p.text(fx, fy, "📄 00_i2c_scanner.py", 13)

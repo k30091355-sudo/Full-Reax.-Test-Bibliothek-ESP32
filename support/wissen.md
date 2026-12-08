@@ -13,13 +13,21 @@ import lcdlib
 lcdlib.init(cols=20, rows=4, address=0x27, sda=21, scl=22)
 lcdlib.buttons(up=32, down=33, left=25, right=26, ok=27)
 
+def Start():
+    lcdlib.message("Los geht's!", seconds=2)
+
 def Hauptmenü():
     menu = lcdlib.Menu("HAUPTMENÜ")
     menu.add("Start", Start)
     menu.run()
 
-Hauptmenü()
+lcdlib.run(Hauptmenü, globals())      # statt Hauptmenü() – erklärt Abstürze
 ```
+
+`lcdlib.run(Hauptmenü, globals())` startet das Programm wie `Hauptmenü()`.
+Stürzt es ab, steht in der Kommandozeile zusätzlich, in welcher Zeile der
+Fehler ist, was er bedeutet und was man ändern muss (bei Tippfehlern mit
+„Meintest du …?“). Alle Fehler mit Lösung: docs/FEHLER.md.
 
 Nur importieren, was man wirklich benutzt: `from lcdlib import sd` und
 `from lcdlib import transfer` kosten RAM, auch wenn man sie nicht benutzt.
@@ -243,3 +251,227 @@ lcdlib.credits([
 `loops=2` lässt ihn zweimal laufen, `center=False` schreibt linksbündig.
 Das LCD verschiebt ganze Zeilen, der Text springt also Zeile für Zeile.
 
+
+## Frühstart erkennen (Taste zu früh gedrückt)
+
+`sleep()` schläft komplett – währenddessen wird keine Taste gelesen. Deshalb
+in kleinen Schritten warten und dabei die Taste prüfen. Gedrückt = 0 (PULL_UP).
+
+```python
+def Frühstart(wartezeit):
+    while RK.value()==0:                # erst loslassen
+        sleep(0.01)
+    start = ticks_ms()
+    while ticks_diff(ticks_ms(), start) < wartezeit:
+        if RK.value()==0:
+            return True                 # Frühstart
+        sleep(0.01)
+    return False                        # alles ok
+```
+
+Aufruf in einer Schleife, damit der Versuch bei Frühstart neu beginnt:
+
+```python
+    while True:
+        lcdlib.print_center(1,"Warte...")
+        if Frühstart(randint(2000,5000)):
+            lcdlib.message("Zu früh!", seconds=2)
+            continue                    # Versuch von vorne
+        break
+```
+
+## return True / return False – was heißt das?
+
+`return` beendet die Funktion sofort und gibt einen Wert zurück. `True` = ja,
+`False` = nein. `if meine_funktion():` läuft, wenn `True` zurückkommt.
+`lcdlib.confirm(...)` funktioniert genauso. Was hinter `return` steht, wird
+nie ausgeführt.
+
+## Fehler: TypeError: function takes 1 positional arguments but 0 were given
+
+Die Funktion erwartet einen Wert in den Klammern (`def f(zeit):`), wird aber
+ohne aufgerufen (`f()`). Lösung: beim Aufruf mitgeben, z. B. `f(Zeit)`. Oft
+steht noch eine alte Aufrufzeile im Programm – mit Strg+F suchen.
+
+## Fehler: SyntaxError: 'break'/'continue' outside loop
+
+`break` und `continue` gehen nur innerhalb von `while` oder `for`. Meist fehlt
+die Zeile `while True:` oder die Zeilen darunter sind nicht weiter eingerückt.
+In Thonny: Zeilen markieren und Tab drücken rückt alle 4 Leerzeichen ein.
+
+## Variable ist in der anderen Funktion 0 oder falsch (lokal vs. global)
+
+Wird einer Variablen in einer Funktion ein Wert zugewiesen (`Zeit=randint(...)`),
+gilt sie nur dort. Eine andere Funktion sieht die globale Variable mit dem
+alten Wert. Lösung: als Parameter übergeben (`f(Zeit)` / `def f(Zeit):`)
+oder in beiden Funktionen `global Zeit` schreiben.
+
+## Taster abfragen: value() mit Klammern
+
+`RK.value()` liest den Taster. `RK.value` ohne Klammern ist die Funktion
+selbst – `RK.value==0` ist dann immer falsch, es passiert nichts.
+
+## Welcher Pin für eine LED?
+
+Gut: GPIO 16, 17 oder 15. LED immer mit Vorwiderstand 220–330 Ω:
+GPIO → Widerstand → LED + (langes Bein), LED − → GND.
+Nicht nehmen: 21/22 (I²C), Tasten-Pins, 34–39 (nur Eingang), 6–11 (Flash),
+0, 2, 12 (Boot-Pins).
+
+```python
+LED = Pin(16, Pin.OUT)
+LED.on()
+LED.off()
+```
+
+## Uhrzeitmodul anschließen (DS3231, auch „für Pi“ mit + D C NC −)
+
++ → 3V3, D (SDA) → GPIO 21, C (SCL) → GPIO 22, NC frei lassen, − → GND.
+D und C dürfen an dieselben Pins wie SDA/SCL vom LCD (I²C-Bus).
+Test: `I2C(0, sda=Pin(21), scl=Pin(22)).scan()` zeigt 0x68 (Uhr) und 0x27 (LCD).
+
+## Ton ohne LCD
+
+Für Ton ist kein LCD nötig – `lcdlib.init(...)` einfach weglassen:
+
+```python
+from lcdlib import tone, noTone
+tone(4, 440, 300)       # 440 Hz, 300 ms
+```
+
+Soll ein Programm mit UND ohne angeschlossenes LCD laufen:
+`lcdlib.init(cols=20, rows=4, address=0x27, sda=21, scl=22, required=False)`.
+Fehlt das LCD, läuft es ohne Anzeige weiter.
+
+## Herz ♥ oder andere Symbole im Text
+
+Einmal oben: `lcdlib.map_char("♥","heart")`, danach geht ♥ in jedem Text.
+Eingebaute Symbole: heart, bell, lock, check, wifi, thermo, deg, up, down.
+Erscheint „?“, wurde ein anderes, ähnlich aussehendes Zeichen benutzt – das
+Zeichen aus map_char kopieren.
+
+## OLED: Text und Emojis (ein oder zwei OLEDs)
+
+`from lcdlib import oled` – danach geht es OHNE init los (sucht selbst):
+`oled.print("Hallo")`, `oled.print_line(0, "Punkte: 7", align="center")`,
+`oled.emoji("glücklich")` (groß in der Mitte – bei zwei OLEDs halb links,
+halb rechts), `oled.scroll_text("Super {herz}")`, `oled.clear()`.
+Alle Emoji-Namen zeigt `oled.emojis()`. Anleitung: docs/OLED.md,
+Beispiele 22–25 (examples/einfach/22_oled_text.py usw.).
+OLEDs sind nur zum Anzeigen da: KEINE Menüs, keine message(), keine
+Tastaturen – die bleiben auf dem LCD (`lcdlib.Menu` usw.).
+Unterstützt: SSD1306 (meist 0,96") und SH1106 (meist 1,3"), 128x64 oder 128x32.
+
+## OLED anschließen und zwei OLEDs nebeneinander
+
+Pins: VCC an 3.3V, GND, SDA an 21, SCL an 22 – dieselben Pins wie das LCD
+sind ok (I²C-Bus teilen). Adresse meist 0x3C, manchmal 0x3D.
+Zwei OLEDs am SELBEN Bus brauchen verschiedene Adressen: auf der Rückseite
+eines OLEDs den Widerstand bei „0x78/0x7A“ umlöten (dann 0x3D). Ohne Löten:
+das zweite OLED an eigene Pins hängen und `oled.init(sda2=18, scl2=19)`.
+Zwei OLEDs sind EINE breite Fläche: 256 x 64 Punkte (x 0–127 links,
+128–255 rechts). Falsch herum? `oled.init(swap=True)`. Auf dem Kopf?
+`oled.init(flip=True)`. Rand zwischen den Gläsern ausgleichen: `gap=6`.
+Nur eins benutzen: `oled.init(count=1)`. `oled.info()` zeigt in Thonny,
+was gefunden wurde.
+
+## OLED Text: print, print_line, print_at
+
+`oled.print("Hallo", 42)` schreibt Zeile für Zeile (wie print in Thonny),
+bei voller Anzeige rutscht alles nach oben; langer Text wird umgebrochen.
+`oled.print_line(zeile, "Text", align="left"/"center"/"right", size=1)`:
+Zeilen 0–7 bei size=1 (8 Punkte hoch), 0–3 bei size=2. Die Zeile wird
+vorher gelöscht – gut für Werte, die sich ändern (Punkte, Zeit).
+`oled.print_at(x, y, "Text", size=2)` an einen Punkt; x=None = mittig.
+`display=1` (linkes OLED) / `display=2` (rechtes OLED) beschränkt auf ein
+OLED, ohne display gilt die ganze Fläche. `invert=True` = hell auf dunkel
+umgekehrt. Text messen: `oled.text_width("Hi", size=2)`.
+Umlaute, °, €, ♥, ★, ✓, ✗, ♪ und Pfeile gehen direkt im Text.
+
+## OLED Emojis: Namen und Größe
+
+Smileys: glücklich, lachen, grinsen, mittel, unsicher, traurig, weinen,
+zwinkern, verliebt, cool, überrascht, wütend, zunge, schlafen, kuss, tot,
+genervt, lachtränen.
+Symbole: herz, herz_leer, herz_gebrochen, stern, sonne, mond, wolke, blitz,
+regen, haken, kreuz, achtung, note, pokal, krone, stoppuhr, daumen_hoch,
+daumen_runter, pfeil_rechts, pfeil_links, pfeil_hoch, pfeil_runter.
+Andere Wörter gehen auch: gut→glücklich, schlecht→traurig, neutral→mittel,
+sauer→wütend, ok→haken, sieger→pokal, müde→schlafen, like→daumen_hoch.
+ae/oe/ue statt ä/ö/ü geht (gluecklich). Unbekannter Name → OLED-FEHLER mit
+Vorschlägen.
+`oled.emoji("herz")` = so hoch wie das OLED, genau in der Mitte (bei zwei
+OLEDs über die Mitte). `size=` 8 bis 128 Punkte, `x=`, `y=` = linke obere
+Ecke, `display=1`/`2` = Mitte eines OLEDs. Alle nacheinander zeigen:
+`oled.emoji_demo()`.
+
+## OLED Emoji im Text und .format()
+
+Im Text wird `{name}` zum kleinen Emoji: `oled.print("Gut {glücklich}")`,
+`oled.scroll_text("Sieg {pokal}")`. ACHTUNG mit `.format()`: dort sind
+geschweifte Klammern Platzhalter, `"{pokal} {} ms".format(zeit)` gibt
+KeyError: 'pokal'. Richtig: Klammern doppelt schreiben,
+`"{{pokal}} {} ms".format(zeit)`, oder f-String `f"{{pokal}} {zeit} ms"`,
+oder ohne format: `"{pokal} " + str(zeit) + " ms"`.
+
+## OLED Lauftext über zwei OLEDs
+
+`oled.scroll_text("Hallo Welt {herz}")` läuft von rechts nach links, bei
+zwei OLEDs nahtlos vom rechten aufs linke. Optionen: `size=` (Standard 2),
+`loops=` (Durchläufe), `speed_ms=` (Pause je Schritt, kleiner = schneller),
+`step=` (Punkte je Schritt, größer = schneller), `y=` (Höhe, sonst mittig),
+`display=1`/`2` nur auf einem OLED. Der Befehl wartet, bis der Text durch
+ist. Anderer Name: `oled.lauftext(...)`. Feste Überschrift + Lauftext:
+erst `oled.print_line(0, "News")`, dann `oled.scroll_text("...", y=24)`.
+
+## OLED Emoji-Animation (zwinkern, Herz schlagen)
+
+Zwei Bilder abwechselnd zeigen:
+```python
+from time import sleep
+from lcdlib import oled
+for _ in range(3):
+    oled.emoji("glücklich")
+    sleep(0.6)
+    oled.emoji("zwinkern")
+    sleep(0.3)
+```
+Herz schlagen: `oled.emoji("herz", size=48)` und `oled.emoji("herz", size=64)`
+abwechseln (vorher `oled.clear()`, weil das kleinere das größere nicht
+ganz überdeckt). Ein Emoji je OLED: `oled.emoji("daumen_hoch", display=1)`
+und `oled.emoji("pokal", display=2)`.
+
+## OLED zusammen mit LCD-Menü
+
+Das Menü läuft auf dem LCD, die OLEDs zeigen dazu ein Gesicht/Ergebnis:
+in den Menü-Funktionen einfach `oled.emoji(...)`/`oled.print_line(...)`
+aufrufen. LCD und OLEDs dürfen an denselben Pins hängen; das LCD hat eine
+andere Adresse (0x27/0x3F), die OLEDs 0x3C/0x3D. Fertiges Beispiel:
+examples/schwer/25_oled_stimmung.py (Reaktionstest mit Gesicht).
+
+## OLED zeichnen: Punkte, Linien, Rechtecke, Kreise
+
+`oled.pixel(x, y)`, `oled.line(x0, y0, x1, y1)`, `oled.rect(x, y, b, h,
+fill=True)`, `oled.circle(x, y, r, fill=False)`; `color=0` löscht.
+Viele Teile ohne Flackern: `oled.auto_show(False)`, alles zeichnen, dann
+`oled.show()`. Helligkeit `oled.contrast(0–255)`, `oled.invert()`,
+`oled.off()`/`oled.on()`. Größe: `oled.width()` (128 oder 256),
+`oled.height()`, `oled.count()`.
+
+## OLED Probleme lösen
+
+- „Kein OLED gefunden“: VCC 3.3V, GND, SDA/SCL vertauscht? `oled.info()`.
+- Streifen/Pixelmüll am Rand, Bild verschoben → 1,3"-OLED: `oled.init(chip="SH1106")`.
+- Bild nur halb/doppelt, OLED ist 128x32 → `oled.init(height=32)`.
+- Nur ein OLED geht: beide haben dieselbe Adresse → eins umlöten (0x3D)
+  oder `sda2=`/`scl2=` benutzen.
+- Links/rechts vertauscht → `swap=True`; auf dem Kopf → `flip=True`.
+- KeyError bei Emoji in `.format()` → `{{name}}` (siehe oben).
+- „display=2 gibt es nicht“ → nur ein OLED angeschlossen, display weglassen.
+- Nichts zu sehen nach `oled.auto_show(False)` → `oled.show()` vergessen.
+
+## Platzierung zeigt „Platzhalter“
+
+Die Variable wurde in diesem Fall nie gesetzt und hat noch den Startwert.
+Meist ist der Name vertippt (z. B. `Plazierung` statt `Plazierung1`) – alle
+Zweige von if/elif/else prüfen.

@@ -198,6 +198,7 @@ class I2C(_I2CBase):
 
     def __init__(self, bus=0, sda=None, scl=None, freq=100000):
         self.freq = freq
+        self.bus = bus
 
     def scan(self):
         return sorted(_I2CBase.devices.keys())
@@ -209,9 +210,15 @@ class I2C(_I2CBase):
         if dev.fail_next:
             dev.fail_next -= 1
             raise OSError(5)    # EIO: Störung simulieren
+        if hasattr(dev, "i2c_write"):
+            dev.i2c_write(bytes(data))
+            return len(data)
         for b in bytes(data):
             dev.port_write(b)
         return len(data)
+
+    def writevto(self, addr, bufs):
+        return self.writeto(addr, b"".join(bytes(b) for b in bufs))
 
 
     def readfrom_mem(self, addr, reg, n):
@@ -228,6 +235,127 @@ class I2C(_I2CBase):
 
 
 SoftI2C = I2C
+
+
+# ---------------------------------------------------------------- OLED
+class OLEDEmu:
+    """SSD1306 / SH1106 am I²C-Bus: wertet Befehle und Bilddaten aus und
+    merkt sich das Bild. pixel(x, y) gibt zurück, was man auf dem Glas sieht
+    (mit Drehung, Invertierung und An/Aus)."""
+
+    ARGS = {0x81: 1, 0x20: 1, 0x21: 2, 0x22: 2, 0xA8: 1, 0xD3: 1, 0xD5: 1, 0x8D: 1,
+            0xDA: 1, 0xD9: 1, 0xDB: 1, 0xAD: 1, 0xA3: 2, 0x26: 6, 0x27: 6, 0x29: 5, 0x2A: 5}
+
+    def __init__(self, chip="SSD1306", height=64):
+        self.chip = chip
+        self.width = 128
+        self.height = height
+        self.ram_w = 132 if chip == "SH1106" else 128
+        self.ram = [bytearray(self.ram_w) for _ in range(8)]
+        self.fail_next = 0
+        self.on = False
+        self.inverted = False
+        self.contrast = 0x7F
+        self.seg_remap = False
+        self.com_dec = False
+        self.mode = 2                   # nach dem Einschalten: Seitenmodus
+        self.col, self.page = 0, 0
+        self.col_range, self.page_range = (0, 127), (0, 7)
+        self.commands = []              # alle Befehle (für Tests)
+        self.data_bytes = 0             # Anzahl gesendeter Bildbytes
+        self.writes = 0
+
+    def i2c_write(self, data):
+        self.writes += 1
+        i = 0
+        n = len(data)
+        while i < n:
+            ctrl = data[i]
+            i += 1
+            if ctrl & 0x40:                      # Daten
+                if ctrl & 0x80:
+                    self._data(data[i:i + 1])
+                    i += 1
+                    continue
+                self._data(data[i:])
+                return
+            if ctrl & 0x80:                      # ein Befehl, dann wieder Steuerbyte
+                i = self._cmd(data, i, single=True)
+                continue
+            while i < n:
+                i = self._cmd(data, i)
+            return
+
+    def _cmd(self, data, i, single=False):
+        c = data[i]
+        k = self.ARGS.get(c, 0)
+        args = data[i + 1:i + 1 + k]
+        self.commands.append((c,) + tuple(args))
+        if c == 0xAE:
+            self.on = False
+        elif c == 0xAF:
+            self.on = True
+        elif c in (0xA6, 0xA7):
+            self.inverted = c == 0xA7
+        elif c in (0xA0, 0xA1):
+            self.seg_remap = c == 0xA1
+        elif c in (0xC0, 0xC8):
+            self.com_dec = c == 0xC8
+        elif c == 0x81 and args:
+            self.contrast = args[0]
+        elif c == 0x20 and args:
+            self.mode = args[0]
+        elif c == 0x21 and len(args) == 2:
+            self.col_range = (args[0], args[1])
+            self.col = args[0]
+        elif c == 0x22 and len(args) == 2:
+            self.page_range = (args[0], args[1])
+            self.page = args[0]
+        elif 0xB0 <= c <= 0xB7:
+            self.page = c & 7
+        elif c <= 0x0F:
+            self.col = (self.col & 0xF0) | c
+        elif 0x10 <= c <= 0x1F:
+            self.col = (self.col & 0x0F) | ((c & 0x0F) << 4)
+        return i + 1 + k
+
+    def _data(self, data):
+        self.data_bytes += len(data)
+        for b in data:
+            if self.col < self.ram_w and self.page < 8:
+                self.ram[self.page][self.col] = b
+            if self.chip == "SSD1306" and self.mode == 0:
+                if self.col >= self.col_range[1]:
+                    self.col = self.col_range[0]
+                    self.page = self.page + 1 if self.page < self.page_range[1] else self.page_range[0]
+                else:
+                    self.col += 1
+            else:
+                self.col = min(self.col + 1, self.ram_w - 1)
+
+    def ram_pixel(self, col, row):
+        return (self.ram[row >> 3][col] >> (row & 7)) & 1
+
+    def pixel(self, x, y):
+        """Was man an der Stelle (x, y) des Glases sieht: 1 = leuchtet."""
+        if not self.on:
+            return 0
+        off = 2 if self.chip == "SH1106" else 0
+        col = x + off if self.seg_remap else self.ram_w - 1 - off - x
+        row = y if self.com_dec else self.height - 1 - y
+        v = self.ram_pixel(col, row)
+        return v ^ 1 if self.inverted else v
+
+    def rows(self, on="#", off="."):
+        return ["".join(on if self.pixel(x, y) else off for x in range(self.width))
+                for y in range(self.height)]
+
+
+def attach_oled(address=0x3C, chip="SSD1306", height=64):
+    """Emuliertes OLED am Bus anmelden (zusätzlich zu den anderen Geräten)."""
+    emu = OLEDEmu(chip, height)
+    _I2CBase.devices[address] = emu
+    return emu
 
 
 # ---------------------------------------------------------------- Uhrzeitmodul
@@ -459,3 +587,23 @@ def freq(*a):
 
 def unique_id():
     return b"\x01\x02\x03\x04\x05\x06"
+
+
+def install_micropython_time():
+    """time-Modul am PC um die MicroPython-Befehle ergänzen
+    (ticks_ms, ticks_us, ticks_diff, ticks_add, sleep_ms, sleep_us) und
+    gc um mem_free/mem_alloc, damit Programme mit „from time import ticks_ms“ auch am PC laufen."""
+    import gc as _gc
+    import time as _time
+
+    if not hasattr(_gc, "mem_free"):        # print(gc.mem_free()) wie auf dem ESP32
+        _gc.mem_free = lambda: 100000
+        _gc.mem_alloc = lambda: 20000
+    if hasattr(_time, "ticks_ms"):
+        return
+    _time.ticks_ms = lambda: int(_time.monotonic() * 1000)
+    _time.ticks_us = lambda: int(_time.monotonic() * 1000000)
+    _time.ticks_diff = lambda a, b: a - b
+    _time.ticks_add = lambda a, b: a + b
+    _time.sleep_ms = lambda ms: _time.sleep(ms / 1000)
+    _time.sleep_us = lambda us: _time.sleep(us / 1000000)

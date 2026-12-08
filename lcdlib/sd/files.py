@@ -26,7 +26,8 @@ def _fail(action, name, e):
     """OSError in eine verständliche Meldung übersetzen."""
     code = e.args[0] if e.args else None
     why = _ERRNO.get(code, "Fehler {}".format(e))
-    return report("{} '{}' fehlgeschlagen: {}.".format(action, name, why))
+    return report("{} '{}' fehlgeschlagen: {}.\nSD-Karte richtig eingesteckt? Name richtig?"
+                  .format(action, name, why))
 
 
 def exists(name):

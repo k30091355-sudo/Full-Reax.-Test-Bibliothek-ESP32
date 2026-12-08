@@ -392,7 +392,7 @@ tools\install_windows.bat COM3 mpy
 Jedes LCD hat eine Adresse, meistens `0x27` oder `0x3F`.
 
 ```bat
-python -m mpremote connect COM3 run examples\00_i2c_scanner.py
+python -m mpremote connect COM3 run examples\einfach\00_i2c_scanner.py
 ```
 
 Ausgabe z. B.:
@@ -409,7 +409,7 @@ Steht dort eine andere Adresse als `0x27`, musst du sie in den Beispielen
 ### Schritt 16: Hallo Welt
 
 ```bat
-python -m mpremote connect COM3 run examples\01_hallo_welt.py
+python -m mpremote connect COM3 run examples\einfach\01_hallo_welt.py
 ```
 
 ![LCD zeigt LCD FUNKTIONIERT](bilder/16_lcd_hallo.svg)
@@ -423,7 +423,7 @@ Kontrast.
 ### Schritt 17: Menü mit Tasten
 
 ```bat
-python -m mpremote connect COM3 run examples\04_menue.py
+python -m mpremote connect COM3 run examples\einfach\04_menue.py
 ```
 
 Mit ↑ ↓ wählen, mit OK öffnen. Beenden: in der Eingabeaufforderung
@@ -442,7 +442,7 @@ Der ESP32 startet nach dem Einschalten automatisch die Datei **`main.py`**.
 
 **1. Beispiel als `main.py` kopieren und im Editor öffnen:**
 ```bat
-copy examples\04_menue.py main.py
+copy examples\einfach\04_menue.py main.py
 notepad main.py
 ```
 
@@ -504,8 +504,8 @@ python receiver.py
 > kommen keine Daten an. Umstellen: **Einstellungen → Netzwerk und
 > Internet → WLAN → (dein WLAN) → Netzwerkprofiltyp: Privat**.
 
-**3. ESP32-Programm anpassen:** `examples\11_wlan_transfer.py` im Editor
-öffnen (`notepad examples\11_wlan_transfer.py`), WLAN-Name, Passwort und die
+**3. ESP32-Programm anpassen:** `examples\schwer\11_wlan_transfer.py` im Editor
+öffnen (`notepad examples\schwer\11_wlan_transfer.py`), WLAN-Name, Passwort und die
 IP aus dem Empfänger-Fenster eintragen:
 ```python
 transfer.configure(ip="192.168.178.50", port=5000)
@@ -514,7 +514,7 @@ transfer.configure(ip="192.168.178.50", port=5000)
 **4. Ein zweites Eingabeaufforderungs-Fenster** im Projektordner öffnen
 (Schritt 7 – das erste läuft weiter!) und starten:
 ```bat
-python -m mpremote connect COM3 run examples\11_wlan_transfer.py
+python -m mpremote connect COM3 run examples\schwer\11_wlan_transfer.py
 ```
 
 **5.** Im Ordner `pc` die Datei **`messdaten.csv`** doppelt anklicken – Excel
@@ -547,8 +547,8 @@ Der Simulator zeigt das LCD im schwarzen Fenster. Tasten: Pfeiltasten (oder
 w/a/s/d) und Enter, beenden mit `q`.
 
 ```bat
-python tools\simulator.py examples\04_menue.py
-python tools\simulator.py examples\05_tastatur.py --size 16x2
+python tools\simulator.py examples\einfach\04_menue.py
+python tools\simulator.py examples\schwer\05_tastatur.py --size 16x2
 python tools\simulator.py main.py
 ```
 
@@ -590,7 +590,7 @@ ersetzen.
 Ist nur **ein** ESP32 angeschlossen, kann `connect COM3` weggelassen werden.
 Befehle lassen sich mit `+` verketten, z. B. kopieren und sofort starten:
 ```bat
-python -m mpremote connect COM3 cp -r lcdlib : + run examples\04_menue.py
+python -m mpremote connect COM3 cp -r lcdlib : + run examples\einfach\04_menue.py
 ```
 
 **Nützliche Tasten in der Eingabeaufforderung**

@@ -25,6 +25,9 @@ Dazu kommen zwei Zusatzmodule:
 - **`lcdlib.sound`**: Ton über einen normalen Lautsprecher (I2S-Verstärker
   MAX98357A oder PWM mit Transistor/PAM8403): Piep, Melodien im Hintergrund,
   eingebaute Töne, WAV-Dateien, Tastenklicks.
+- **`lcdlib.oled`**: ein oder **zwei OLEDs nebeneinander** (SSD1306/SH1106)
+  für Text, **40 Emojis** (Smileys, Herz, Stern, Pokal …) in jeder Größe,
+  auch genau über der Mitte beider OLEDs, und Lauftext über beide.
 
 Bedient wird alles mit **fünf Tasten**: ↑ ↓ ← → OK. Sie werden **einmal**
 festgelegt und gelten für alle Module.
@@ -51,6 +54,9 @@ lcdlib.print_at(0, 0, "LCD FUNKTIONIERT")
 | **[docs/MENUE_TASTATUR.md](docs/MENUE_TASTATUR.md)** | **Schritt für Schritt: eigenes Menü und Tastaturen** in einem leeren Programm aufsetzen – mit LCD-Bildern zu jedem Schritt |
 | **[docs/SKIZZEN.md](docs/SKIZZEN.md)** | **Code-Beispiele mit Bildschirm-Skizzen** für jeden Bereich (automatisch aus dem Emulator erzeugt) |
 | **[docs/BEFEHLE.md](docs/BEFEHLE.md)** | Vollständige Befehlsliste |
+| **[docs/API.md](docs/API.md)** | **Alle Befehle** (über 370) mit genau den Parametern, die es gibt – automatisch aus dem Quellcode |
+| **[docs/FEHLER.md](docs/FEHLER.md)** | **Jede Fehlermeldung mit Lösung** – und `lcdlib.run(An, globals())` erklärt Abstürze direkt in Thonny |
+| **[docs/OLED.md](docs/OLED.md)** | **OLEDs**: Text, Emojis (mit Bild aller Namen), Lauftext, zwei OLEDs nebeneinander anschließen |
 | **[docs/HARDWARE.md](docs/HARDWARE.md)** | Verkabelung, Einschränkungen, Hardware-Checkliste |
 | **[docs/SCHALTPLAN.md](docs/SCHALTPLAN.md)** | **Schaltplan-Maker** (`schaltplan/Schaltplan-Maker.html`): Aufbau im Browser zeichnen, Fehler prüfen, passenden Code erzeugen |
 | **[docs/CODE.md](docs/CODE.md)** | Wie der gesamte Code aufgebaut ist und funktioniert |
@@ -68,13 +74,13 @@ ganz ohne Befehle.
 ```bat
 python -m pip install esptool mpremote
 tools\install_windows.bat COM3
-python -m mpremote connect COM3 run examples\01_hallo_welt.py
+python -m mpremote connect COM3 run examples\einfach\01_hallo_welt.py
 ```
 MicroPython muss dafür bereits auf dem ESP32 sein.
 
 Ohne ESP32 am PC ausprobieren (Bedienung mit w/a/s/d und Enter):
 ```
-python tools/simulator.py examples/04_menue.py
+python tools/simulator.py examples/einfach/04_menue.py
 ```
 
 ---
@@ -328,6 +334,8 @@ Details: [docs/VERGLEICH.md](docs/VERGLEICH.md)
 
 ## Beispiele
 
+**`examples/einfach/`** – zum Anfangen:
+
 | Datei | Inhalt |
 |---|---|
 | `00_i2c_scanner.py` | LCD-Adresse finden |
@@ -335,8 +343,17 @@ Details: [docs/VERGLEICH.md](docs/VERGLEICH.md)
 | `02_lcd_befehle.py` | Alle normalen LCD-Befehle |
 | `03_tasten.py` | Tasten direkt abfragen |
 | `04_menue.py` | Menü, Untermenüs, Seiten-Modus |
-| `05_tastatur.py` | Buchstabentastatur |
 | `06_zahlen.py` | Zahlentastatur, PIN |
+| `18_uhr_einfach.py` | Uhrzeitmodul mit `seth`/`geth` … ganz einfach |
+| `19_ton_ohne_lcd.py` | Töne und Melodie – ganz ohne LCD |
+| `20_abspann.py` | Text läuft von unten nach oben (`credits`) |
+| `21_reaktionstest.py` | Kleiner Reaktionstest mit LED, Frühstart und Bestzeit |
+
+**`examples/schwer/`** – für mehr:
+
+| Datei | Inhalt |
+|---|---|
+| `05_tastatur.py` | Buchstabentastatur |
 | `07_formular.py` | Formular mit mehreren Feldern |
 | `08_seiten.py` | Seiten und Navigation |
 | `09_widgets.py` | Dialoge, Fortschritt, Status, Lauftext |
@@ -348,7 +365,6 @@ Details: [docs/VERGLEICH.md](docs/VERGLEICH.md)
 | `15_einstellungen.py` | Werte direkt im Menü, Energiesparmodus |
 | `16_ton.py` | Piep, Melodien, eingebaute Töne, WAV, Tastenklicks |
 | `17_uhr.py` | Uhrzeitmodul: Uhr anzeigen und stellen, Temperatur |
-| `18_uhr_einfach.py` | Uhrzeitmodul mit `seth`/`geth` … ganz einfach |
 
 ## Aufbau des Repositorys
 
@@ -368,10 +384,10 @@ lcdlib/
 └── sound/             notes (Melodien), player (PWM/I2S), wav
 pc/                    receiver.py, receiver_config.json, send_test.py
 support/               KI-Support-Webseite (server.py, index.html, wissen.md)
-examples/              Beispielprogramme
-docs/                  ANLEITUNG, ANLEITUNG_CMD, SKIZZEN, BEFEHLE, HARDWARE, CODE, VERGLEICH
+examples/              Beispielprogramme: einfach/ und schwer/
+docs/                  ANLEITUNG, ANLEITUNG_CMD, SKIZZEN, BEFEHLE, FEHLER, HARDWARE, CODE, VERGLEICH
 tests/                 automatische Tests (pytest) mit LCD-Emulator
-tools/                 simulator, fake_machine (Emulator), fake_network, benchmark, skizzen, anleitung_bilder,
+tools/                 simulator, fake_machine (Emulator), fake_network, benchmark, skizzen, anleitung_bilder, fehler_doku,
                        build_mpy, install_windows.bat, install.sh
 ```
 

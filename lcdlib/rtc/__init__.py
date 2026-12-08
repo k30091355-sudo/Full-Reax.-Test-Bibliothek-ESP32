@@ -282,7 +282,7 @@ def set(year, month=None, day=None, hour=0, minute=0, second=0):  # noqa: A001
         return report("rtc.set(): nur Zahlen, z. B. rtc.set(2026, 12, 3, 14, 30).")
     err = cal.check(t)
     if err:
-        return report("Uhrzeit ungültig: {}.".format(err))
+        return report("Uhrzeit ungültig: {}.\nBeispiel: rtc.set(2026, 12, 3, 14, 30)".format(err))
     c = _chip()
     if c is None:
         return False
@@ -290,7 +290,7 @@ def set(year, month=None, day=None, hour=0, minute=0, second=0):  # noqa: A001
     try:
         c.write(std, cal.weekday(std[0], std[1], std[2]))
     except OSError as e:
-        return report("Uhrzeitmodul: Stellen fehlgeschlagen ({}).".format(e))
+        return report("Uhrzeitmodul: Stellen fehlgeschlagen ({}).\nKabel SDA/SCL prüfen.".format(e))
     sync_system()
     _hook()
     return True

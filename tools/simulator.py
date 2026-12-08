@@ -10,8 +10,13 @@ mit der Tastatur:
     Enter / Leertaste   = OK           q                = Beenden
 
 Aufruf (im Hauptordner des Repositorys):
-    python tools/simulator.py examples/04_menue.py
-    python tools/simulator.py examples/05_tastatur.py --size 16x2
+    python tools/simulator.py examples/einfach/04_menue.py
+    python tools/simulator.py examples/schwer/05_tastatur.py --size 16x2
+    python tools/simulator.py examples/einfach/23_oled_emojis.py --oled 2
+
+OLEDs (from lcdlib import oled) werden automatisch mit angezeigt, wenn das
+Programm sie benutzt (--oled 1 oder 2 erzwingt die Anzahl, --oled 0 keine).
+--png bild.png speichert am Ende ein Bild der OLEDs.
 
 Hinweis: Linux/macOS-Terminal oder Windows (msvcrt). Eigene Zeichen werden
 als Platzhalter angezeigt, invertierte Zeichen (Markierung) in [eckigen
@@ -31,6 +36,7 @@ sys.path.insert(0, ROOT)
 from tools import fake_machine  # noqa: E402
 
 sys.modules["machine"] = fake_machine
+fake_machine.install_micropython_time()     # ticks_ms, sleep_ms … wie auf dem ESP32
 
 # network/ntptime-Ersatz, damit WLAN-Beispiele nicht abstürzen
 import types  # noqa: E402
@@ -105,10 +111,34 @@ def render(emu):
     return "\n".join(lines)
 
 
+def press(name):
+    """Taste drücken: Hat die Taste einen Pin, wird der Pin kurz auf
+    „gedrückt“ gesetzt (wie echt – so geht auch Pin(27).value() im eigenen
+    Programm), sonst wird der Tastendruck direkt eingespritzt."""
+    from lcdlib import state
+    b = state.buttons.buttons.get(name)
+    pin = getattr(b, "pin_number", None)
+    if pin is None or getattr(b, "simulated", False):
+        state.buttons.inject(name)
+        return
+    active = 0 if getattr(b, "active_low", True) else 1
+    fake_machine.Pin._levels[pin] = active
+    threading.Timer(0.15, lambda: fake_machine.Pin._levels.__setitem__(pin, 1 - active)).start()
+
+
 def key_reader(stop):
-    """Liest Tasten und spritzt sie als Tastendrücke in lcdlib ein."""
+    """Liest Tasten und gibt sie als Tastendrücke an lcdlib weiter."""
     mapping = {"w": "up", "s": "down", "a": "left", "d": "right",
                "\r": "ok", "\n": "ok", " ": "ok"}
+    if not sys.stdin.isatty():              # z. B. Eingabe aus einer Datei
+        while not stop.is_set():
+            ch = sys.stdin.read(1)
+            if ch == "" or ch == "q":
+                os._exit(0)
+            if ch in mapping:
+                press(mapping[ch])
+                time.sleep(0.4)
+        return
     if os.name == "nt":
         import msvcrt
         while not stop.is_set():
@@ -119,7 +149,7 @@ def key_reader(stop):
                 if ch == "q":
                     os._exit(0)
                 if ch in mapping:
-                    state.buttons.inject(mapping[ch])
+                    press(mapping[ch])
             time.sleep(0.01)
         return
     import termios
@@ -137,15 +167,23 @@ def key_reader(stop):
                 termios.tcsetattr(fd, termios.TCSADRAIN, old)
                 os._exit(0)
             if ch in mapping:
-                state.buttons.inject(mapping[ch])
+                press(mapping[ch])
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, old)
 
 
-def screen_printer(emu, stop):
+def render_all(emu, oleds):
+    out = render(emu)
+    if oleds:
+        from tools import oled_bild
+        out += "\n" + oled_bild.braille(oleds)
+    return out
+
+
+def screen_printer(emu, stop, oleds=()):
     last = None
     while not stop.is_set():
-        out = render(emu)
+        out = render_all(emu, oleds)
         if out != last:
             sys.stdout.write("\033[H\033[J" + out + "\n")
             sys.stdout.flush()
@@ -155,12 +193,23 @@ def screen_printer(emu, stop):
 
 def main():
     p = argparse.ArgumentParser(description="lcdlib-Simulator")
-    p.add_argument("script", help="Python-Datei (z. B. examples/04_menue.py)")
+    p.add_argument("script", help="Python-Datei (z. B. examples/einfach/04_menue.py)")
     p.add_argument("--size", default="20x4", help="16x2 oder 20x4")
     p.add_argument("--address", default="0x27")
+    p.add_argument("--oled", type=int, default=None, help="Anzahl OLEDs: 0, 1 oder 2")
+    p.add_argument("--oled-chip", default="SSD1306", help="SSD1306 oder SH1106")
+    p.add_argument("--png", default=None, help="am Ende ein Bild der OLEDs speichern")
     a = p.parse_args()
     cols, rows = (int(x) for x in a.size.lower().split("x"))
     emu = fake_machine.attach_lcd(cols, rows, int(a.address, 16))
+    n_oled = a.oled
+    if n_oled is None:
+        try:
+            src = open(a.script, encoding="utf-8").read()
+        except OSError:
+            src = ""
+        n_oled = 2 if ("import oled" in src or "lcdlib.oled" in src) else 0
+    oleds = [fake_machine.attach_oled(0x3C + i, a.oled_chip.upper()) for i in range(min(2, n_oled))]
     # Uhrzeitmodul (DS3231) mit der Uhrzeit des PCs (Normalzeit, wie im echten Modul)
     import time as _t
     _std = _t.gmtime(_t.time() + 3600)
@@ -176,7 +225,7 @@ def main():
     lcdlib.init = sim_init
     stop = threading.Event()
     threading.Thread(target=key_reader, args=(stop,), daemon=True).start()
-    threading.Thread(target=screen_printer, args=(emu, stop), daemon=True).start()
+    threading.Thread(target=screen_printer, args=(emu, stop, oleds), daemon=True).start()
     try:
         runpy.run_path(a.script, run_name="__main__")
         time.sleep(0.3)
@@ -184,7 +233,11 @@ def main():
         pass
     finally:
         stop.set()
-        print(render(emu))
+        print(render_all(emu, oleds))
+        if a.png and oleds:
+            from tools import oled_bild
+            oled_bild.png(a.png, oleds)
+            print("Bild gespeichert:", a.png)
         print("Programm beendet.")
 
 

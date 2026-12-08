@@ -10,7 +10,7 @@ Tasten heißen immer `"up"`, `"down"`, `"left"`, `"right"`, `"ok"`.
 
 | Befehl | Aufgabe |
 |---|---|
-| `init(cols=20, rows=4, address=0x27, sda=21, scl=22, **einstellungen)` | LCD starten. `address=None` sucht automatisch. Mehrfach aufrufbar. |
+| `init(cols=20, rows=4, address=0x27, sda=21, scl=22, required=True, **einstellungen)` | LCD starten. `address=None` sucht automatisch. Mehrfach aufrufbar. `required=False`: Fehlt das LCD, läuft das Programm ohne Anzeige weiter (Ton, Tasten, Listen, Uhr gehen). |
 | `add_lcd(cols=16, rows=2, address=None, sda=None, scl=None, **einstellungen)` | **Weiteres LCD** anmelden, gibt es zurück: `lcd2 = lcdlib.add_lcd(16, 2, address=0x26)`. Ohne `sda`/`scl` am selben Bus wie das erste – dann braucht es eine **andere Adresse** (Lötbrücken A0–A2). `address=None` sucht eine freie |
 | `use(lcd)` | Aktives LCD wechseln (`lcd2` oder Nummer `1`, `2` …). Alle `lcdlib.`-Befehle, Menüs und Meldungen gehen danach dorthin. Gibt das vorher aktive LCD zurück |
 | `get_lcds()` | Liste aller LCDs (`[lcd1, lcd2, …]`) |
@@ -294,6 +294,7 @@ seite = lcdlib.Page("TITEL", draw=None, refresh_ms=0, show_title=True,
 | `close_page()` | Aktuelle Seite schließen |
 | `start(startseite)` | Programm dauerhaft ausführen |
 | `run(ansicht)` | Beliebige Ansicht ausführen, Ergebnis zurückgeben |
+| `run(funktion, globals())` | Programm mit **Fehler-Hilfe** starten (siehe Abschnitt 15) |
 | `history()` | Zuletzt geöffnete Ansichten |
 | `Screen` | Basisklasse für eigene Ansichten (`draw`, `handle`, `tick`, `close`) |
 
@@ -431,7 +432,11 @@ Danach funktionieren zusätzlich alle lcdlib-Befehle.
 
 ## 13. Ton – `from lcdlib import sound`
 
-Verkabelung: [HARDWARE.md → Ton](HARDWARE.md#ton-lautsprecher). Beispiel: `examples/16_ton.py`.
+Verkabelung: [HARDWARE.md → Ton](HARDWARE.md#ton-lautsprecher). Beispiele: `examples/einfach/19_ton_ohne_lcd.py`, `examples/schwer/16_ton.py`.
+
+**Kein LCD nötig:** Für Ton (und Tasten, Listen, Uhr) muss kein LCD
+angeschlossen sein – `lcdlib.init(...)` einfach weglassen. Soll dasselbe
+Programm mit und ohne LCD laufen: `lcdlib.init(..., required=False)`.
 
 **Ganz einfach (wie Arduino)** – Piezo oder Lautsprecher über Transistor/PAM8403,
 kein `sound.init()` nötig, der Pin steht im Befehl:
@@ -501,7 +506,7 @@ Am besten **16 Bit, 16000 Hz, mono** (z. B. mit Audacity: *Datei → Exportieren
 ## 14. Uhrzeitmodul – `from lcdlib import rtc`
 
 Verkabelung: [HARDWARE.md → Uhrzeitmodul](HARDWARE.md#uhrzeitmodul-rtc).
-Beispiele: `examples/18_uhr_einfach.py` (nur die sechs Befehle), `examples/17_uhr.py` (Anzeige + Stellen mit Tasten).
+Beispiele: `examples/einfach/18_uhr_einfach.py` (nur die sechs Befehle), `examples/schwer/17_uhr.py` (Anzeige + Stellen mit Tasten).
 
 **Die sechs einfachen Befehle** – mehr braucht man meistens nicht. Das Modul
 wird beim ersten Befehl automatisch gesucht.
@@ -555,3 +560,72 @@ Stunde Sommerzeit wird nach der EU-Regel automatisch dazugerechnet
 und die Datum/Uhrzeit-Spalten in CSV-Dateien. Die Systemuhr wird alle
 10 Minuten automatisch nachgestellt (in Menüs, `lcdlib.update()` und
 `lcdlib.sleep_ms()`).
+
+---
+
+## 15. OLED – `from lcdlib import oled`
+
+Ein oder zwei OLEDs (SSD1306 / SH1106) für **Text, Emojis und Lauftext**.
+Zwei OLEDs nebeneinander sind eine Fläche von 256 × 64 Punkten. Ein Emoji
+ohne Position steht genau über der Mitte. Ausführlich mit Verkabelung und
+Bild aller Emojis: **[OLED.md](OLED.md)**. Beispiele: `examples/einfach/22_oled_text.py`
+bis `24_oled_lauftext.py`, `examples/schwer/25_oled_stimmung.py`.
+
+| Befehl | Aufgabe | Beispiel |
+|---|---|---|
+| `oled.print(text)` | Text Zeile für Zeile (rutscht nach oben) | `oled.print("Hallo")` |
+| `oled.print_line(zeile, text)` | Zeile 0–7 neu schreiben; `align="center"`, `size=2`, `display=1`/`2` | `oled.print_line(0, "Punkte: 7")` |
+| `oled.print_at(x, y, text)` | Text an eine Stelle in Punkten (`None` = Mitte) | `oled.print_at(None, 50, "OK")` |
+| `oled.emoji(name)` | Emoji groß in der Mitte; `size=32`, `x=`, `y=`, `display=1`/`2` | `oled.emoji("zwinkern")` |
+| `oled.scroll_text(text)` | Lauftext über beide OLEDs; `size`, `y`, `loops`, `step` | `oled.scroll_text("Top {herz}")` |
+| `oled.clear()` | alles löschen (`display=1`/`2`: nur ein OLED) | `oled.clear()` |
+| `oled.emojis()` | alle Emoji-Namen anzeigen | `oled.emojis()` |
+
+`{name}` im Text wird zum Emoji: `oled.print("Ich {herz} dich")`. Bei `.format()`
+doppelte Klammern: `"{{herz}} {} ms".format(zeit)`.
+
+Weitere Befehle (optional): `oled.init(sda2=…, scl2=…, chip="SH1106", swap=True, flip=True, gap=6)`,
+`oled.emoji_demo()`, `oled.contrast(0–255)`, `oled.invert()`, `oled.flip()`, `oled.on()`/`oled.off()`,
+`oled.pixel`, `oled.line`, `oled.rect`, `oled.circle`, `oled.text_width`, `oled.auto_show(False)` + `oled.show()`,
+`oled.info()`, `oled.count()`, `oled.width()`, `oled.height()`.
+
+---
+
+## 16. Fehler-Hilfe – Abstürze auf Deutsch erklärt
+
+Ganz unten im Programm statt `An()`:
+
+```python
+lcdlib.run(An, globals())
+```
+
+Stürzt das Programm ab, steht unter dem normalen Traceback in der
+Kommandozeile (Thonny unten):
+
+```
+====================================================
+FEHLER-HILFE (lcdlib)
+Wo:   Zeile 107, in Reax_Test
+Was:  TypeError: function takes 1 positional arguments but 0 were given
+Bedeutet: Beim Aufruf einer Funktion stimmt die Anzahl der Werte in den Klammern nicht.
+          Sie braucht 1, bekommen hat sie 0.
+So behebst du es:
+  1. In der genannten Zeile den Aufruf suchen und so viele Werte in die
+     Klammern schreiben, wie bei def … in den Klammern stehen.
+  ...
+====================================================
+```
+
+| Befehl | Aufgabe |
+|---|---|
+| `run(funktion, globals())` | Funktion starten; bei Absturz: Zeile, Bedeutung, Lösung, bei Tippfehlern „Meintest du …?“. Ton geht aus, das LCD zeigt „FEHLER / Zeile …“. Mit STOP beendet = kein Fehler |
+| `explain(fehler, globals())` | Dieselbe Erklärung als Text, z. B. `except Exception as e: print(lcdlib.explain(e))` |
+
+- Das Hilfe-Modul wird **erst beim Absturz** geladen – es kostet vorher
+  keinen RAM.
+- Fehler, bei denen das Programm gar nicht erst startet (`SyntaxError`,
+  `IndentationError`), kann `run` nicht abfangen. Sie stehen mit Lösung in
+  [FEHLER.md](FEHLER.md).
+- Alle Fehlermeldungen mit Lösung: [FEHLER.md](FEHLER.md).
+- Jeder Befehl mit allen Parametern (automatisch erzeugt): [API.md](API.md).
+

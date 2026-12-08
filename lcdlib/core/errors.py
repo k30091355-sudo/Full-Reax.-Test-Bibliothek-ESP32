@@ -6,8 +6,9 @@
 #                       läuft weiter und es wird NICHTS Falsches geschrieben.
 #   "raise":            Es wird eine LCDError-Ausnahme ausgelöst.
 #
-# Schwere Fehler (z. B. LCD nicht gefunden bei init()) lösen immer eine
-# Ausnahme aus, weil ohne LCD nichts sinnvoll weiterlaufen kann.
+# Schwere Fehler (z. B. LCD nicht gefunden bei init()) lösen eine Ausnahme
+# aus – außer bei lcdlib.init(..., required=False): Dann läuft das Programm
+# ohne Anzeige weiter (Ton, Tasten, Listen, Uhr funktionieren).
 
 
 class LCDError(Exception):
@@ -32,8 +33,9 @@ def get_error_mode():
     return _state["mode"]
 
 
-def report(message):
-    """Leichten Fehler melden. Gibt False zurück (für 'return report(...)')."""
+def report(message, title="LCD ERROR"):
+    """Leichten Fehler melden. Gibt False zurück (für 'return report(...)').
+    title: Überschrift der Meldung (z. B. "TON-FEHLER")."""
     if _state["hook"] is not None:
         try:
             _state["hook"]()
@@ -41,6 +43,6 @@ def report(message):
             pass
     if _state["mode"] == "raise":
         raise LCDError(message)
-    print("LCD ERROR:")
+    print(title + ":")
     print(message)
     return False

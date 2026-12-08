@@ -34,7 +34,7 @@ python -m mpremote %CONN% cp -r %SRC% : || goto :fehler
 python -m mpremote %CONN% exec "import lcdlib; print('lcdlib', lcdlib.__version__, 'installiert')" || goto :fehler
 
 echo.
-echo Fertig! Test:  python -m mpremote %CONN% run examples\01_hallo_welt.py
+echo Fertig! Test:  python -m mpremote %CONN% run examples\einfach\01_hallo_welt.py
 if defined DOPPELKLICK pause
 exit /b 0
 

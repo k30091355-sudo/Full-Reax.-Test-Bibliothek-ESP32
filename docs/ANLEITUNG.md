@@ -376,12 +376,13 @@ Programm das LCD findet, muss es diese Nummer kennen. Das kleine Programm
 **STOP** drücken).
 
 1. Links oben bei **„Dieser Computer“** siehst du den Projektordner (wie in
-   Schritt 12). Den Ordner **`examples`** **doppelt** anklicken.
+   Schritt 12). Den Ordner **`examples`** **doppelt** anklicken, dann den
+   Ordner **`einfach`** **doppelt** anklicken.
 
    ![Thonny: Ordner examples öffnen](bilder/37b_thonny_examples.svg)
 
-   Jetzt stehen links die Beispielprogramme: `00_i2c_scanner.py`,
-   `01_hallo_welt.py`, …
+   Jetzt stehen links die einfachen Beispielprogramme: `00_i2c_scanner.py`,
+   `01_hallo_welt.py`, … (Die schweren liegen in `examples\schwer`.)
 2. **`00_i2c_scanner.py`** **doppelt** anklicken. In der Mitte öffnet sich
    ein Reiter mit wenigen Zeilen Programm. **Nichts ändern.**
 3. Oben auf den **grünen runden Knopf mit dem weißen Dreieck ▶** klicken
@@ -403,7 +404,8 @@ Programm das LCD findet, muss es diese Nummer kennen. Das kleine Programm
 | `Keine I2C-Geräte gefunden.` | der ESP32 sieht das LCD nicht | USB ziehen, Kabel prüfen: SDA an GPIO 21, SCL an GPIO 22 (vertauscht?), GND an GND, VCC an VIN; dann neu einstecken, **STOP**, nochmal ▶ |
 
 Fehlermeldungen der Bibliothek erscheinen ebenfalls unten in der
-Kommandozeile und beginnen mit `LCD ERROR:` – sie sagen, was zu tun ist.
+Kommandozeile und beginnen mit `LCD ERROR:` (beim Ton mit `TON-FEHLER:`, beim OLED mit `OLED-FEHLER:`) –
+sie sagen, was zu tun ist.
 Beispiel: Steht im Programm die falsche Adresse, kommt diese Meldung:
 
 ![Thonny: Ausgabe des I2C-Scanners und Fehlermeldung](bilder/38_thonny_meldungen.svg)
@@ -433,22 +435,29 @@ Kontrast.
 2. Mit ↑ ↓ wählen, mit OK öffnen.
 3. Beenden mit dem roten **STOP**-Knopf.
 
-Die anderen Beispiele in `examples` startest du genauso. Was jedes Beispiel
-auf dem LCD zeigt, steht mit Bildern in **[SKIZZEN.md](SKIZZEN.md)**.
+Die anderen Beispiele startest du genauso. Sie liegen in zwei Ordnern:
+**`examples\einfach`** zum Anfangen, **`examples\schwer`** für mehr.
+Was jedes Beispiel auf dem LCD zeigt, steht mit Bildern in
+**[SKIZZEN.md](SKIZZEN.md)**.
 
-| Beispiel | Zeigt |
-|---|---|
-| `02_lcd_befehle.py` | alle normalen LCD-Befehle |
-| `03_tasten.py` | Tasten abfragen |
-| `05_tastatur.py` | Buchstabentastatur |
-| `06_zahlen.py` | Zahlentastatur |
-| `07_formular.py` | mehrere Eingaben nacheinander |
-| `08_seiten.py` | Seiten mit Live-Werten |
-| `09_widgets.py` | Meldungen, Fortschritt, Ja/Nein … |
-| `10_eigene_zeichen.py` | eigene Symbole |
-| `12_sd_karte.py` | SD-Karte |
-| `13_komplett_app.py` | alles zusammen |
-| `15_einstellungen.py` | Werte direkt im Menü ändern |
+| Ordner | Beispiel | Zeigt |
+|---|---|---|
+| einfach | `02_lcd_befehle.py` | alle normalen LCD-Befehle |
+| einfach | `03_tasten.py` | Tasten abfragen |
+| einfach | `06_zahlen.py` | Zahlentastatur |
+| einfach | `18_uhr_einfach.py` | Uhrzeitmodul mit sechs Befehlen |
+| einfach | `19_ton_ohne_lcd.py` | Ton ganz ohne LCD |
+| einfach | `20_abspann.py` | Text läuft von unten nach oben |
+| einfach | `21_reaktionstest.py` | kleiner Reaktionstest mit LED und Frühstart |
+| schwer | `05_tastatur.py` | Buchstabentastatur |
+| schwer | `07_formular.py` | mehrere Eingaben nacheinander |
+| schwer | `08_seiten.py` | Seiten mit Live-Werten |
+| schwer | `09_widgets.py` | Meldungen, Fortschritt, Ja/Nein … |
+| schwer | `10_eigene_zeichen.py` | eigene Symbole |
+| schwer | `12_sd_karte.py` | SD-Karte |
+| schwer | `13_komplett_app.py` | alles zusammen |
+| schwer | `15_einstellungen.py` | Werte direkt im Menü ändern |
+| schwer | `16_ton.py` | Ton-Menü mit Melodien und Tastenklicks |
 
 ---
 
@@ -536,7 +545,7 @@ umgeschaltet: **unten rechts** auf den Interpreter-Namen klicken und
 
 **2. Sendeprogramm auf den ESP32**
 - Unten rechts **„MicroPython (ESP32)“** wählen.
-- `examples\11_wlan_transfer.py` öffnen. WLAN-Name, Passwort und die IP aus
+- `examples\schwer\11_wlan_transfer.py` öffnen. WLAN-Name, Passwort und die IP aus
   Teil 1 eintragen:
   ```python
   transfer.connect("MeinWLAN", "MeinPasswort")
@@ -614,7 +623,7 @@ Piezo-Summer): [HARDWARE.md → Ton](HARDWARE.md#ton-lautsprecher).
 - Zu leise oder zu laut? `sound.init(bclk=14, lrc=13, din=4, volume=4)` –
   von 0 (still) bis 10 (laut).
 
-**3. Komplettes Beispiel** – `examples\16_ton.py` öffnen und **▶**: ein Menü
+**3. Komplettes Beispiel** – `examples\schwer\16_ton.py` öffnen und **▶**: ein Menü
 mit Piep, Tonleiter, Klingelton, allen eingebauten Tönen und
 Lautstärke-Regler. Jede Taste macht einen leisen Klick.
 In `16_ton.py` steht `sound.init(pin=4)`. Mit dem MAX98357A die Zeile darunter
@@ -668,10 +677,10 @@ stecken:
 | | **NC** | nichts (frei lassen) |
 
 **2. Prüfen** – ESP32 anschließen, unten rechts **„MicroPython (ESP32)“**.
-`examples\00_i2c_scanner.py` öffnen und **▶**. In der Kommandozeile
+`examples\einfach\00_i2c_scanner.py` öffnen und **▶**. In der Kommandozeile
 erscheint jetzt zusätzlich `0x68` (DS3231/DS1307) oder `0x51` (PCF8563).
 
-**3. Uhr stellen** – `examples\17_uhr.py` öffnen und **▶**.
+**3. Uhr stellen** – `examples\schwer\17_uhr.py` öffnen und **▶**.
 - Bei einem neuen Modul erscheint **„UHR STELLEN!“** und danach das Stellen:
   **↑ ↓** ändert die Zahl, **OK** springt zum nächsten Feld
   (Tag → Monat → Jahr → Stunde → Minute). **OK** bei der Minute speichert.
@@ -692,7 +701,7 @@ h = rtc.geth()      # Stunde lesen
 m = rtc.getm()      # Minute lesen
 s = rtc.gets()      # Sekunde lesen
 ```
-Zum Ausprobieren: `examples\18_uhr_einfach.py` öffnen und **▶**. Die Uhr
+Zum Ausprobieren: `examples\einfach\18_uhr_einfach.py` öffnen und **▶**. Die Uhr
 nur **einmal** stellen – danach merkt sich das Modul die Zeit.
 Nach dem ersten `rtc`-Befehl schreibt auch `sd.log(...)` die richtige Uhrzeit.
 Sommer- und Winterzeit werden automatisch umgestellt.
@@ -824,6 +833,18 @@ Code-Beispiele mit Bildschirm-Skizzen in **[SKIZZEN.md](SKIZZEN.md)**.
 
 Thonnys eigene Meldungen sind teilweise auf Englisch.
 
+**Tipp – Fehler automatisch erklären lassen:** Ganz unten im Programm statt
+`Hauptmenü()` schreiben:
+
+```python
+lcdlib.run(Hauptmenü, globals())
+```
+
+Stürzt das Programm ab, steht in der Kommandozeile unter dem Fehler ein
+Kasten **FEHLER-HILFE** mit der Zeile, der Bedeutung und was du ändern
+musst – bei Tippfehlern auch „Meintest du …?“. Alle Fehler mit Lösung:
+**[FEHLER.md](FEHLER.md)**.
+
 **Verbindung und Thonny**
 
 | Meldung / Problem | Lösung |
@@ -863,8 +884,9 @@ Thonnys eigene Meldungen sind teilweise auf Englisch.
 | `Keine SD-Karte gefunden` | Pins prüfen, Karte FAT32, Modul mit 5 V wenn es einen Regler hat |
 | `SD-Karte ist voll` / `Datei ... nicht gefunden` | lcdlib übersetzt die rohen `OSError`-Nummern in verständliche Sätze |
 
-Fehlermeldungen von lcdlib beginnen immer mit `LCD ERROR:` und sagen, was zu
-tun ist. Wer lieber eine Ausnahme statt einer Bildschirmmeldung möchte:
+Fehlermeldungen von lcdlib beginnen mit `LCD ERROR:` (beim Ton mit
+`TON-FEHLER:`, beim OLED `OLED-FEHLER:`) und sagen, was zu tun ist. Jede Meldung mit Lösung steht in
+[FEHLER.md](FEHLER.md). Wer lieber eine Ausnahme statt einer Bildschirmmeldung möchte:
 `lcdlib.init(..., errors="raise")`.
 
 ---

@@ -13,6 +13,8 @@
 # Speicher: Menüs/Tastaturen/Widgets werden erst geladen, wenn man sie
 # benutzt. So bleibt für reine LCD-Programme viel RAM frei.
 
+import sys as _sys
+
 from . import state
 from .core.errors import LCDError, set_error_mode
 from .core import i2c as _i2c
@@ -26,7 +28,7 @@ EXIT = "__exit__"   # Menüfunktion gibt EXIT zurück -> Menü schließen
 
 
 # ====================================================== Initialisierung
-def init(cols=20, rows=4, address=0x27, sda=21, scl=22, i2c=None, **settings):
+def init(cols=20, rows=4, address=0x27, sda=21, scl=22, i2c=None, required=True, **settings):
     """LCD starten.
 
     cols, rows   Displaygröße (16x2 oder 20x4)
@@ -34,13 +36,37 @@ def init(cols=20, rows=4, address=0x27, sda=21, scl=22, i2c=None, **settings):
     sda, scl     ESP32-Pins
     weitere:     i2c_freq, backlight, cursor, blink, autoscroll, charset,
                  rom, overflow ("cut"/"wrap"/"error"), errors ("print"/"raise")
+    required     True: ohne LCD Fehler. False: ohne LCD einfach weiterlaufen
+                 (Ausgaben gehen ins Leere; Ton, Tasten, Listen, Uhr gehen)
     Kann mehrfach aufgerufen werden (z. B. nach Hardwarewechsel).
-    Gibt das LCD zurück. Weitere LCDs: add_lcd(...)."""
+    Gibt das LCD zurück. Weitere LCDs: add_lcd(...).
+    Nur Ton/Tasten ohne LCD? Dann init() ganz weglassen."""
     from .core.lcd import LCD
     settings.update(cols=cols, rows=rows, address=address, sda=sda, scl=scl)
-    lcd = LCD(i2c, **settings)
+    try:
+        lcd = LCD(i2c, **settings)
+    except LCDError as e:
+        if required:
+            raise
+        _hint("LCD-Hinweis: {}\nProgramm läuft ohne Anzeige weiter.".format(e.message))
+        settings.update(address=address or 0x27, check_address=False)
+        lcd = LCD(_NoDisplay(), **settings)
+        lcd.missing = True
     state.lcds[:] = [lcd]
     return _activate(lcd)
+
+
+_hint = print           # das normale print (lcdlib.print schreibt aufs LCD)
+
+
+class _NoDisplay:
+    """Ersatz-I²C, wenn kein LCD angeschlossen ist: schluckt alle Daten."""
+
+    def writeto(self, address, data, *args):
+        return len(data)
+
+    def scan(self):
+        return []
 
 
 def _activate(lcd):
@@ -82,6 +108,7 @@ def add_lcd(cols=16, rows=2, address=None, sda=None, scl=None, **settings):
     used = [o.address for o in state.lcds if o.i2c is bus]
     if address is None:
         free = [a for a in scan(bus) if a in LCD_ADDRESSES and a not in used]
+        free.sort(key=lambda a: a in (0x3C, 0x3D))     # 0x3C/0x3D sind meist OLEDs
         if not free:
             raise LCDError("Kein weiteres LCD gefunden (SDA={}, SCL={}).\nSchon benutzt: {}\n"
                            "Tipp: lcdlib.scan_i2c()".format(sda, scl, ", ".join(hexaddr(a) for a in used)))
@@ -103,10 +130,12 @@ def use(lcd):
     Statt des LCD-Objekts geht auch die Nummer: use(1) = erstes LCD."""
     if isinstance(lcd, int):
         if not 1 <= lcd <= len(state.lcds):
-            raise LCDError("use({}): Es gibt {} LCD(s).".format(lcd, len(state.lcds)))
+            raise LCDError("use({}): Es gibt nur {} LCD(s).\nNummer 1 bis {} angeben.".format(
+                lcd, len(state.lcds), len(state.lcds)))
         lcd = state.lcds[lcd - 1]
     if lcd not in state.lcds:
-        raise LCDError("use(): Dieses LCD ist nicht angemeldet (init/add_lcd).")
+        raise LCDError("use(): Dieses LCD ist nicht angemeldet.\n"
+                       "Erst lcd2 = lcdlib.add_lcd(...), dann lcdlib.use(lcd2).")
     before = state.lcd
     _activate(lcd)
     return before
@@ -490,9 +519,17 @@ def Page(title="", *args, **kw):
     return _P(title, *args, **kw)
 
 
-def run(screen):
-    """Beliebige Ansicht blockierend ausführen und Ergebnis zurückgeben."""
-    return state.require_nav().run(screen)
+def run(screen, names=None):
+    """Zwei Verwendungen:
+    lcdlib.run(ansicht)            Ansicht (Screen) blockierend ausführen,
+                                   gibt ihr Ergebnis zurück.
+    lcdlib.run(An, globals())      Funktion starten (ganz unten im Programm
+                                   statt An()). Stürzt das Programm ab, steht
+                                   in der Kommandozeile, was man ändern muss
+                                   (Zeile, Bedeutung, Lösung, „Meintest du …?“)."""
+    if isinstance(screen, Screen) or not callable(screen):
+        return state.require_nav().run(screen)
+    return _run_safe(screen, names)
 
 
 # ------------------------------------------------------------ Eingaben
@@ -767,6 +804,37 @@ def ScrollText(text, row=0, x=0, width=None, speed_ms=300, gap=4):
 def scroll_text(text, row=0, loops=1, speed_ms=300):
     from .ui import widgets
     return widgets.scroll_text(text, row, loops, speed_ms)
+
+
+# ================================================================ Fehler-Hilfe
+#   lcdlib.run(An, globals())    statt  An()  ganz unten im Programm:
+#   bei einem Absturz steht in der Kommandozeile, was man ändern muss.
+#   (lcdlib.run steht oben bei den Ansichten und ruft _run_safe auf.)
+def _run_safe(main, names=None):
+    try:
+        return main()
+    except KeyboardInterrupt:
+        snd = _sys.modules.get(__name__ + ".sound")
+        if snd is not None:
+            snd.stop()
+        _hint("Programm gestoppt (STOP / Strg+C).")
+    except Exception as e:
+        import gc
+        gc.collect()
+        try:
+            from . import hilfe
+        except MemoryError:
+            _hint("Absturz: {}: {}\nZu wenig RAM für die Fehler-Hilfe – siehe "
+                  "docs/FEHLER.md.".format(type(e).__name__, e))
+            return None
+        hilfe.crash(e, names)
+    return None
+
+
+def explain(error, names=None):
+    """Erklärung zu einer Ausnahme als Text (z. B. in try/except: print(...))."""
+    from . import hilfe
+    return hilfe.explain(error, names)
 
 
 def credits(lines, speed=0.7, center=True, loops=1, skip=True):

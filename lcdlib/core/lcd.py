@@ -17,6 +17,8 @@ from ..utils.text import format_number, wrap, align as _align
 
 
 class LCD:
+    missing = False     # True: kein LCD angeschlossen (init(required=False))
+
     def __init__(self, i2c=None, **settings):
         self.config = Config(**settings)
         c = self.config
@@ -28,7 +30,7 @@ class LCD:
             if address is None:
                 address = find_lcd(self.i2c)
                 if address is None:
-                    raise LCDError("Kein LCD gefunden. Gefundene Geräte: {}".format(
+                    raise LCDError("Kein LCD gefunden. Gefundene Geräte: {}\nVerkabelung (SDA/SCL/VCC/GND) prüfen.".format(
                         ", ".join(hexaddr(a) for a in found) or "keine"))
             elif found and address not in found:
                 raise LCDError("Adresse {} nicht gefunden.\nGefunden: {}\n"
@@ -82,7 +84,8 @@ class LCD:
 
     def _check_pos(self, x, y):
         if not (isinstance(x, int) and isinstance(y, int)):
-            return report("Position muss aus ganzen Zahlen bestehen (x={}, y={}).".format(x, y))
+            return report("Position muss aus ganzen Zahlen bestehen (x={}, y={}).\n"
+                          "Beispiel: lcdlib.print_at(0, 1, \"Text\")".format(x, y))
         if x < 0 or x >= self.cols:
             return report("Position X={} liegt außerhalb des Displays (0..{}).".format(x, self.cols - 1))
         if y < 0 or y >= self.rows:
@@ -145,7 +148,8 @@ class LCD:
                     if self.y >= self.rows:
                         self.y = self.rows - 1
                         if mode == "error" and "".join(parts[i:]):
-                            ok = report("Text hat mehr Zeilen, als das Display hat ({}).".format(
+                            ok = report("Text hat mehr Zeilen, als das Display hat ({}).\n"
+                                        "Weniger \\n benutzen oder auf mehrere Seiten verteilen.".format(
                                 self.rows))
                         break
                 ok = self._print_part(p, mode) and ok
@@ -159,7 +163,8 @@ class LCD:
         free = self.cols - self.x
         if len(text) > free:
             if mode == "error":
-                return report("Text '{}' ist zu lang ({} Zeichen, Platz: {}).".format(
+                return report("Text '{}' ist zu lang ({} Zeichen, Platz: {}).\n"
+                              "Kürzer schreiben oder lcdlib.print_wrap(...) benutzen.".format(
                     text, len(text), max(free, 0)))
             if mode == "wrap":
                 while text:
@@ -189,7 +194,7 @@ class LCD:
     def print_number(self, value, decimals=None, x=None, y=None, width=None, align="right"):
         """Zahl ausgeben (int oder float). decimals = Nachkommastellen."""
         if not isinstance(value, (int, float)):
-            return report("print_number erwartet eine Zahl, nicht '{}'.".format(value))
+            return report("print_number erwartet eine Zahl, nicht '{}'.\nText mit print_at(...) ausgeben.".format(value))
         text = format_number(value, decimals, width, align)
         if x is not None and y is not None:
             return self.print_at(x, y, text)
@@ -357,7 +362,7 @@ class LCD:
     def write_glyph(self, name, x=None, y=None):
         """Benanntes Zeichen ausgeben, z. B. "heart", "bat3", "Ä"."""
         if glyphs.get(name) is None:
-            return report("Unbekanntes Zeichen '{}'.".format(name))
+            return report("Unbekanntes Zeichen '{}'.\nlcdlib.glyph_names() zeigt alle eingebauten.".format(name))
         if x is not None and y is not None:
             if not self._check_pos(x, y):
                 return False
