@@ -176,7 +176,46 @@ wie was wo wann warum wer mit ohne für fur von zu zum zur im in am an auf aus \
 bei den dem des es ich du er sie wir ihr man mein dein mir dir mich dich nicht \
 kein keine auch noch schon dann wenn als so da hier dort mal nur sich sein \
 kann muss soll will geht gibt hat habe haben wird werden mache machen bitte \
+hi hallo hey moin servus danke ok okay ja nein also welch welche welchen welcher \
+welches brauche brauchst braucht benötige genau eigentlich einfach irgendwie \
 the a an of to is""".split())
+
+
+# Wörter, die in fast jeder Frage vorkommen („welchen Code brauche ich“):
+# zählen nur wenig, damit das eigentliche Thema (z. B. Lautsprecher) entscheidet
+_ALLGEMEIN = set("""code codes programm programme befehl befehle beispiel beispiele \
+funktioniert funktionier geht problem frage hilfe""".split())
+
+
+# Andere Wörter für dasselbe Thema → Wörter, die in der Doku stehen
+SYNONYME = {
+    "buzzer": "lautsprecher ton", "summer": "lautsprecher ton", "piezo": "lautsprecher ton",
+    "speaker": "lautsprecher ton", "boxe": "lautsprecher", "box": "lautsprecher",
+    "melodie": "ton melody", "musik": "ton melody", "sound": "ton",
+    "smiley": "emoji", "smileys": "emoji", "smily": "emoji", "gesicht": "emoji",
+    "emojis": "emoji", "lauftext": "scroll_text", "laufschrift": "lauftext scroll_text",
+    "display": "lcd oled", "bildschirm": "lcd", "anzeige": "lcd",
+    "knopf": "taster", "knöpfe": "taster", "button": "taster", "buttons": "taster",
+    "schalter": "taster", "uhr": "uhrzeit rtc", "datum": "uhrzeit rtc",
+    "speichern": "json datei", "abstürzen": "fehler", "absturz": "fehler",
+    "wlan": "wifi", "internet": "wifi", "excel": "csv",
+}
+
+
+def _nah(a, b, grenze):
+    """True, wenn a und b höchstens `grenze` Tippfehler auseinander sind
+    (Buchstabe fehlt/zu viel/falsch – Levenshtein-Abstand)."""
+    if abs(len(a) - len(b)) > grenze:
+        return False
+    vorher = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        jetzt = [i]
+        for j, cb in enumerate(b, 1):
+            jetzt.append(min(vorher[j] + 1, jetzt[j - 1] + 1, vorher[j - 1] + (ca != cb)))
+        if min(jetzt) > grenze:
+            return False
+        vorher = jetzt
+    return vorher[-1] <= grenze
 
 
 def tokens(text):
@@ -276,13 +315,24 @@ class Knowledge:
         """Suchwörter mit Gewicht. Unbekannte zusammengesetzte Wörter
         (z. B. „Ladebalken“) werden über enthaltene Wörter („balken“) gesucht."""
         weights = {}
+        for t in list(q):
+            for w in SYNONYME.get(t, "").split():
+                if w in self.df and w not in q:
+                    weights[w] = max(weights.get(w, 0), 0.8)
         for t in q:
             if t in self.df:
-                weights[t] = 1.0
+                weights[t] = 0.3 if t in _ALLGEMEIN else 1.0
                 continue
+            # vertipptes Füllwort („wiie“, „ichh“) ignorieren
+            if len(t) <= 6 and any(_nah(t, w, 1) for w in _STOP if len(w) >= 3):
+                continue
+            grenze = 1 if len(t) < 8 else 2
             for v in self.df:
                 if len(v) >= 5 and len(t) >= 5 and (v in t or t in v):
                     weights[v] = max(weights.get(v, 0), 0.6)
+                elif len(t) >= 5 and len(v) >= 5 and _nah(t, v, grenze):
+                    # Tippfehler: „lautsprechr“ → „lautsprecher“
+                    weights[v] = max(weights.get(v, 0), 0.9)
         return weights
 
     def search(self, question, max_chars=7000):
@@ -434,9 +484,11 @@ def pruefung_text(befunde, befehle, fehlen):
 _BLOCK = re.compile(r"```[ \t]*(?:python|py|micropython)?[ \t]*\n(.*?)```", re.S | re.I)
 
 
-def antwort_pruefen(antwort, limit=5):
+def antwort_pruefen(antwort, limit=5, frage=""):
     """KI-Antwort gegen die echte Bibliothek prüfen: Befehle oder Parameter,
-    die es nicht gibt (die KI hat sich vertan). Liste kurzer Texte."""
+    die es nicht gibt (die KI hat sich vertan). Liste kurzer Texte.
+    Zitiert die KI nur die falsche Zeile aus der Frage („Bei lcdlib.mesage
+    fehlt ein s“), ist das kein Fehler der KI."""
     if pruefer is None or not antwort:
         return []
     meldungen = []
@@ -449,6 +501,8 @@ def antwort_pruefen(antwort, limit=5):
             continue
         for b in befunde:
             if b["art"] == "fehler":
+                if b["code"] and b["code"] in frage:
+                    continue
                 t = (b["code"] + ": " if b["code"] else "") + b["text"]
                 if t not in meldungen:
                     meldungen.append(t)
@@ -457,7 +511,7 @@ def antwort_pruefen(antwort, limit=5):
     except Exception:
         fehlen = []
     for name, aehnlich in fehlen:
-        if any(name in m for m in meldungen):
+        if any(name in m for m in meldungen) or (frage and name in frage):
             continue
         meldungen.append("{} gibt es nicht.{}".format(
             name, " Meintest du: " + ", ".join(aehnlich[:3]) + " ?" if aehnlich else ""))
@@ -767,9 +821,50 @@ class Handler(BaseHTTPRequestHandler):
                 out({"fehler": text})
                 return
 
+        # Kleine Schritte anzeigen, damit man sieht, dass gearbeitet wird
+        def schritt(text):
+            out({"schritt": text})
+
+        if bilder:
+            schritt("Ich sehe mir {} an …".format(
+                "dein Bild" if len(bilder) == 1 else "deine {} Bilder".format(len(bilder))))
+        err = find_error(question)
+        if err:
+            schritt("Ich schaue mir die Fehlermeldung an: {}".format(
+                "Meldung der Bibliothek" if err[0] == "LCDError" else err[0]))
+        code_zeilen = 0
+        if pruefer is not None:
+            try:
+                code, _ = pruefer.extract_code(question)
+                if pruefer.looks_like_code(code):
+                    code_zeilen = len([z for z in code.splitlines() if z.strip()])
+            except Exception:
+                code_zeilen = 0
+        if code_zeilen:
+            schritt("Ich prüfe deinen Code ({} Zeilen) …".format(code_zeilen))
         befunde, befehle, fehlen = pruefung(question)
+        if code_zeilen:
+            zahl = {}
+            for b in befunde:
+                zahl[b["art"]] = zahl.get(b["art"], 0) + 1
+            teile = ["{} {}".format(n, {"fehler": "Fehler", "warnung": "Warnung(en)",
+                                        "hinweis": "Hinweis(e)", "tipp": "Tipp(s)"}[a])
+                     for a, n in sorted(zahl.items(), key=lambda x: ["fehler", "warnung",
+                                                                     "hinweis", "tipp"].index(x[0]))]
+            schritt("Code geprüft: " + (", ".join(teile) if teile else "nichts Falsches gefunden"))
         if befunde:
             out({"pruefung": befunde})
+        if found:
+            titel = []
+            for c in found:
+                t = c.title.split(" › ")[-1]
+                if t not in titel:
+                    titel.append(t)
+            schritt("Ich habe in der Doku nachgeschaut: " + " · ".join(
+                "„{}“".format(t if len(t) <= 45 else t[:43] + "…") for t in titel[:2]))
+        elif tokens(question):
+            schritt("Dazu steht nichts Passendes in der Doku – ich antworte aus meinem Wissen.")
+        schritt("Ich schreibe die Antwort …")
         stats, antwort = {}, []
         ki_frage = question
         try:
@@ -793,7 +888,7 @@ class Handler(BaseHTTPRequestHandler):
             preis = self._abrechnen(eigener, pc, ip, ki_frage, stats, antwort, stufe, bilder)
             out({"kosten": preis, "tokens": self._tokens(pc_id)})
             try:
-                check = antwort_pruefen("".join(antwort))
+                check = antwort_pruefen("".join(antwort), frage=question)
             except Exception:
                 check = []
             if check:

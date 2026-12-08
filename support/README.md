@@ -147,6 +147,25 @@ Kürzer geht es, wenn du die Datei einmal umbenennst:
 `Rename-Item cloudflared-windows-amd64.exe cloudflared.exe` – danach reicht
 `.\cloudflared.exe tunnel --url http://127.0.0.1:8080`.
 
+## Was die KI gerade macht
+
+Über jeder Antwort steht in kleiner Schrift, was der Support gerade tut –
+der aktuelle Schritt dreht sich, fertige bekommen ein ✓:
+
+```
+✓ Ich lese deine Frage …
+✓ Ich schaue mir die Fehlermeldung an: NameError
+✓ Ich prüfe deinen Code (12 Zeilen) …
+✓ Code geprüft: 1 Fehler, 2 Hinweis(e)
+✓ Ich habe in der Doku nachgeschaut: „Ton – sound“ · „Lautsprecher“
+◌ Ich schreibe die Antwort …
+```
+
+Die Suche in der Doku verzeiht Tippfehler („lautsprechr“, „lauftxet“) und
+kennt andere Wörter fürs selbe Thema (Buzzer → Ton, Smiley → Emoji,
+Knopf → Taster). Füllwörter wie „hi“, „also“, „welchen Code brauche ich“
+zählen dabei nicht mit.
+
 ## Code-Prüfung (ohne KI)
 
 Eingefügter Code wird **automatisch geprüft**, bevor die KI antwortet – wie

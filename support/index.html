@@ -45,6 +45,17 @@
   .copy { position: absolute; top: 6px; right: 6px; font-size: 12px; padding: 2px 8px;
           border: 1px solid #3a4456; background: #1f2633; color: #e6edf3; border-radius: 6px; cursor: pointer; }
   .src { margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .steps { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .steps:empty { display: none; }
+  .step { display: flex; gap: 6px; align-items: baseline; padding: 1px 0; }
+  .step .ic { width: 14px; flex: none; text-align: center; }
+  .step.done .ic { color: #12b76a; }
+  .step.run .ic { display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+                  border: 2px solid var(--line); border-top-color: var(--accent);
+                  animation: dreh .8s linear infinite; align-self: center; }
+  .steps.fertig { border-bottom: 1px solid var(--line); padding-bottom: 6px; margin-bottom: 8px; }
+  @keyframes dreh { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .step.run .ic { animation: none; } }
   .kiwarn { margin-top: 10px; padding: 8px 10px; border-left: 4px solid var(--err); border-radius: 6px; font-size: 13px; background: color-mix(in srgb, var(--err) 10%, transparent); }
   .kiwarn ul { margin: 4px 0; padding-left: 18px; }
   .hint { color: var(--muted); font-size: 14px; }
@@ -428,8 +439,23 @@ async function ask() {
     mitBildern.forEach(src => { const i = document.createElement("img"); i.src = src; i.alt = "Bild"; d.appendChild(i); });
     user.prepend(d);
   }
-  const box = add("bot", '<p class="hint">Denke nach …' +
-    (stufe === "gruendlich" ? " (gründlich – kann etwas dauern)" : "") + "</p>");
+  const box = add("bot", '<div class="steps"></div><div class="answer"></div>');
+  const stepsEl = box.querySelector(".steps"), answerEl = box.querySelector(".answer");
+  // Kleine Arbeitsschritte („Ich prüfe deinen Code …“) – der letzte dreht sich
+  function schritt(text) {
+    stepsEl.querySelectorAll(".step.run").forEach(d => {
+      d.className = "step done"; d.querySelector(".ic").textContent = "✓";
+    });
+    if (!text) return;
+    const d = document.createElement("div");
+    d.className = "step run";
+    d.innerHTML = '<span class="ic"></span><span></span>';
+    d.lastChild.textContent = text;
+    stepsEl.appendChild(d);
+    if (atBottom()) toBottom();
+  }
+  schritt("Ich lese deine Frage …" +
+    (stufe === "gruendlich" ? " (gründlich – kann etwas dauern)" : ""));
   sendBtn.disabled = true;
   let answer = "", quellen = [], fehler = "", kosten = null, antwortCheck = [];
   try {
@@ -459,10 +485,12 @@ async function ask() {
         if (!line) continue;
         const m = JSON.parse(line);
         if (m.quellen) quellen = m.quellen;
+        if (m.schritt) schritt(m.schritt);
         if (m.text) {
+          if (!answer) { schritt(null); stepsEl.classList.add("fertig"); }
           answer += m.text;
           const follow = atBottom();
-          box.innerHTML = render(answer);
+          answerEl.innerHTML = render(answer);
           if (follow) toBottom(); else downBtn.classList.add("show");
         }
         if (m.fehler) fehler = m.fehler;
@@ -478,9 +506,10 @@ async function ask() {
   } catch (e) {
     fehler = e.server ? e.message : "Keine Verbindung zum Support-Server. Läuft server.py noch?";
   }
+  schritt(null);
   if (fehler) {
     box.classList.add("err");
-    box.innerHTML = render(answer) + "<p>" + esc(fehler) + "</p>";
+    answerEl.innerHTML = render(answer) + "<p>" + esc(fehler) + "</p>";
   } else {
     history.push({role: "user", content: frage + (mitBildern.length ? " [mit Bild]" : "")},
                  {role: "assistant", content: answer});

@@ -130,7 +130,7 @@ def test_webseite_und_info(site):
 def test_frage_wird_beantwortet(site):
     url, _ = site
     msgs = ask(url, "Wie mache ich ein Menü ohne Zurück?")
-    assert msgs[0]["quellen"]
+    assert next(m for m in msgs if "quellen" in m)["quellen"]
     assert "".join(m.get("text", "") for m in msgs) == "Nimm `Zurück=False`."
     assert msgs[-1] == {"fertig": True}
     sent = FakeOllama.seen[0]
@@ -433,3 +433,59 @@ def test_oled_fehler_wird_analysiert(kb):
     q = "OLED-FEHLER:\nKein OLED gefunden (erwartet 0x3C oder 0x3D).\nGefunden: 0x27"
     found = kb.search(q)
     assert any("Kein OLED gefunden" in c.text for c in found[:3]), titles(found[:3])
+
+
+def schritte(msgs):
+    return [m["schritt"] for m in msgs if "schritt" in m]
+
+
+def test_schritte_zeigen_was_die_ki_macht(site):
+    url, _ = site
+    code = ("import lcdlib\nlcdlib.init(cols=20, rows=4, address=0x27, sda=21, scl=22)\n"
+            "lcdlib.mesage('Hallo', seconds=2)\n")
+    msgs = ask(url, "Was ist hier falsch?\n" + code)
+    st = schritte(msgs)
+    assert any("Ich prüfe deinen Code (3 Zeilen)" in s for s in st), st
+    assert any(s.startswith("Code geprüft: 1 Fehler") for s in st), st
+    assert any("in der Doku nachgeschaut" in s for s in st), st
+    assert st[-1] == "Ich schreibe die Antwort …"
+    # alle Schritte kommen vor dem ersten Antworttext
+    first_text = next(i for i, m in enumerate(msgs) if "text" in m)
+    assert all(i < first_text for i, m in enumerate(msgs) if "schritt" in m)
+
+
+def test_schritt_bei_fehlermeldung(site):
+    url, _ = site
+    st = schritte(ask(url, "NameError: name 'Ziet' isn't defined"))
+    assert any("Fehlermeldung" in s and "NameError" in s for s in st), st
+    assert not any("prüfe deinen Code" in s for s in st)
+
+
+def test_gruss_ohne_quellen(site):
+    url, _ = site
+    msgs = ask(url, "hi")
+    assert next(m for m in msgs if "quellen" in m)["quellen"] == []
+    assert schritte(msgs) == ["Ich schreibe die Antwort …"]
+
+
+@pytest.mark.parametrize("frage, erwartet", [
+    ("hi wiie konfiguriere ich einen lautsprechr also welchen code brauche ichh", "sound"),
+    ("welchen code brauche ich für einen buzzer", "sound"),
+    ("tastr abfragen", "Taster"),
+    ("lauftxet über zwei oleds", "scroll_text"),
+    ("smiley auf dem display", "emoji"),
+])
+def test_tippfehler_und_andere_woerter(kb, frage, erwartet):
+    found = kb.search(frage, 3500)
+    assert any(erwartet in c.text for c in found[:2]), titles(found[:3])
+
+
+def test_zitat_aus_der_frage_ist_kein_ki_fehler():
+    frage = "Was ist falsch?\nimport lcdlib\nlcdlib.mesage('Hallo', seconds=2)"
+    antwort = ("Bei `lcdlib.mesage` fehlt ein s. Falsch:\n```python\n"
+               "lcdlib.mesage('Hallo', seconds=2)\n```\nRichtig:\n```python\n"
+               "lcdlib.message('Hallo', seconds=2)\n```")
+    assert support.antwort_pruefen(antwort, frage=frage) == []
+    # erfindet die KI selbst etwas, wird es weiter gemeldet
+    falsch = antwort + "\n```python\nlcdlib.blinke(3)\n```"
+    assert any("blinke" in t for t in support.antwort_pruefen(falsch, frage=frage))
