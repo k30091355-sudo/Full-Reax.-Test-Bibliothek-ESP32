@@ -114,12 +114,54 @@ Start. Er geht nur, solange PC, Ollama, der Support und das
 cloudflared-Fenster laufen. Jeder mit dem Link kann fragen – dafür gibt es
 das Token-Guthaben.
 
+## Code-Prüfung (ohne KI)
+
+Eingefügter Code wird **automatisch geprüft**, bevor die KI antwortet – wie
+von einem Compiler, ohne ihn auszuführen. Das Ergebnis steht als Kasten
+über der Antwort und wird der KI als sichere Grundlage mitgegeben. Gefunden
+werden z. B.:
+
+- Befehle und Parameter, die es nicht gibt (`lcdlib.mesage`, `secnds=2`,
+  `adress=`) – mit „Meintest du …?“ und der richtigen Schreibweise
+- zu wenige/zu viele Werte bei lcdlib-Befehlen und eigenen Funktionen
+- **Menü-Kreise**: `Hauptmenü()` aus einem Untermenü aufrufen, Funktion ruft
+  sich selbst auf → Menüs liegen doppelt, „maximum recursion depth“
+- `menu.add("Text", Funktion())` mit Klammern, Menüfunktionen mit Parametern
+- fehlendes `global` (UnboundLocalError), Werte, die nur lokal geändert werden
+- Tippfehler bei Variablen und in `global`-Zeilen, fehlende `import`-Zeilen
+- `RK.value` ohne `()`, `menu.run()` ohne den Wert zu speichern
+- Pins: doppelt benutzt, Eingangs-Pins (34–39) als Ausgang, Flash-Pins (6–11)
+- Syntaxfehler wie `break` außerhalb einer Schleife
+
+**🔎 Nur prüfen** (über dem Eingabefeld) prüft sofort, ganz ohne KI – das
+kostet **keine Tokens**. Die Zeilennummern stimmen mit Thonny überein, wenn
+das ganze Programm eingefügt wird.
+
+Auch am PC in der Eingabeaufforderung:
+
+```
+python support/pruefer.py mein_programm.py
+python support/pruefer.py --befehl menu.add      (Befehl nachschlagen)
+```
+
+**Lange Programme:** Der Prüfer sieht immer das ganze Programm. Die KI
+bekommt bei sehr langen Programmen die wichtigen Funktionen ganz (die aus
+der Frage/dem Traceback, die mit Fehlern, und ihre Nachbarn), die anderen
+gekürzt. Bei „🔍 Gründlich“ bekommt sie bis zu 16 000 Zeichen Code.
+
+**Alle Befehle:** Die KI kennt jeden Befehl der Bibliothek mit genauen
+Parametern ([docs/API.md](../docs/API.md), automatisch aus dem Quellcode).
+Fragt man nach einem Befehl, den es nicht gibt, sagt sie das – statt ihn zu
+erfinden.
+
 ## Wissen erweitern
 
 - Neue häufige Fragen einfach in **`support/wissen.md`** ergänzen (Überschrift
   `## …` und darunter Erklärung und Code). Nach einem Neustart von
   `server.py` kennt die KI sie.
 - Welche Dateien benutzt werden, steht in `server.py` in der Liste `SOURCES`.
+- Nach Änderungen an der Bibliothek: `python tools/api_doku.py` (aktualisiert
+  docs/API.md) und `python tools/fehler_doku.py` (docs/FEHLER.md).
 
 ## Wenn es nicht klappt
 

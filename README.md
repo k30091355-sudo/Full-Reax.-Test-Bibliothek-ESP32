@@ -51,6 +51,7 @@ lcdlib.print_at(0, 0, "LCD FUNKTIONIERT")
 | **[docs/MENUE_TASTATUR.md](docs/MENUE_TASTATUR.md)** | **Schritt für Schritt: eigenes Menü und Tastaturen** in einem leeren Programm aufsetzen – mit LCD-Bildern zu jedem Schritt |
 | **[docs/SKIZZEN.md](docs/SKIZZEN.md)** | **Code-Beispiele mit Bildschirm-Skizzen** für jeden Bereich (automatisch aus dem Emulator erzeugt) |
 | **[docs/BEFEHLE.md](docs/BEFEHLE.md)** | Vollständige Befehlsliste |
+| **[docs/API.md](docs/API.md)** | **Alle Befehle** (über 370) mit genau den Parametern, die es gibt – automatisch aus dem Quellcode |
 | **[docs/FEHLER.md](docs/FEHLER.md)** | **Jede Fehlermeldung mit Lösung** – und `lcdlib.run(An, globals())` erklärt Abstürze direkt in Thonny |
 | **[docs/HARDWARE.md](docs/HARDWARE.md)** | Verkabelung, Einschränkungen, Hardware-Checkliste |
 | **[docs/SCHALTPLAN.md](docs/SCHALTPLAN.md)** | **Schaltplan-Maker** (`schaltplan/Schaltplan-Maker.html`): Aufbau im Browser zeichnen, Fehler prüfen, passenden Code erzeugen |

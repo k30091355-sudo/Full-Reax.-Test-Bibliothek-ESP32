@@ -13,6 +13,9 @@ import lcdlib
 lcdlib.init(cols=20, rows=4, address=0x27, sda=21, scl=22)
 lcdlib.buttons(up=32, down=33, left=25, right=26, ok=27)
 
+def Start():
+    lcdlib.message("Los geht's!", seconds=2)
+
 def Hauptmenü():
     menu = lcdlib.Menu("HAUPTMENÜ")
     menu.add("Start", Start)

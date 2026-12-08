@@ -85,6 +85,19 @@
   .thumb button { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%;
                   border: 0; background: var(--err); color: #fff; cursor: pointer; font-size: 13px; line-height: 22px; padding: 0; }
   body.drag #chat { outline: 3px dashed var(--accent); outline-offset: -8px; }
+  .msg.pruef { background: var(--card); border-left: 4px solid var(--accent); }
+  .msg.pruef h3 { margin: 0 0 6px; font-size: 14px; }
+  .befund { margin: 6px 0 0; font-size: 14px; }
+  .befund .art { display: inline-block; min-width: 64px; font-size: 11px; font-weight: 700;
+                 padding: 1px 6px; border-radius: 6px; margin-right: 6px; text-align: center;
+                 color: #fff; background: #667085; }
+  .befund.fehler .art { background: #d92d20; }
+  .befund.warnung .art { background: #dc6803; }
+  .befund.hinweis .art { background: #2f6fed; }
+  .befund .wo { color: var(--muted); font-size: 13px; }
+  .befund code { display: block; margin: 3px 0; white-space: pre-wrap; }
+  #pruefBtn { border: 1px solid var(--line); background: var(--card); color: var(--text);
+              border-radius: 10px; padding: 5px 10px; font: inherit; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -98,6 +111,8 @@
     <p>Hallo! Stell mir eine Frage zu lcdlib, zum ESP32 oder zu einer Fehlermeldung.
        Du kannst auch Code oder einen Traceback einfügen – oder ein <strong>Bild</strong>
        (📷, Strg+V oder hineinziehen), z. B. ein Foto von deiner Verkabelung.</p>
+    <p>Code wird automatisch geprüft. Mit <strong>🔎 Nur prüfen</strong> geht das sofort
+       und kostenlos – ganz ohne KI.</p>
     <p class="hint">Die KI kann Fehler machen – Code immer selbst ausprobieren.</p>
     <div class="examples">
       <button type="button">Wie mache ich ein Menü ohne Zurück?</button>
@@ -118,6 +133,7 @@
         <button type="button" data-stufe="gruendlich" title="Prüft genauer und erklärt Schritt für Schritt – dauert länger und kostet mehr">🔍 Gründlich</button>
       </div>
       <span class="hint" id="preis"></span>
+      <button type="button" id="pruefBtn" title="Eingefügten Code sofort prüfen – ohne KI, kostet keine Tokens">🔎 Nur prüfen</button>
     </div>
     <div id="previews"></div>
     <div class="row">
@@ -333,8 +349,71 @@ log.addEventListener("click", e => {
   }
 });
 
+// ---------- Automatische Code-Prüfung anzeigen
+const ARTEN = {fehler: "FEHLER", warnung: "WARNUNG", hinweis: "HINWEIS", tipp: "TIPP"};
+function pruefBox(befunde, titel) {
+  const d = document.createElement("div");
+  d.className = "msg pruef";
+  const h = document.createElement("h3");
+  h.textContent = titel || "🔎 Automatisch geprüft";
+  d.appendChild(h);
+  befunde.forEach(b => {
+    const p = document.createElement("div");
+    p.className = "befund " + b.art;
+    const art = document.createElement("span");
+    art.className = "art";
+    art.textContent = ARTEN[b.art] || b.art;
+    p.appendChild(art);
+    const wo = document.createElement("span");
+    wo.className = "wo";
+    wo.textContent = (b.zeile ? "Zeile " + b.zeile : "") + (b.funktion ? " (in " + b.funktion + ")" : "");
+    p.appendChild(wo);
+    if (b.code) {
+      const c = document.createElement("code");
+      c.textContent = b.code;
+      p.appendChild(c);
+    }
+    const t = document.createElement("div");
+    t.textContent = b.text;
+    p.appendChild(t);
+    d.appendChild(p);
+  });
+  return d;
+}
+
+document.getElementById("pruefBtn").addEventListener("click", async () => {
+  const code = q.value.replace(/\s+$/, "");     // vorne nichts weg: Zeilennummern
+  if (!code.trim()) { q.focus(); return; }
+  add("user", render(code.length > 600 ? code.slice(0, 600) + "\n…" : code));
+  try {
+    const r = await fetch("/api/pruefen", {method: "POST",
+      headers: {"Content-Type": "application/json"}, body: JSON.stringify({code})});
+    const res = await r.json();
+    if (!res.code_gefunden && !res.befehle.length && !res.fehlen.length) {
+      add("bot", "<p>Ich habe keinen Python-Code gefunden. Füge dein Programm ein " +
+                 "(oder den Teil mit dem Fehler) und drücke nochmal 🔎.</p>");
+      return;
+    }
+    const liste = res.befunde.slice();
+    res.fehlen.forEach(f => liste.push({art: "fehler", zeile: null, funktion: "", code: "",
+      text: f.name + " gibt es nicht." + (f.aehnlich.length ? " Meintest du: " + f.aehnlich.join(", ") + " ?" : "")}));
+    if (!liste.length) {
+      add("bot", "<p>✅ Keine Probleme gefunden. (Die Prüfung findet typische Fehler – " +
+                 "ob das Programm genau das macht, was du willst, kann nur ein Test zeigen.)</p>");
+    } else {
+      const box = pruefBox(liste, "🔎 Prüfung (ohne KI, kostenlos)");
+      log.appendChild(box);
+      toBottom();
+    }
+    q.value = ""; autosize();
+  } catch (e) {
+    add("bot err", "<p>Keine Verbindung zum Support-Server.</p>");
+  }
+});
+
 async function ask() {
-  const frage = q.value.trim();
+  const roh = q.value.replace(/\s+$/, "");      // Leerzeilen vorne = Zeilennummern wie in Thonny
+  const frage = roh.trim();
   if ((!frage && !bilder.length) || sendBtn.disabled) return;
   const mitBildern = bilder;
   bilder = [];
@@ -355,7 +434,7 @@ async function ask() {
     const res = await fetch("/api/frage", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({frage, verlauf: history.slice(-6), stufe, pc: pcId,
+      body: JSON.stringify({frage: roh, verlauf: history.slice(-6), stufe, pc: pcId,
                             bilder: mitBildern.map(b => b.split(",")[1])})
     });
     if (!res.ok) {
@@ -386,6 +465,10 @@ async function ask() {
         }
         if (m.fehler) fehler = m.fehler;
         if (m.tokens) zeigeTokens(m.tokens);
+        if (m.pruefung && m.pruefung.length) {
+          log.insertBefore(pruefBox(m.pruefung), box);
+          if (atBottom()) toBottom();
+        }
         if (m.kosten !== undefined) kosten = m.kosten;
       }
     }

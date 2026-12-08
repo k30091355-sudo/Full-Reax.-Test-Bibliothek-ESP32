@@ -37,6 +37,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+
+try:
+    import pruefer          # Code-Prüfer + alle Befehle der Bibliothek
+except Exception as _e:     # pragma: no cover – Support läuft trotzdem
+    print("Hinweis: Code-Prüfer nicht verfügbar:", _e)
+    pruefer = None
 
 DEFAULTS = {
     "model": "gemma3:4b",
@@ -54,6 +61,10 @@ DEFAULTS = {
     "lokal_begrenzt": False,    # True: auch der eigene PC hat nur das Guthaben
     "max_bilder": 4,            # Bilder pro Frage
 }
+
+# So viel Code bekommt die KI höchstens (längere Programme werden klug gekürzt;
+# der Code-Prüfer sieht immer alles).
+MAX_CODE = {"schnell": 5000, "normal": 8000, "gruendlich": 16000}
 
 # Aufwand: wie schnell bzw. wie gründlich geantwortet wird.
 #   faktor      – so viel mal mehr Tokens kostet eine Antwort
@@ -82,6 +93,7 @@ SOURCES = [
     "support/wissen.md",
     "docs/FEHLER.md",
     "docs/BEFEHLE.md",
+    "docs/API.md",
     "docs/ANLEITUNG.md",
     "docs/HARDWARE.md",
     "docs/SCHALTPLAN.md",
@@ -125,6 +137,13 @@ andere Funktionen sehen sie nicht (Wert als Parameter übergeben oder global).
 - `break`/`continue` gehen nur direkt in einer Schleife; aus einer Funktion \
 geht man mit return.
 - Der Zurück-Eintrag in Menüs heißt „Zurück“.
+- MENÜ-LOGIK: menu.add("Text", Funktion) – nach dem Ende der Funktion ist man \
+WIEDER IM SELBEN MENÜ (es bleibt offen). menu.add("Text", value=1) – das Menü \
+schließt sich und menu.run() gibt 1 zurück (wahl = menu.run()). Gibt eine \
+Menüfunktion lcdlib.EXIT zurück, schließt sich das Menü. Untermenüs liegen \
+übereinander: return in einer Funktion führt ins Menü darunter zurück.
+- Menüfunktionen werden OHNE Werte aufgerufen: def Funktion(): mit leeren Klammern, \
+und bei menu.add die Funktion OHNE () übergeben.
 - Für Ton, Tasten, Listen und Uhr ist kein LCD nötig.
 - Behaupte nie, dass du Code auf echter Hardware getestet hast.
 
@@ -359,9 +378,55 @@ def analyse(question):
     return "\n".join(out)
 
 
-def build_messages(question, history, found, cfg, stufe="normal", bilder=None):
+def pruefung(question):
+    """Code-Prüfung und Befehle zur Frage: (befunde, befehle, fehlen)."""
+    if pruefer is None:
+        return [], [], []
+    try:
+        befunde = pruefer.pruefe_text(question)
+    except Exception:           # Prüfer darf den Support nie stoppen
+        befunde = []
+    try:
+        befehle, fehlen = pruefer.befehle_in(question)
+    except Exception:
+        befehle, fehlen = [], []
+    return befunde, befehle, fehlen
+
+
+_ART = {"fehler": "FEHLER", "warnung": "WARNUNG", "hinweis": "HINWEIS", "tipp": "TIPP"}
+
+
+def pruefung_text(befunde, befehle, fehlen):
+    """Teil des Systemprompts mit den sicheren Ergebnissen."""
+    out = []
+    if befunde:
+        out.append("AUTOMATISCHE CODE-PRÜFUNG (sicher erkannt; Zeilen zählen im eingefügten "
+                   "Code). Gehe auf jeden FEHLER und jede WARNUNG ein, die zur Frage passt – "
+                   "mit der korrigierten Zeile. HINWEIS/TIPP nur kurz am Ende:")
+        for b in befunde[:12]:
+            where = "Zeile {}".format(b["zeile"]) if b["zeile"] else ""
+            if b["funktion"]:
+                where += " in {}".format(b["funktion"])
+            out.append("- {} {}{}: {}".format(
+                _ART[b["art"]], where, " `{}`".format(b["code"]) if b["code"] else "", b["text"]))
+    if befehle:
+        out.append("BEFEHLE AUS DER FRAGE (genaue Schreibweise – nur diese Parameter gibt es):")
+        for e in befehle:
+            out.append("- " + pruefer.beschreibe(e))
+    if fehlen:
+        out.append("DIESE BEFEHLE GIBT ES NICHT (sag das klar, erfinde nichts):")
+        for name, sim in fehlen:
+            out.append("- {}{}".format(name, " – ähnlich: " + ", ".join(sim) if sim else ""))
+    return "\n".join(out)
+
+
+def build_messages(question, history, found, cfg, stufe="normal", bilder=None, extra=None):
     docs = "\n\n".join("### {} ({})\n{}".format(c.title, c.source, c.text) for c in found)
     system = SYSTEM_PROMPT
+    if extra is None:
+        extra = pruefung_text(*pruefung(question))
+    if extra:
+        system += "\n\n" + extra
     if STUFEN.get(stufe, STUFEN["normal"])["hinweis"]:
         system += "\n\n" + STUFEN[stufe]["hinweis"]
     if bilder:
@@ -593,6 +658,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(404, "text/plain; charset=utf-8", "Nicht gefunden".encode("utf-8"))
 
     def do_POST(self):
+        if self.path == "/api/pruefen":
+            return self._pruefen()
         if self.path != "/api/frage":
             return self._send(404, "text/plain; charset=utf-8", b"Nicht gefunden")
         try:
@@ -602,7 +669,10 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(n).decode("utf-8"))
             if not isinstance(data, dict):
                 raise ValueError
-            question = str(data.get("frage", "")).strip()[:4000]
+            # nur hinten kürzen: Leerzeilen vorne gehören zur Datei (Zeilennummern!)
+            question = str(data.get("frage", "")).rstrip()[:80000]   # ganze Programme
+            if not question.strip():
+                question = ""
             history = data.get("verlauf") or []
             if not isinstance(history, list):
                 history = []
@@ -653,7 +723,11 @@ class Handler(BaseHTTPRequestHandler):
                 out({"fehler": text})
                 return
 
+        befunde, befehle, fehlen = pruefung(question)
+        if befunde:
+            out({"pruefung": befunde})
         stats, antwort = {}, []
+        ki_frage = question
         try:
             quellen = []
             for c in found:
@@ -661,19 +735,44 @@ class Handler(BaseHTTPRequestHandler):
                 if q not in quellen:
                     quellen.append(q)
             out({"quellen": quellen[:6]})
-            msgs = build_messages(question, history, found, self.cfg, stufe, bilder)
+            ki_frage = question
+            if pruefer is not None:
+                try:
+                    ki_frage = pruefer.frage_fuer_ki(question, befunde, MAX_CODE[stufe])
+                except Exception:
+                    ki_frage = question[:MAX_CODE[stufe] + 2000]
+            msgs = build_messages(ki_frage, history, found, self.cfg, stufe, bilder,
+                                  pruefung_text(befunde, befehle, fehlen))
             for text in ollama_stream(self.cfg, msgs, stats, stufe):
                 antwort.append(text)
                 out({"text": text})
-            preis = self._abrechnen(eigener, pc, ip, question, stats, antwort, stufe, bilder)
+            preis = self._abrechnen(eigener, pc, ip, ki_frage, stats, antwort, stufe, bilder)
             out({"kosten": preis, "tokens": self._tokens(pc_id)})
             out({"fertig": True})
         except RuntimeError as e:
-            self._abrechnen(eigener, pc, ip, question, stats, antwort, stufe, bilder)
+            self._abrechnen(eigener, pc, ip, ki_frage, stats, antwort, stufe, bilder)
             out({"fehler": str(e)})
         except (BrokenPipeError, ConnectionResetError):
             # Browser geschlossen: bis dahin erzeugte Antwort trotzdem abrechnen
-            self._abrechnen(eigener, pc, ip, question, stats, antwort, stufe, bilder)
+            self._abrechnen(eigener, pc, ip, ki_frage, stats, antwort, stufe, bilder)
+
+    def _pruefen(self):
+        """Code nur prüfen, ohne KI – sofort und kostenlos."""
+        try:
+            n = int(self.headers.get("Content-Length", 0))
+            if n <= 0 or n > 400000:
+                raise ValueError
+            data = json.loads(self.rfile.read(n).decode("utf-8"))
+            code = str(data.get("code", ""))
+        except (ValueError, UnicodeDecodeError, AttributeError):
+            return self._send(400, "text/plain; charset=utf-8", "Ungültige Anfrage".encode("utf-8"))
+        befunde, befehle, fehlen = pruefung(code)
+        res = {"befunde": befunde,
+               "befehle": [pruefer.beschreibe(e) for e in befehle] if pruefer else [],
+               "fehlen": [{"name": n_, "aehnlich": s_} for n_, s_ in fehlen],
+               "code_gefunden": bool(pruefer and pruefer.looks_like_code(
+                   pruefer.extract_code(code)[0]))}
+        self._send(200, "application/json", json.dumps(res, ensure_ascii=False).encode("utf-8"))
 
     def _abrechnen(self, eigener, pc, ip, question, stats, antwort, stufe, bilder):
         """Verbrauchte Tokens abziehen. Ohne Antwort (Fehler) kostet nichts."""

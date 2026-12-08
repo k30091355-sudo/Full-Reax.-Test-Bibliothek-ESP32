@@ -599,4 +599,5 @@ So behebst du es:
   `IndentationError`), kann `run` nicht abfangen. Sie stehen mit Lösung in
   [FEHLER.md](FEHLER.md).
 - Alle Fehlermeldungen mit Lösung: [FEHLER.md](FEHLER.md).
+- Jeder Befehl mit allen Parametern (automatisch erzeugt): [API.md](API.md).
 
