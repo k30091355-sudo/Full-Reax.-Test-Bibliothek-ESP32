@@ -131,7 +131,15 @@ werden z. B.:
 - Tippfehler bei Variablen und in `global`-Zeilen, fehlende `import`-Zeilen
 - `RK.value` ohne `()`, `menu.run()` ohne den Wert zu speichern
 - Pins: doppelt benutzt, Eingangs-Pins (34–39) als Ausgang, Flash-Pins (6–11)
+- **Menüs ohne Ausgang**: `Zurück=False` und jeder Punkt startet nur eine
+  Funktion → nach der Funktion ist man wieder im selben Menü, der Code nach
+  `menu.run()` läuft nie
 - Syntaxfehler wie `break` außerhalb einer Schleife
+
+**Auch die KI wird geprüft:** Benutzt sie in ihrer Antwort einen Befehl oder
+Parameter, den es nicht gibt (z. B. `lcdlib.blink()`), erscheint unter der
+Antwort ein roter Kasten „⚠ Achtung – hier hat sich die KI vertan“ mit der
+richtigen Schreibweise.
 
 **🔎 Nur prüfen** (über dem Eingabefeld) prüft sofort, ganz ohne KI – das
 kostet **keine Tokens**. Die Zeilennummern stimmen mit Thonny überein, wenn

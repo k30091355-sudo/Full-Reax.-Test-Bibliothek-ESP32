@@ -373,3 +373,41 @@ def test_server_nimmt_lange_programme(monkeypatch):
     # ganze Frage (nicht nur die ersten 4000 Zeichen) wird geprüft
     befunde, _, _ = support.pruefung(frage)
     assert any(b["text"].startswith("Kreis:") for b in befunde)
+
+
+# ------------------------------------------------------------ Menü ohne Ausgang
+KEIN_AUSGANG = """
+import lcdlib
+lcdlib.init(sda=21, scl=22)
+
+def Test():
+    lcdlib.print("Test")
+
+def Training():
+    menu = lcdlib.Menu("Bereit?", Zurück=False)
+    menu.add("Ja", Test)
+    menu.run()
+    lcdlib.print("fertig")
+
+lcdlib.run(Training)
+"""
+
+
+def _menu_warnung(code):
+    return [b for b in pruefer.pruefe(code) if "kommt man nicht heraus" in b["text"]]
+
+
+def test_menu_ohne_ausgang():
+    w = _menu_warnung(KEIN_AUSGANG)
+    assert len(w) == 1 and w[0]["funktion"] == "Training" and "Test" in w[0]["text"]
+    assert w[0]["zeile"] == 11
+
+
+@pytest.mark.parametrize("aenderung", [
+    ('menu.add("Ja", Test)', 'menu.add("Ja", value=1)'),
+    ('Zurück=False', 'Zurück=True'),
+    ('lcdlib.print("Test")', 'lcdlib.print("Test")\n    return lcdlib.EXIT'),
+    ('menu.add("Ja", Test)', 'menu.add("Ja", Test)\n    menu.add("Nein")'),
+])
+def test_menu_mit_ausgang_keine_warnung(aenderung):
+    assert _menu_warnung(KEIN_AUSGANG.replace(*aenderung)) == []

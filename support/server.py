@@ -420,6 +420,39 @@ def pruefung_text(befunde, befehle, fehlen):
     return "\n".join(out)
 
 
+_BLOCK = re.compile(r"```[ \t]*(?:python|py|micropython)?[ \t]*\n(.*?)```", re.S | re.I)
+
+
+def antwort_pruefen(antwort, limit=5):
+    """KI-Antwort gegen die echte Bibliothek prüfen: Befehle oder Parameter,
+    die es nicht gibt (die KI hat sich vertan). Liste kurzer Texte."""
+    if pruefer is None or not antwort:
+        return []
+    meldungen = []
+    for block in _BLOCK.findall(antwort):
+        if not block.strip():
+            continue
+        try:
+            befunde = pruefer.pruefe(block)
+        except Exception:
+            continue
+        for b in befunde:
+            if b["art"] == "fehler":
+                t = (b["code"] + ": " if b["code"] else "") + b["text"]
+                if t not in meldungen:
+                    meldungen.append(t)
+    try:
+        fehlen = pruefer.befehle_in(antwort)[1]
+    except Exception:
+        fehlen = []
+    for name, aehnlich in fehlen:
+        if any(name in m for m in meldungen):
+            continue
+        meldungen.append("{} gibt es nicht.{}".format(
+            name, " Meintest du: " + ", ".join(aehnlich[:3]) + " ?" if aehnlich else ""))
+    return meldungen[:limit]
+
+
 def build_messages(question, history, found, cfg, stufe="normal", bilder=None, extra=None):
     docs = "\n\n".join("### {} ({})\n{}".format(c.title, c.source, c.text) for c in found)
     system = SYSTEM_PROMPT
@@ -748,6 +781,12 @@ class Handler(BaseHTTPRequestHandler):
                 out({"text": text})
             preis = self._abrechnen(eigener, pc, ip, ki_frage, stats, antwort, stufe, bilder)
             out({"kosten": preis, "tokens": self._tokens(pc_id)})
+            try:
+                check = antwort_pruefen("".join(antwort))
+            except Exception:
+                check = []
+            if check:
+                out({"antwort_check": check})
             out({"fertig": True})
         except RuntimeError as e:
             self._abrechnen(eigener, pc, ip, ki_frage, stats, antwort, stufe, bilder)

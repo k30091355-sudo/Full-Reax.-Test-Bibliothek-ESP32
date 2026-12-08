@@ -61,6 +61,7 @@ def test_nachricht_enthaelt_doku_und_verlauf(kb):
 class FakeOllama(BaseHTTPRequestHandler):
     seen = []
     model_ok = True
+    parts = ("Nimm ", "`Zurück=False`", ".")
 
     def log_message(self, *a):
         pass
@@ -78,7 +79,7 @@ class FakeOllama(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "application/x-ndjson")
         self.end_headers()
-        for part in ("Nimm ", "`Zurück=False`", "."):
+        for part in FakeOllama.parts:
             self.wfile.write((json.dumps({"message": {"content": part}, "done": False}) + "\n").encode())
         self.wfile.write((json.dumps({"done": True, "eval_count": 100}) + "\n").encode())
 
@@ -97,6 +98,7 @@ def site():
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     FakeOllama.seen = []
     FakeOllama.model_ok = True
+    FakeOllama.parts = ("Nimm ", "`Zurück=False`", ".")
     yield "http://127.0.0.1:{}".format(srv.server_port), ollama
     srv.shutdown()
     ollama.shutdown()
@@ -375,3 +377,35 @@ def test_lokal_begrenzt():
 def test_modell_kann_keine_bilder():
     assert "keine Bilder" in support._ollama_fehler("model does not support images", True, "gemma3:1b")
     assert "Ollama meldet" in support._ollama_fehler("anderes", True, "x")
+
+
+# ------------------------------------------------------------ KI-Antwort prüfen
+FALSCH = ("So geht es:\n```python\nimport lcdlib\nlcdlib.init(sda=21, scl=22)\n",
+          "lcdlib.blink(3)\nlcdlib.print(\"Hi\", farbe=2)\n```\n")
+
+
+def test_falsche_ki_antwort_wird_gemeldet(site):
+    url, _ = site
+    FakeOllama.parts = FALSCH
+    msgs = ask(url, "Wie lasse ich das Display blinken?")
+    check = [m for m in msgs if "antwort_check" in m]
+    assert check, msgs
+    text = " ".join(check[0]["antwort_check"])
+    assert "lcdlib.blink gibt es nicht" in text and "cursor_blink" in text
+    assert "farbe" in text
+    assert msgs[-1] == {"fertig": True}
+
+
+def test_richtige_ki_antwort_ohne_warnung(site):
+    url, _ = site
+    FakeOllama.parts = ("```python\nimport lcdlib\nlcdlib.init(sda=21, scl=22)\n",
+                        "lcdlib.print(\"Hallo\")\nmenu = lcdlib.Menu(\"Start\")\n"
+                        "menu.add(\"Los\", value=1)\nwahl = menu.run()\n```")
+    msgs = ask(url, "Wie zeige ich Text?")
+    assert not [m for m in msgs if "antwort_check" in m]
+
+
+def test_antwort_pruefen_text_ohne_code():
+    assert support.antwort_pruefen("Nimm lcdlib.zeige_text() dafür.")[0].startswith("lcdlib.zeige_text")
+    assert support.antwort_pruefen("Nimm lcdlib.print() dafür.") == []
+    assert support.antwort_pruefen("") == []

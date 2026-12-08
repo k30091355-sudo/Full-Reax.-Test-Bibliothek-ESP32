@@ -566,6 +566,7 @@ class Checker:
         self._check_pins()
         self._check_value_attr()
         self._check_menu_value()
+        self._check_menu_exit()
         self._tips()
         return self.result()
 
@@ -1185,6 +1186,79 @@ class Checker:
                                  "{}.value()".format(t.value.id, t.value.id), fname)
 
     # -------------------------------------------------- menu.run() verworfen
+    # -------------------------------------------------- Menü ohne Ausgang
+    def _returns_exit(self, f):
+        for n in ast.walk(f):
+            if isinstance(n, ast.Return) and n.value is not None:
+                v = n.value
+                if (isinstance(v, ast.Attribute) and v.attr == "EXIT") or \
+                        (isinstance(v, ast.Name) and v.id == "EXIT"):
+                    return True
+        return False
+
+    def _check_menu_exit(self):
+        """Menü ohne Zurück, in dem jeder Punkt nur eine Funktion startet:
+        Nach der Funktion ist man wieder im selben Menü – man kommt nie heraus
+        (außer man öffnet von dort ein neues Menü → Menüs liegen doppelt)."""
+        for scope, fname in self._scopes():
+            for n in self._walk(scope):
+                if not (isinstance(n, ast.Assign) and len(n.targets) == 1
+                        and isinstance(n.targets[0], ast.Name) and isinstance(n.value, ast.Call)):
+                    continue
+                e = self.resolve(n.value.func, {})
+                if not (isinstance(e, Entry) and e.name.split(".")[-1] == "Menu"):
+                    continue
+                kws = {k.arg: k.value for k in n.value.keywords}
+                ohne_zurueck = any(isinstance(kws.get(k), ast.Constant) and kws[k].value in (False, None)
+                                   for k in ("Zurück", "ZURÜCK", "zurück", "back"))
+                ohne_zurueck = ohne_zurueck or (isinstance(kws.get("back_item"), ast.Constant)
+                                                and kws["back_item"].value is None)
+                if not ohne_zurueck or (isinstance(kws.get("exit_on_left"), ast.Constant)
+                                        and kws["exit_on_left"].value):
+                    continue
+                var = n.targets[0].id
+                ausgang, ziele, run = False, [], None
+                for m in self._walk(scope):
+                    if not (isinstance(m, ast.Call) and isinstance(m.func, ast.Attribute)
+                            and isinstance(m.func.value, ast.Name) and m.func.value.id == var):
+                        continue
+                    attr = m.func.attr
+                    if attr == "run":
+                        run = m
+                    elif attr in ("close", "back"):
+                        ausgang = True
+                    elif attr in ("add", "insert"):
+                        target = m.args[1] if len(m.args) > 1 else None
+                        for k in m.keywords:
+                            if k.arg == "target":
+                                target = k.value
+                            if k.arg == "value":
+                                ausgang = True
+                        if target is None or (isinstance(target, ast.Constant)
+                                              and target.value is None):
+                            ausgang = True
+                        elif isinstance(target, ast.Name) and target.id in self.funcs:
+                            ziele.append(target.id)
+                            if self._returns_exit(self.funcs[target.id]):
+                                ausgang = True
+                        else:
+                            ausgang = True      # Untermenü o. Ä.: nicht sicher
+                    elif attr.startswith("add_"):
+                        pass
+                if ausgang or not ziele or run is None:
+                    continue
+                self.add("warnung", run, "Aus dem Menü „{}“ kommt man nicht heraus: Zurück ist aus, "
+                         "und jeder Punkt startet nur eine Funktion ({}). Ist die Funktion fertig, "
+                         "ist man WIEDER IN DIESEM MENÜ – Code nach {}.run() läuft nie. Lösung: "
+                         "menu.add(\"Text\", value=1) und wahl = {}.run(), dann mit if entscheiden "
+                         "(oder in der Funktion return lcdlib.EXIT).".format(
+                             self._menu_title(n.value), ", ".join(dict.fromkeys(ziele)), var, var), fname)
+
+    def _menu_title(self, call):
+        if call.args and isinstance(call.args[0], ast.Constant):
+            return str(call.args[0].value)
+        return "…"
+
     def _check_menu_value(self):
         for scope, fname in self._scopes():
             if scope is self.tree and self.funcs:
