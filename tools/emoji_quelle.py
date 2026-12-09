@@ -117,6 +117,21 @@ def closed_eye(cx, cy=0.36, w=0.10):
     return D(E(cx, cy, w, w * 0.9, 1), E(cx, cy - w * 0.45, w * 1.15, w * 0.9))
 
 
+def _squeeze():
+    """zusammengekniffene Augen  >  <"""
+    return [C(0.25, 0.29, 0.42, 0.37, 0.035), C(0.42, 0.37, 0.25, 0.45, 0.035),
+            C(0.75, 0.29, 0.58, 0.37, 0.035), C(0.58, 0.37, 0.75, 0.45, 0.035)]
+
+
+SQUEEZE = _squeeze()
+
+
+def tear(x, y, r=0.05):
+    """Träne: Tropfen, Spitze oben, (x, y) = Mitte des runden Teils."""
+    return [E(x, y, r, r * 1.25), P((x - r * 0.9, y - r * 0.25), (x + r * 0.9, y - r * 0.25),
+                                    (x, y - r * 2.1))]
+
+
 def _f(*layers):
     """Ebenen: (farbe, form) oder (farbe, [formen])."""
     out = []
@@ -177,6 +192,7 @@ SMILEYS = (
     ("genervt", _f((1, FACE), (0, [E(0.35, 0.38, 0.11, 0.08, 1), E(0.65, 0.38, 0.11, 0.08, 1),
                                    C(0.23, 0.38, 0.47, 0.38, 0.03), C(0.53, 0.38, 0.77, 0.38, 0.03)]),
                    (0, C(0.38, 0.72, 0.64, 0.70, 0.04)))),
+    ("kneifen", _f((1, FACE), (0, SQUEEZE), (0, E(0.5, 0.58, 0.28, 0.25, 1)))),
     ("lachtränen", _f((1, move(FACE, 0.07, 0.07, 0.86)),
                       (0, happy_eye(0.35, 0.40, 0.09)), (0, happy_eye(0.65, 0.40, 0.09)),
                       (0, E(0.5, 0.56, 0.27, 0.25, 1)), (1, R(0.25, 0.555, 0.75, 0.62)),
@@ -296,6 +312,80 @@ ALIASES = {
 
 
 
+# ================================================================ Animationen
+# Bilder, die nur in Animationen vorkommen (nicht in oled.emojis()).
+_SLEEP_FACE = (1, move(FACE, 0.0, 0.10, 0.86))
+_SLEEP_EYES = (0, [closed_eye(0.31, 0.50, 0.09), closed_eye(0.56, 0.50, 0.09)])
+_SLEEP_MOUTH = (0, E(0.43, 0.76, 0.06, 0.06))
+
+FRAMES = (
+    ("_blinzeln", _f((1, FACE), (0, [C(0.28, 0.38, 0.42, 0.38, 0.03),
+                                     C(0.58, 0.38, 0.72, 0.38, 0.03)]), (0, SMILE))),
+    ("_halb_zu", _f((1, FACE), (0, [E(0.35, 0.39, 0.075, 0.05), E(0.65, 0.39, 0.075, 0.05)]),
+                    (0, SMILE))),
+    ("_träne1", _f((1, FACE), (0, EYES), (0, FROWN),
+                   (0, tear(0.35, 0.53) + tear(0.65, 0.53)))),
+    ("_träne2", _f((1, FACE), (0, EYES), (0, FROWN),
+                   (0, tear(0.22, 0.60, 0.045) + tear(0.78, 0.60, 0.045)))),
+    ("_träne3", _f((1, FACE), (0, EYES), (0, FROWN),
+                   (0, tear(0.15, 0.72, 0.04) + tear(0.85, 0.72, 0.04)))),
+    ("_lachen_zu", _f((1, FACE), (0, happy_eye(0.35, 0.38)), (0, happy_eye(0.65, 0.38)),
+                      (0, E(0.5, 0.56, 0.30, 0.27, 1)), (1, R(0.24, 0.555, 0.76, 0.62)))),
+    ("_schlafen_0", _f(_SLEEP_FACE, _SLEEP_EYES, _SLEEP_MOUTH)),
+    ("_schlafen_1", _f(_SLEEP_FACE, _SLEEP_EYES, (0, E(0.43, 0.76, 0.045, 0.045)),
+                       (1, _z(0.74, 0.05, 0.14, 0.025)))),
+    ("_verliebt_gross", _f((1, FACE), (0, heart(0.33, 0.33, 0.15)), (0, heart(0.67, 0.33, 0.15)),
+                           (0, SMILE))),
+    ("_mund_auf", _f((1, FACE), (0, EYES), (0, E(0.5, 0.68, 0.14, 0.12)))),
+)
+
+# Name -> Schritte (Bild, Millisekunden, dx %, dy %, Größe %)
+#   dx/dy: Verschiebung in Prozent der Emoji-Größe, Größe: 100 = normal
+ANIMATIONS = {
+    "blinzeln": (("glücklich", 900, 0, 0, 100), ("_halb_zu", 60, 0, 0, 100),
+                 ("_blinzeln", 120, 0, 0, 100), ("_halb_zu", 60, 0, 0, 100),
+                 ("glücklich", 600, 0, 0, 100)),
+    "zwinkern": (("glücklich", 600, 0, 0, 100), ("zwinkern", 500, 0, 0, 100),
+                 ("glücklich", 400, 0, 0, 100)),
+    "kneifen": (("glücklich", 500, 0, 0, 100), ("_halb_zu", 80, 0, 0, 100),
+                ("kneifen", 700, 0, 0, 100), ("_halb_zu", 80, 0, 0, 100),
+                ("glücklich", 400, 0, 0, 100)),
+    "weinen": (("traurig", 500, 0, 0, 100), ("_träne1", 250, 0, 0, 100),
+               ("_träne2", 250, 0, 0, 100), ("_träne3", 250, 0, 0, 100),
+               ("traurig", 150, 0, 0, 100)),
+    "lachen": (("lachen", 200, 0, 0, 100), ("_lachen_zu", 200, 0, -6, 100),
+               ("lachen", 200, 0, 0, 100), ("_lachen_zu", 200, 0, -6, 100),
+               ("lachen", 300, 0, 0, 100)),
+    "schlafen": (("_schlafen_0", 500, 0, 0, 100), ("_schlafen_1", 500, 0, 0, 100),
+                 ("schlafen", 700, 0, 0, 100)),
+    "verliebt": (("verliebt", 300, 0, 0, 100), ("_verliebt_gross", 300, 0, 0, 100),
+                 ("verliebt", 300, 0, 0, 100), ("_verliebt_gross", 300, 0, 0, 100)),
+    "herz": (("herz", 250, 0, 0, 80), ("herz", 150, 0, 0, 100), ("herz", 150, 0, 0, 85),
+             ("herz", 400, 0, 0, 100)),
+    "wütend": (("wütend", 120, -5, 0, 100), ("wütend", 120, 5, 0, 100),
+               ("wütend", 120, -5, 0, 100), ("wütend", 120, 5, 0, 100),
+               ("wütend", 300, 0, 0, 100)),
+    "überrascht": (("glücklich", 500, 0, 0, 100), ("überrascht", 150, 0, -8, 100),
+                   ("überrascht", 600, 0, 0, 100)),
+    "staunen": (("mittel", 400, 0, 0, 100), ("_mund_auf", 700, 0, 0, 100),
+                ("mittel", 300, 0, 0, 100)),
+    "nicken": (("glücklich", 180, 0, 6, 100), ("glücklich", 180, 0, -2, 100),
+               ("glücklich", 180, 0, 6, 100), ("glücklich", 300, 0, 0, 100)),
+    "kopfschütteln": (("traurig", 150, -6, 0, 100), ("traurig", 150, 6, 0, 100),
+                      ("traurig", 150, -6, 0, 100), ("traurig", 150, 6, 0, 100),
+                      ("traurig", 300, 0, 0, 100)),
+}
+
+ANIM_ALIASES = {
+    "blinken": "blinzeln", "augen_zu": "blinzeln", "zwinkernd": "zwinkern",
+    "augen_kneifen": "kneifen", "kneifen_augen": "kneifen", "heulen": "weinen",
+    "tränen": "weinen", "lachen_hüpfen": "lachen", "lol": "lachen", "müde": "schlafen",
+    "liebe": "verliebt", "herzschlag": "herz", "herz_schlagen": "herz", "sauer": "wütend",
+    "böse": "wütend", "erschrecken": "überrascht", "ja": "nicken", "nein": "kopfschütteln",
+    "wow": "staunen",
+}
+
+
 # ================================================================ Umwandeln
 def _num(v):
     n = int(v * SCALE + 0.5 + 1e-9)
@@ -337,10 +427,17 @@ def build():
          "SCALE = {}".format(SCALE),
          "",
          "ALL = {"]
-    for n, layers in SMILEYS + SYMBOLS:
+    for n, layers in SMILEYS + SYMBOLS + FRAMES:
         L.append("    {!r}: {!r},".format(n, encode(layers)))
     L += ["}", "", "ALIASES = {"]
     for a, b in ALIASES.items():
+        L.append("    {!r}: {!r},".format(a, b))
+    L += ["}", "", "# Animationen: Name -> ((Bild, ms, dx %, dy %, Größe %), ...)",
+          "ANIMATIONS = {"]
+    for a, steps in ANIMATIONS.items():
+        L.append("    {!r}: {!r},".format(a, steps))
+    L += ["}", "", "ANIM_ALIASES = {"]
+    for a, b in ANIM_ALIASES.items():
         L.append("    {!r}: {!r},".format(a, b))
     L += ["}"]
     return "\n".join(L).rstrip() + "\n"

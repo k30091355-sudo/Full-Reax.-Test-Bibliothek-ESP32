@@ -624,6 +624,13 @@ bis `24_oled_lauftext.py`, `examples/schwer/25_oled_stimmung.py`.
 | `oled.scroll_text(text)` | Lauftext über beide OLEDs; `size`, `y`, `loops`, `step` | `oled.scroll_text("Top {herz}")` |
 | `oled.clear()` | alles löschen (`display=1`/`2`: nur ein OLED) | `oled.clear()` |
 | `oled.emojis()` | alle Emoji-Namen anzeigen | `oled.emojis()` |
+| `oled.animation(name)` | Smiley-Animation: `"weinen"`, `"kneifen"`, `"blinzeln"`, `"zwinkern"`, `"lachen"`, `"herz"` … | `oled.animation("weinen")` |
+| `oled.animationen()` | alle Animationen anzeigen | `oled.animationen()` |
+| `oled.emoji_lauf(name)` | Emoji läuft über beide OLEDs; `richtung="links"`/`"hoch"`/`"runter"` | `oled.emoji_lauf("herz")` |
+| `oled.huepfen(name)` / `oled.wackeln(name)` | Emoji hüpft / wackelt | `oled.huepfen("glücklich")` |
+| `oled.hin_und_her(text)` | Text prallt hin und her | `oled.hin_und_her("Bereit?")` |
+| `oled.scroll_text(text, richtung="hoch")` | Lauftext nach oben (wie ein Abspann) | |
+| `oled.blinken()` | ganzes Bild blinkt | `oled.blinken(mal=3)` |
 
 `{name}` im Text wird zum Emoji: `oled.print("Ich {herz} dich")`. Bei `.format()`
 doppelte Klammern: `"{{herz}} {} ms".format(zeit)`.

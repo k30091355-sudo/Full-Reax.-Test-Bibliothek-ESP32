@@ -3,7 +3,7 @@
 # Formen der OLED-Emojis, kompakt als Bytes (spart auf dem ESP32 rund 40 KB RAM).
 # Lesbar stehen sie in tools/emoji_quelle.py, gezeichnet wird in emoji_draw.py.
 
-SMILEYS = ('glücklich', 'lachen', 'grinsen', 'mittel', 'unsicher', 'traurig', 'weinen', 'zwinkern', 'verliebt', 'cool', 'überrascht', 'wütend', 'zunge', 'schlafen', 'kuss', 'tot', 'genervt', 'lachtränen',)
+SMILEYS = ('glücklich', 'lachen', 'grinsen', 'mittel', 'unsicher', 'traurig', 'weinen', 'zwinkern', 'verliebt', 'cool', 'überrascht', 'wütend', 'zunge', 'schlafen', 'kuss', 'tot', 'genervt', 'kneifen', 'lachtränen',)
 SYMBOLS = ('herz', 'herz_leer', 'herz_gebrochen', 'stern', 'sonne', 'mond', 'wolke', 'blitz', 'regen', 'haken', 'kreuz', 'achtung', 'note', 'pokal', 'krone', 'stoppuhr', 'daumen_hoch', 'daumen_runter', 'pfeil_rechts', 'pfeil_links', 'pfeil_hoch', 'pfeil_runter',)
 ORDER = SMILEYS + SYMBOLS
 
@@ -27,6 +27,7 @@ ALL = {
     'kuss': b'\x01\x11ZdVV\x00\x11@P\x0c\x14\x00@\x10xV\x12\x12\x11x^\x15\x10\x000P\x80^\x8a\x06\x000^\x8aP\x94\x06\x000P\x94^\x9e\x06\x000^\x9eP\xa8\x06\x00\x11\x92\xa0\x10\x10\x00\x11\xae\xa0\x10\x10\x00#\x83\xa5\xbd\xa5\xa0\xc2\x01\x11\x96\xa0\x0c\x0c\x01\x11\xaa\xa0\x0c\x0c\x01#\x8b\xa4\xb5\xa4\xa0\xb9',
     'tot': b'\x01\x11dd``\x0006:VZ\x07\x000V:6Z\x07\x000r:\x92Z\x07\x000\x92:rZ\x07\x00\x11d\x8e\x12\x12',
     'genervt': b'\x01\x11dd``\x00\x12FL\x16\x10\x00\x12\x82L\x16\x10\x000.L^L\x06\x000jL\x9aL\x06\x000L\x90\x80\x8c\x08',
+    'kneifen': b'\x01\x11dd``\x0002:TJ\x07\x000TJ2Z\x07\x000\x96:tJ\x07\x000tJ\x96Z\x07\x00\x12dt82',
     'lachtränen': b'\x01\x11ddSS\x00@\x10FP\x12\x12\x11FX\x15\x10\x00@\x10\x82P\x12\x12\x11\x82X\x15\x10\x00\x12dp62\x01$2o\x96o\x96|2|\x00\x11\x14t\x14\x18\x00\x11\xb4t\x14\x18\x01\x11\x12|\r\x10\x01#\x06y\x1ey\x14^\x01\x11\xb6|\r\x10\x01#\xaay\xc2y\xb4^',
     'herz': b'\x01\x119D11\x01\x11\x8fD11\x01#\x0bS\xbdSd\xab',
     'herz_leer': b'\x01\x119D11\x01\x11\x8fD11\x01#\x0bS\xbdSd\xab\x00\x11DG$$\x00\x11\x84G$$\x00#"R\xa6Rd\x93',
@@ -50,6 +51,16 @@ ALL = {
     'pfeil_links': b'\x010\xa0dLd\x10\x01#`$\x14d`\xa4',
     'pfeil_hoch': b'\x010d\xa0dL\x10\x01#$`d\x14\xa4`',
     'pfeil_runter': b'\x010d(d|\x10\x01#$hd\xb4\xa4h',
+    '_blinzeln': b'\x01\x11dd``\x0008LTL\x06\x000tL\x90L\x06\x00@\x12dn:0\x11dhB&',
+    '_halb_zu': b'\x01\x11dd``\x00\x11FN\x0f\n\x00\x11\x82N\x0f\n\x00@\x12dn:0\x11dhB&',
+    '_träne1': b'\x01\x11dd``\x00\x11FJ\x0e\x16\x00\x11\x82J\x0e\x16\x00@\x10d\xa04"\x11d\xaa<\x1e\x00\x11Fj\n\r\x00#=hOhFU\x00\x11\x82j\n\r\x00#yh\x8bh\x82U',
+    '_träne2': b'\x01\x11dd``\x00\x11FJ\x0e\x16\x00\x11\x82J\x0e\x16\x00@\x10d\xa04"\x11d\xaa<\x1e\x00\x11,x\t\x0b\x00#$v4v,e\x00\x11\x9cx\t\x0b\x00#\x94v\xa4v\x9ce',
+    '_träne3': b'\x01\x11dd``\x00\x11FJ\x0e\x16\x00\x11\x82J\x0e\x16\x00@\x10d\xa04"\x11d\xaa<\x1e\x00\x11\x1e\x90\x08\n\x00#\x17\x8e%\x8e\x1e\x7f\x00\x11\xaa\x90\x08\n\x00#\xa3\x8e\xb1\x8e\xaa\x7f',
+    '_lachen_zu': b'\x01\x11dd``\x00@\x10FL\x14\x14\x11FU\x17\x12\x00@\x10\x82L\x14\x14\x11\x82U\x17\x12\x00\x12dp<6\x01$0o\x98o\x98|0|',
+    '_schlafen_0': b'\x01\x11VjSS\x00@\x12>d\x12\x10\x11>\\\x15\x10\x00@\x12pd\x12\x10\x11p\\\x15\x10\x00\x11V\x98\x0c\x0c',
+    '_schlafen_1': b'\x01\x11VjSS\x00@\x12>d\x12\x10\x11>\\\x15\x10\x00@\x12pd\x12\x10\x11p\\\x15\x10\x00\x11V\x98\t\t\x010\x94\n\xb0\n\x05\x010\xb0\n\x94&\x05\x010\x94&\xb0&\x05',
+    '_verliebt_gross': b'\x01\x11dd``\x00\x114B\x10\x10\x00\x11PB\x10\x10\x00#%G_GBd\x00\x11xB\x10\x10\x00\x11\x94B\x10\x10\x00#iG\xa3G\x86d\x00@\x12dn:0\x11dhB&',
+    '_mund_auf': b'\x01\x11dd``\x00\x11FJ\x0e\x16\x00\x11\x82J\x0e\x16\x00\x11d\x88\x1c\x18',
 }
 
 ALIASES = {
@@ -92,4 +103,43 @@ ALIASES = {
     'links': 'pfeil_links',
     'hoch': 'pfeil_hoch',
     'runter': 'pfeil_runter',
+}
+
+# Animationen: Name -> ((Bild, ms, dx %, dy %, Größe %), ...)
+ANIMATIONS = {
+    'blinzeln': (('glücklich', 900, 0, 0, 100), ('_halb_zu', 60, 0, 0, 100), ('_blinzeln', 120, 0, 0, 100), ('_halb_zu', 60, 0, 0, 100), ('glücklich', 600, 0, 0, 100)),
+    'zwinkern': (('glücklich', 600, 0, 0, 100), ('zwinkern', 500, 0, 0, 100), ('glücklich', 400, 0, 0, 100)),
+    'kneifen': (('glücklich', 500, 0, 0, 100), ('_halb_zu', 80, 0, 0, 100), ('kneifen', 700, 0, 0, 100), ('_halb_zu', 80, 0, 0, 100), ('glücklich', 400, 0, 0, 100)),
+    'weinen': (('traurig', 500, 0, 0, 100), ('_träne1', 250, 0, 0, 100), ('_träne2', 250, 0, 0, 100), ('_träne3', 250, 0, 0, 100), ('traurig', 150, 0, 0, 100)),
+    'lachen': (('lachen', 200, 0, 0, 100), ('_lachen_zu', 200, 0, -6, 100), ('lachen', 200, 0, 0, 100), ('_lachen_zu', 200, 0, -6, 100), ('lachen', 300, 0, 0, 100)),
+    'schlafen': (('_schlafen_0', 500, 0, 0, 100), ('_schlafen_1', 500, 0, 0, 100), ('schlafen', 700, 0, 0, 100)),
+    'verliebt': (('verliebt', 300, 0, 0, 100), ('_verliebt_gross', 300, 0, 0, 100), ('verliebt', 300, 0, 0, 100), ('_verliebt_gross', 300, 0, 0, 100)),
+    'herz': (('herz', 250, 0, 0, 80), ('herz', 150, 0, 0, 100), ('herz', 150, 0, 0, 85), ('herz', 400, 0, 0, 100)),
+    'wütend': (('wütend', 120, -5, 0, 100), ('wütend', 120, 5, 0, 100), ('wütend', 120, -5, 0, 100), ('wütend', 120, 5, 0, 100), ('wütend', 300, 0, 0, 100)),
+    'überrascht': (('glücklich', 500, 0, 0, 100), ('überrascht', 150, 0, -8, 100), ('überrascht', 600, 0, 0, 100)),
+    'staunen': (('mittel', 400, 0, 0, 100), ('_mund_auf', 700, 0, 0, 100), ('mittel', 300, 0, 0, 100)),
+    'nicken': (('glücklich', 180, 0, 6, 100), ('glücklich', 180, 0, -2, 100), ('glücklich', 180, 0, 6, 100), ('glücklich', 300, 0, 0, 100)),
+    'kopfschütteln': (('traurig', 150, -6, 0, 100), ('traurig', 150, 6, 0, 100), ('traurig', 150, -6, 0, 100), ('traurig', 150, 6, 0, 100), ('traurig', 300, 0, 0, 100)),
+}
+
+ANIM_ALIASES = {
+    'blinken': 'blinzeln',
+    'augen_zu': 'blinzeln',
+    'zwinkernd': 'zwinkern',
+    'augen_kneifen': 'kneifen',
+    'kneifen_augen': 'kneifen',
+    'heulen': 'weinen',
+    'tränen': 'weinen',
+    'lachen_hüpfen': 'lachen',
+    'lol': 'lachen',
+    'müde': 'schlafen',
+    'liebe': 'verliebt',
+    'herzschlag': 'herz',
+    'herz_schlagen': 'herz',
+    'sauer': 'wütend',
+    'böse': 'wütend',
+    'erschrecken': 'überrascht',
+    'ja': 'nicken',
+    'nein': 'kopfschütteln',
+    'wow': 'staunen',
 }

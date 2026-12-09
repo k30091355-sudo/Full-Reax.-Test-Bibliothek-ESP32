@@ -701,11 +701,15 @@ Programm läuft dabei meist weiter. Die Lösung steht schon im Text
 
 - **OLED-Typ '…' unbekannt. Möglich: SSD1306, SH1106.**
 
+- **richtung="…" gibt es nicht. Möglich: "links", "rechts", "hoch", "runter".**
+
 - **size muss 1 bis 8 sein (1 = klein, 2 = doppelt so groß ...).**
 
 - **size muss zwischen 8 und 128 liegen (z. B. 16, 32, 48, 64).**
 
 - **size=… ist zu groß für ein … Punkte hohes OLED.**
+
+- **size=… ist zu groß: das OLED ist nur … Punkte hoch.**
 
 - **Zeile … gibt es nicht. Bei size=… gehen die Zeilen 0 bis ….**
 
@@ -717,6 +721,10 @@ Programm läuft dabei meist weiter. Die Lösung steht schon im Text
 
 - **… (Adresse 0x…) antwortet nicht (…).**
   Kabel SDA/SCL, VCC und GND prüfen.
+
+- **… muss eine Zahl sein, z. B. ….**
+
+- **… muss zwischen … und … liegen (bekommen: …).**
 
 ### Uhrzeitmodul
 

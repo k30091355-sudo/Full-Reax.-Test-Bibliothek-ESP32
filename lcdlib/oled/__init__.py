@@ -11,6 +11,17 @@
 #   oled.clear()                            # alles löschen
 #   oled.emojis()                           # alle Emoji-Namen anzeigen
 #
+#   Bewegung und Animationen:
+#   oled.animation("weinen")                # Smiley weint (Tränen laufen)
+#   oled.animation("kneifen")               # Smiley kneift die Augen zusammen
+#   oled.animationen()                      # alle Animationen anzeigen
+#   oled.emoji_lauf("herz")                 # Emoji läuft über beide OLEDs
+#   oled.huepfen("glücklich")               # Emoji hüpft
+#   oled.wackeln("wütend")                  # Emoji wackelt
+#   oled.hin_und_her("Hallo")               # Text wandert hin und her
+#   oled.scroll_text("Ende", richtung="hoch")   # Lauftext nach oben
+#   oled.blinken()                          # ganzes Bild blinkt
+#
 # Zwei OLEDs nebeneinander sind EINE breite Fläche (256 x 64 Punkte):
 # x = 0..127 ist das linke OLED, x = 128..255 das rechte. Was über die Mitte
 # gezeichnet wird (z. B. oled.emoji("herz")), steht halb links, halb rechts.
@@ -515,16 +526,128 @@ def _wait(ms):
 
 
 # ================================================================ Lauftext
+_RICHTUNG = {"links": "links", "left": "links", "rechts": "rechts", "right": "rechts",
+             "hoch": "hoch", "oben": "hoch", "up": "hoch", "nach_oben": "hoch",
+             "runter": "runter", "unten": "runter", "down": "runter", "nach_unten": "runter"}
+
+
+def _richtung(r):
+    k = _RICHTUNG.get(str(r).strip().lower().replace(" ", "_"))
+    if k is None:
+        _report('richtung="{}" gibt es nicht. Möglich: "links", "rechts", "hoch", "runter".'
+                .format(r))
+    return k
+
+
+def _zahl(v, name, lo, hi, beispiel):
+    """Ganze Zahl prüfen, sonst Meldung und None."""
+    try:
+        if isinstance(v, bool):
+            raise ValueError
+        v = int(v)
+    except (TypeError, ValueError):
+        _report("{} muss eine Zahl sein, z. B. {}.".format(name, beispiel))
+        return None
+    if v < lo or v > hi:
+        _report("{} muss zwischen {} und {} liegen (bekommen: {}).".format(name, lo, hi, v))
+        return None
+    return v
+
+
+def _lauf_waagrecht(scr, x0, w, y, cols, h, loops, speed_ms, step, invert, nach_rechts):
+    """Spalten (h Punkte hoch) waagrecht durch den Bereich laufen lassen."""
+    cv = scr.canvas
+    n = len(cols)
+    full = (1 << h) - 1
+    for _ in range(loops):
+        off = -n if nach_rechts else w     # Position der ersten Spalte
+        while True:
+            t0 = timing.ticks_ms()
+            for i in range(w):
+                k = i - off
+                bits = cols[k] if 0 <= k < n else 0
+                cv.column(x0 + i, y, (bits ^ full) if invert else bits, h, _COPY)
+            scr.show()
+            if (nach_rechts and off >= w) or (not nach_rechts and off <= -n):
+                break                       # ganz hinaus gelaufen
+            off = min(off + step, w) if nach_rechts else max(off - step, -n)
+            _wait(max(0, speed_ms - timing.ticks_diff(timing.ticks_ms(), t0)))
+
+
+def _lauf_senkrecht(scr, x0, w, teile, hoehe, loops, speed_ms, step, invert, nach_oben):
+    """teile: [(x_versatz, y_versatz, spalten, h)] als Block senkrecht laufen lassen."""
+    cv = scr.canvas
+    for _ in range(loops):
+        top = cv.h if nach_oben else -hoehe
+        while True:
+            t0 = timing.ticks_ms()
+            cv.fill_rect(x0, 0, w, cv.h, 1 if invert else 0)
+            for dx, dy, cols, h in teile:
+                cv.blit(x0 + dx, top + dy, cols[:max(0, w - dx)], h, invert=invert)
+            scr.show()
+            if (nach_oben and top <= -hoehe) or (not nach_oben and top >= cv.h):
+                break
+            top = max(top - step, -hoehe) if nach_oben else min(top + step, cv.h)
+            _wait(max(0, speed_ms - timing.ticks_diff(timing.ticks_ms(), t0)))
+
+
 def scroll_text(text, y=None, size=2, loops=1, speed_ms=20, step=2, display=None,
-                invert=False):
-    """Lauftext von rechts nach links – bei zwei OLEDs über BEIDE hinweg.
+                invert=False, richtung="links"):
+    """Lauftext – bei zwei OLEDs über BEIDE hinweg.
     Emojis gehen auch: oled.scroll_text("Gewonnen {pokal} {herz}")
+    richtung: "links" (Standard, von rechts nach links), "rechts",
+              "hoch" (von unten nach oben, wie ein Abspann) oder "runter"
     y: obere Kante in Punkten (weglassen = Mitte); size: 1 bis 8 (Standard 2)
     loops: wie oft durchlaufen; speed_ms: Wartezeit pro Schritt;
     step: Punkte pro Schritt (größer = schneller)"""
     scr = _scr()
     size = _check_size(size)
     if scr is None or size is None:
+        return False
+    r = _richtung(richtung)
+    loops = _zahl(loops, "loops", 1, 1000, "loops=2")
+    step = _zahl(step, "step", 1, 128, "step=2")
+    speed_ms = _zahl(speed_ms, "speed_ms", 0, 10000, "speed_ms=20")
+    if r is None or loops is None or step is None or speed_ms is None:
+        return False
+    reg = _region(scr, display)
+    if reg is None:
+        return False
+    x0, w = reg
+    cv = scr.canvas
+    h = 8 * size
+    if h > cv.h:
+        return _report("size={} ist zu groß für ein {} Punkte hohes OLED.".format(size, cv.h))
+    if r in ("hoch", "runter"):
+        teile = []
+        for i, line in enumerate(_wrap(text, w, size)):
+            cols = _cols(line, size)
+            teile.append(((w - len(cols)) // 2, i * h, cols, h))
+        _lauf_senkrecht(scr, x0, w, teile, len(teile) * h, loops, speed_ms, step, invert,
+                        r == "hoch")
+        return True
+    if y is None:
+        y = (cv.h - h) // 2
+    _lauf_waagrecht(scr, x0, w, int(y), _cols(text, size), h, loops, speed_ms, step,
+                    invert, r == "rechts")
+    return True
+
+
+lauftext = scroll_text      # deutscher Name
+
+
+def hin_und_her(text, mal=2, size=2, y=None, speed_ms=20, step=2, display=None, invert=False):
+    """Text wandert hin und her (wie ein Ball, der an den Rändern abprallt).
+    Ist der Text breiter als die Fläche, wird er hin und her geschoben, damit
+    man alles lesen kann. Bei zwei OLEDs über beide hinweg."""
+    scr = _scr()
+    size = _check_size(size)
+    if scr is None or size is None:
+        return False
+    mal = _zahl(mal, "mal", 1, 1000, "mal=2")
+    step = _zahl(step, "step", 1, 128, "step=2")
+    speed_ms = _zahl(speed_ms, "speed_ms", 0, 10000, "speed_ms=20")
+    if mal is None or step is None or speed_ms is None:
         return False
     reg = _region(scr, display)
     if reg is None:
@@ -536,28 +659,255 @@ def scroll_text(text, y=None, size=2, loops=1, speed_ms=20, step=2, display=None
         return _report("size={} ist zu groß für ein {} Punkte hohes OLED.".format(size, cv.h))
     if y is None:
         y = (cv.h - h) // 2
+    y = int(y)
     cols = _cols(text, size)
     n = len(cols)
+    lo, hi = (0, w - n) if n <= w else (w - n, 0)
     full = (1 << h) - 1
-    step = max(1, int(step))
-    for _ in range(max(1, int(loops))):
-        off = w
-        while True:
-            t0 = timing.ticks_ms()
-            for i in range(w):
-                k = i - off
-                b = cols[k] if 0 <= k < n else 0
-                cv.column(x0 + i, y, (b ^ full) if invert else b, h, _COPY)
-            scr.show()
-            if off <= -n:
-                break                       # ganz hinaus gelaufen
-            off = max(off - step, -n)
-            used = timing.ticks_diff(timing.ticks_ms(), t0)
-            _wait(max(0, speed_ms - used))
+
+    def zeichne(pos):
+        for i in range(w):
+            k = i - pos
+            bits = cols[k] if 0 <= k < n else 0
+            cv.column(x0 + i, y, (bits ^ full) if invert else bits, h, _COPY)
+        scr.show()
+
+    pos = lo
+    for _ in range(mal):
+        for ziel, d in ((hi, step), (lo, -step)):
+            while True:
+                t0 = timing.ticks_ms()
+                zeichne(pos)
+                if pos == ziel:
+                    break
+                pos = min(pos + d, ziel) if d > 0 else max(pos + d, ziel)
+                _wait(max(0, speed_ms - timing.ticks_diff(timing.ticks_ms(), t0)))
     return True
 
 
-lauftext = scroll_text      # deutscher Name
+# ================================================================ Emojis bewegen
+def _emoji_groesse(scr, size, standard=None):
+    cv = scr.canvas
+    if size is None:
+        return standard or cv.h
+    return _zahl(size, "size", 8, 128, "size=32")
+
+
+def emoji_lauf(name, richtung="rechts", size=None, y=None, loops=1, speed_ms=20, step=2,
+               display=None, invert=False):
+    """Emoji läuft über das OLED – bei zwei OLEDs über BEIDE hinweg.
+    richtung: "rechts" (Standard), "links", "hoch" oder "runter"
+    size: Größe in Punkten (weglassen = so hoch wie das OLED)
+    Beispiel: oled.emoji_lauf("herz", size=32)"""
+    scr = _scr()
+    if scr is None:
+        return False
+    if not _em.exists(name):
+        return _report(_unknown(name))
+    size = _emoji_groesse(scr, size)
+    r = _richtung(richtung)
+    loops = _zahl(loops, "loops", 1, 1000, "loops=2")
+    step = _zahl(step, "step", 1, 128, "step=2")
+    speed_ms = _zahl(speed_ms, "speed_ms", 0, 10000, "speed_ms=20")
+    if None in (size, r, loops, step, speed_ms):
+        return False
+    cv = scr.canvas
+    if size > cv.h:
+        return _report("size={} ist zu groß: das OLED ist nur {} Punkte hoch.".format(size, cv.h))
+    reg = _region(scr, display)
+    if reg is None:
+        return False
+    x0, w = reg
+    cols = _em.render(name, size)
+    if r in ("hoch", "runter"):
+        _lauf_senkrecht(scr, x0, w, [((w - size) // 2, 0, cols, size)], size, loops,
+                        speed_ms, step, invert, r == "hoch")
+        return True
+    yy = (cv.h - size) // 2 if y is None else int(y)
+    _lauf_waagrecht(scr, x0, w, yy, cols, size, loops, speed_ms, step, invert, r == "rechts")
+    return True
+
+
+emoji_laufen = emoji_lauf
+
+
+def _emoji_bild(scr, name, size, xx, yy, box, invert=False):
+    """Bereich box=(x, y, w, h) löschen und Emoji bei (xx, yy) zeichnen."""
+    cv = scr.canvas
+    bx, by, bw, bh = box
+    cv.fill_rect(bx, by, bw, bh, 1 if invert else 0)
+    cv.blit(xx, yy, _em.render(name, size), size, invert=invert)
+    scr.show()
+
+
+def _box(scr, x0, w, cx, cy, half_w, half_h):
+    cv = scr.canvas
+    bx = max(x0, cx - half_w)
+    by = max(0, cy - half_h)
+    return (bx, by, min(x0 + w, cx + half_w) - bx, min(cv.h, cy + half_h) - by)
+
+
+def huepfen(name, mal=3, size=None, hoehe=None, display=None, speed_ms=30):
+    """Emoji hüpft auf und ab (mal = wie oft).
+    hoehe: Sprunghöhe in Punkten (weglassen = automatisch)"""
+    scr = _scr()
+    if scr is None:
+        return False
+    if not _em.exists(name):
+        return _report(_unknown(name))
+    cv = scr.canvas
+    mal = _zahl(mal, "mal", 1, 1000, "mal=3")
+    speed_ms = _zahl(speed_ms, "speed_ms", 0, 10000, "speed_ms=30")
+    if mal is None or speed_ms is None:
+        return False
+    if hoehe is not None:
+        hoehe = _zahl(hoehe, "hoehe", 1, cv.h, "hoehe=10")
+        if hoehe is None:
+            return False
+    if size is None:
+        size = (cv.h * 3) // 4 if hoehe is None else max(8, cv.h - hoehe)
+    else:
+        size = _zahl(size, "size", 8, cv.h, "size=32")
+        if size is None:
+            return False
+    if hoehe is None:
+        hoehe = max(1, cv.h - size)
+    reg = _region(scr, display)
+    if reg is None:
+        return False
+    x0, w = reg
+    xx = x0 + (w - size) // 2
+    unten = cv.h - size
+    box = (xx, 0, size, cv.h)
+    schritte = 10
+    for _ in range(mal):
+        for i in range(schritte + 1):
+            t0 = timing.ticks_ms()
+            t = i / schritte
+            yy = unten - int(4 * hoehe * t * (1 - t) + 0.5)
+            _emoji_bild(scr, name, size, xx, yy, box)
+            _wait(max(0, speed_ms - timing.ticks_diff(timing.ticks_ms(), t0)))
+    return True
+
+
+def wackeln(name, mal=3, size=None, display=None, speed_ms=80):
+    """Emoji wackelt hin und her (z. B. "wütend" oder "nein")."""
+    scr = _scr()
+    if scr is None:
+        return False
+    if not _em.exists(name):
+        return _report(_unknown(name))
+    cv = scr.canvas
+    mal = _zahl(mal, "mal", 1, 1000, "mal=3")
+    speed_ms = _zahl(speed_ms, "speed_ms", 0, 10000, "speed_ms=80")
+    size = _emoji_groesse(scr, size)
+    if None in (mal, speed_ms, size):
+        return False
+    reg = _region(scr, display)
+    if reg is None:
+        return False
+    x0, w = reg
+    weit = max(2, size // 10)
+    cx = x0 + w // 2
+    yy = (cv.h - size) // 2
+    box = _box(scr, x0, w, cx, cv.h // 2, size // 2 + weit, size // 2 + 1)
+    for _ in range(mal):
+        for d in (-weit, weit):
+            _emoji_bild(scr, name, size, cx - size // 2 + d, yy, box)
+            _wait(speed_ms)
+    _emoji_bild(scr, name, size, cx - size // 2, yy, box)
+    return True
+
+
+# ================================================================ Animationen
+def animationen(show=True):
+    """Alle Namen der fertigen Animationen (oled.animation("...")).
+    show=True: auch in der Kommandozeile anzeigen."""
+    names = list(_em.ANIMATIONS)
+    if show:
+        _out("Animationen: " + ", ".join(names))
+        _out('Benutzen: oled.animation("weinen")  oder  oled.animation("kneifen", mal=3)')
+    return names
+
+
+def _anim_unknown(name):
+    text = "Animation '{}' gibt es nicht.".format(name)
+    try:
+        from ..hilfe import similar
+        s = similar(_em.anim_norm(name), list(_em.ANIMATIONS) + list(_em.ANIM_ALIASES))
+        if s:
+            text += " Meintest du: {} ?".format(", ".join(s[:3]))
+    except Exception:
+        pass
+    return text + "\nAlle Namen: oled.animationen()"
+
+
+def animation(name, mal=1, size=None, x=None, y=None, display=None, tempo=100):
+    """Fertige Smiley-Animation abspielen (wartet, bis sie fertig ist).
+    Namen: oled.animationen() – z. B. "blinzeln", "zwinkern", "kneifen"
+    (Augen zusammenkneifen), "weinen" (Tränen laufen), "lachen", "schlafen",
+    "verliebt", "herz" (Herzschlag), "wütend", "überrascht", "nicken" ...
+    mal: wie oft; size: Größe in Punkten (weglassen = so groß wie möglich)
+    display: 1 = linkes, 2 = rechtes OLED (weglassen = Mitte)
+    tempo: 100 = normal, 200 = doppelt so schnell, 50 = halb so schnell"""
+    scr = _scr()
+    if scr is None:
+        return False
+    key = _em.anim_norm(name)
+    steps = _em.ANIMATIONS.get(key)
+    if steps is None:
+        return _report(_anim_unknown(name))
+    cv = scr.canvas
+    mal = _zahl(mal, "mal", 1, 1000, "mal=3")
+    tempo = _zahl(tempo, "tempo", 10, 1000, "tempo=100")
+    if mal is None or tempo is None:
+        return False
+    pad_x = max(abs(s[2]) for s in steps)        # Prozent
+    pad_y = max(abs(s[3]) for s in steps)
+    if size is None:
+        size = int(cv.h * 100 / (100 + 2 * pad_y))
+    else:
+        size = _zahl(size, "size", 8, 128, "size=48")
+        if size is None:
+            return False
+    reg = _region(scr, display)
+    if reg is None:
+        return False
+    x0, w = reg
+    cx = x0 + w // 2 if x is None else int(x) + size // 2
+    cy = cv.h // 2 if y is None else int(y) + size // 2
+    px = size * pad_x // 100 + 1
+    py = size * pad_y // 100 + 1
+    box = _box(scr, x0, w, cx, cy, size // 2 + px + 1, size // 2 + py + 1)
+    for _ in range(mal):
+        for bild, ms, dx, dy, groesse in steps:
+            s2 = max(8, size * groesse // 100)
+            xx = cx - s2 // 2 + size * dx // 100
+            yy = cy - s2 // 2 + size * dy // 100
+            _emoji_bild(scr, bild, s2, xx, yy, box)
+            _wait(ms * 100 // tempo)
+    return True
+
+
+anim = animation
+
+
+# ================================================================ Blinken
+def blinken(mal=3, ms=300):
+    """Das ganze Bild blinkt (aus – an), z. B. um auf etwas aufmerksam zu machen."""
+    scr = _scr()
+    if scr is None:
+        return False
+    mal = _zahl(mal, "mal", 1, 1000, "mal=3")
+    ms = _zahl(ms, "ms", 10, 10000, "ms=300")
+    if mal is None or ms is None:
+        return False
+    for _ in range(mal):
+        off()
+        _wait(ms)
+        on()
+        _wait(ms)
+    return True
 
 
 # ================================================================ Zeichnen (optional)

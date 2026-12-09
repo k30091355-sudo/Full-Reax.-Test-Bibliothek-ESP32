@@ -490,22 +490,43 @@ zwei OLEDs nahtlos vom rechten aufs linke. Optionen: `size=` (Standard 2),
 ist. Anderer Name: `oled.lauftext(...)`. Feste Überschrift + Lauftext:
 erst `oled.print_line(0, "News")`, dann `oled.scroll_text("...", y=24)`.
 
-## OLED Emoji-Animation (zwinkern, Herz schlagen)
+## OLED Animation: Smiley weint, kneift die Augen, blinzelt, zwinkert
 
-Zwei Bilder abwechselnd zeigen:
+Fertige Animationen mit EINEM Befehl (wartet, bis sie fertig ist):
 ```python
-from time import sleep
 from lcdlib import oled
-for _ in range(3):
-    oled.emoji("glücklich")
-    sleep(0.6)
-    oled.emoji("zwinkern")
-    sleep(0.3)
+oled.animation("weinen")            # Tränen laufen über die Wangen
+oled.animation("kneifen")           # Augen zusammenkneifen  >  <
+oled.animation("blinzeln", mal=3)   # dreimal blinzeln
+oled.animation("zwinkern")
+oled.animation("lachen")            # lacht und hüpft
+oled.animation("herz")              # Herzschlag
+oled.animation("schlafen")          # Zzz
+oled.animation("verliebt")          # Herzaugen pochen
+oled.animation("wütend")            # schüttelt sich
+oled.animation("überrascht")        # springt hoch
+oled.animation("staunen")           # Mund geht auf
+oled.animation("nicken")            # ja
+oled.animation("kopfschütteln")     # nein
+oled.animationen()                  # alle Namen in Thonny anzeigen
 ```
-Herz schlagen: `oled.emoji("herz", size=48)` und `oled.emoji("herz", size=64)`
-abwechseln (vorher `oled.clear()`, weil das kleinere das größere nicht
-ganz überdeckt). Ein Emoji je OLED: `oled.emoji("daumen_hoch", display=1)`
-und `oled.emoji("pokal", display=2)`.
+Optionen: mal=3 (wie oft), size=48 (Größe), display=1 oder 2 (nur linkes/
+rechtes OLED), tempo=200 (doppelt so schnell). "kneifen" gibt es auch als
+normales Emoji: oled.emoji("kneifen").
+
+## OLED bewegen: Emoji laufen lassen, hüpfen, wackeln, Text nach oben
+
+```python
+oled.emoji_lauf("herz")                       # läuft über BEIDE OLEDs
+oled.emoji_lauf("pokal", richtung="hoch")     # "rechts", "links", "hoch", "runter"
+oled.huepfen("glücklich", mal=3)
+oled.wackeln("wütend")
+oled.scroll_text("Danke {herz}", richtung="hoch")   # Lauftext nach oben
+oled.hin_und_her("Bereit?")                   # Text prallt hin und her
+oled.blinken(mal=3)                           # ganzes Bild blinkt
+```
+Selbst gemacht geht auch: zwei Emojis abwechseln, z. B. oled.emoji("glücklich"),
+sleep(0.6), oled.emoji("zwinkern"), sleep(0.3).
 
 ## OLED zusammen mit LCD-Menü
 

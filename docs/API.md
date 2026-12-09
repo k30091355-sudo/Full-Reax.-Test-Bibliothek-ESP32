@@ -1190,9 +1190,37 @@ Alle Emoji-Namen. show=True: auch in der Kommandozeile anzeigen.
 
 Alle Emojis nacheinander mit Namen zeigen – zum Aussuchen.
 
-### oled.scroll_text(text, y=None, size=2, loops=1, speed_ms=20, step=2, display=None, invert=False)
+### oled.scroll_text(text, y=None, size=2, loops=1, speed_ms=20, step=2, display=None, invert=False, richtung="links")
 
-Lauftext von rechts nach links – bei zwei OLEDs über BEIDE hinweg. Emojis gehen auch: oled.scroll_text("Gewonnen {pokal} {herz}") y: obere Kante in Punkten (weglassen = Mitte); size: 1 bis 8 (Standard 2) loops: wie oft durchlaufen; speed_ms: Wartezeit pro Schritt; step: Punkte pro Schritt (größer = schneller)
+Lauftext – bei zwei OLEDs über BEIDE hinweg. Emojis gehen auch: oled.scroll_text("Gewonnen {pokal} {herz}") richtung: "links" (Standard, von rechts nach links), "rechts", "hoch" (von unten nach oben, wie ein Abspann) oder "runter" y: obere Kante in Punkten (weglassen = Mitte); size: 1 bis 8 (Standard 2) loops: wie oft durchlaufen; speed_ms: Wartezeit pro Schritt; step: Punkte pro Schritt (größer = schneller)
+
+### oled.hin_und_her(text, mal=2, size=2, y=None, speed_ms=20, step=2, display=None, invert=False)
+
+Text wandert hin und her (wie ein Ball, der an den Rändern abprallt). Ist der Text breiter als die Fläche, wird er hin und her geschoben, damit man alles lesen kann. Bei zwei OLEDs über beide hinweg.
+
+### oled.emoji_lauf(name, richtung="rechts", size=None, y=None, loops=1, speed_ms=20, step=2, display=None, invert=False)
+
+Emoji läuft über das OLED – bei zwei OLEDs über BEIDE hinweg. richtung: "rechts" (Standard), "links", "hoch" oder "runter" size: Größe in Punkten (weglassen = so hoch wie das OLED) Beispiel: oled.emoji_lauf("herz", size=32)
+
+### oled.huepfen(name, mal=3, size=None, hoehe=None, display=None, speed_ms=30)
+
+Emoji hüpft auf und ab (mal = wie oft). hoehe: Sprunghöhe in Punkten (weglassen = automatisch)
+
+### oled.wackeln(name, mal=3, size=None, display=None, speed_ms=80)
+
+Emoji wackelt hin und her (z. B. "wütend" oder "nein").
+
+### oled.animationen(show=True)
+
+Alle Namen der fertigen Animationen (oled.animation("...")). show=True: auch in der Kommandozeile anzeigen.
+
+### oled.animation(name, mal=1, size=None, x=None, y=None, display=None, tempo=100)
+
+Fertige Smiley-Animation abspielen (wartet, bis sie fertig ist). Namen: oled.animationen() – z. B. "blinzeln", "zwinkern", "kneifen" (Augen zusammenkneifen), "weinen" (Tränen laufen), "lachen", "schlafen", "verliebt", "herz" (Herzschlag), "wütend", "überrascht", "nicken" ... mal: wie oft; size: Größe in Punkten (weglassen = so groß wie möglich) display: 1 = linkes, 2 = rechtes OLED (weglassen = Mitte) tempo: 100 = normal, 200 = doppelt so schnell, 50 = halb so schnell
+
+### oled.blinken(mal=3, ms=300)
+
+Das ganze Bild blinkt (aus – an), z. B. um auf etwas aufmerksam zu machen.
 
 ### oled.pixel(x, y, color=1)
 
@@ -1258,10 +1286,18 @@ Anzahl der OLEDs (0, 1 oder 2).
 
 Zeigt, welche OLEDs gefunden wurden.
 
-### oled.lauftext(text, y=None, size=2, loops=1, speed_ms=20, step=2, display=None, invert=False)
+### oled.lauftext(text, y=None, size=2, loops=1, speed_ms=20, step=2, display=None, invert=False, richtung="links")
 
-Lauftext von rechts nach links – bei zwei OLEDs über BEIDE hinweg. Emojis gehen auch: oled.scroll_text("Gewonnen {pokal} {herz}") y: obere Kante in Punkten (weglassen = Mitte); size: 1 bis 8 (Standard 2) loops: wie oft durchlaufen; speed_ms: Wartezeit pro Schritt; step: Punkte pro Schritt (größer = schneller)
+Lauftext – bei zwei OLEDs über BEIDE hinweg. Emojis gehen auch: oled.scroll_text("Gewonnen {pokal} {herz}") richtung: "links" (Standard, von rechts nach links), "rechts", "hoch" (von unten nach oben, wie ein Abspann) oder "runter" y: obere Kante in Punkten (weglassen = Mitte); size: 1 bis 8 (Standard 2) loops: wie oft durchlaufen; speed_ms: Wartezeit pro Schritt; step: Punkte pro Schritt (größer = schneller)
+
+### oled.emoji_laufen(name, richtung="rechts", size=None, y=None, loops=1, speed_ms=20, step=2, display=None, invert=False)
+
+Emoji läuft über das OLED – bei zwei OLEDs über BEIDE hinweg. richtung: "rechts" (Standard), "links", "hoch" oder "runter" size: Größe in Punkten (weglassen = so hoch wie das OLED) Beispiel: oled.emoji_lauf("herz", size=32)
+
+### oled.anim(name, mal=1, size=None, x=None, y=None, display=None, tempo=100)
+
+Fertige Smiley-Animation abspielen (wartet, bis sie fertig ist). Namen: oled.animationen() – z. B. "blinzeln", "zwinkern", "kneifen" (Augen zusammenkneifen), "weinen" (Tränen laufen), "lachen", "schlafen", "verliebt", "herz" (Herzschlag), "wütend", "überrascht", "nicken" ... mal: wie oft; size: Größe in Punkten (weglassen = so groß wie möglich) display: 1 = linkes, 2 = rechtes OLED (weglassen = Mitte) tempo: 100 = normal, 200 = doppelt so schnell, 50 = halb so schnell
 
 ---
 
-424 Befehle insgesamt.
+433 Befehle insgesamt.
