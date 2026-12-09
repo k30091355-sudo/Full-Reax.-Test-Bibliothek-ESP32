@@ -670,13 +670,26 @@ So behebst du es:
 | Befehl | Aufgabe |
 |---|---|
 | `run(funktion, globals())` | Funktion starten; bei Absturz: Zeile, Bedeutung, Lösung, bei Tippfehlern „Meintest du …?“. Ton geht aus, das LCD zeigt „FEHLER / Zeile …“. Mit STOP beendet = kein Fehler |
-| `explain(fehler, globals())` | Dieselbe Erklärung als Text, z. B. `except Exception as e: print(lcdlib.explain(e))` |
+| `explain(fehler, globals())` | Dieselbe Erklärung als Text, z. B. `except Exception as e: print(lcdlib.explain(e))` – geht auch mit dem Text einer Meldung |
+| `erklaere(fehler)` | Erklärung **ausgeben**: Fehler aus `try/except` oder die eingefügte rote Meldung als Text, z. B. `lcdlib.erklaere("NameError: name 'zeit' isn't defined")` |
+| `warum()` | In der Kommandozeile eintippen: erklärt den **letzten** Fehler noch einmal |
+| `fehlerhilfe(False)` | Automatische Erklärung in Menüs/Tasten ausschalten (Standard: an) |
 
+- **Auch ohne `run`:** Stürzt eine Funktion ab, die ein Menü, eine Seite oder
+  eine Taste (`on_button`) gestartet hat, erklärt lcdlib den Fehler sofort
+  automatisch. Darunter zeigt Thonny wie immer die Original-Meldung.
+- **Jeder Fehler hat eine Erklärung** – alle Fehlerarten von MicroPython,
+  auch `OSError` mit Nummer (z. B. `OSError: 116` = Zeitüberschreitung) und die
+  typischen ESP32-Meldungen (Pins, PWM, I²C, WLAN, SD).
+- Fehler ganz ohne Menü und ohne `run` (z. B. ein Tippfehler oben im
+  Programm): die rote Meldung kopieren und `lcdlib.erklaere("…")` eintippen –
+  oder in den KI-Support einfügen.
 - Das Hilfe-Modul wird **erst beim Absturz** geladen – es kostet vorher
   keinen RAM.
 - Fehler, bei denen das Programm gar nicht erst startet (`SyntaxError`,
   `IndentationError`), kann `run` nicht abfangen. Sie stehen mit Lösung in
   [FEHLER.md](FEHLER.md).
-- Alle Fehlermeldungen mit Lösung: [FEHLER.md](FEHLER.md).
+- Alle Fehlermeldungen mit Lösung: [FEHLER.md](FEHLER.md) – oder zum Suchen
+  [fehlerliste.html](fehlerliste.html) im Browser öffnen und die Meldung einfügen.
 - Jeder Befehl mit allen Parametern (automatisch erzeugt): [API.md](API.md).
 

@@ -54,7 +54,9 @@ RULES = [
      "Die Bibliothek meldet ein Problem – der Text der Meldung sagt, was los ist.",
      ["Den Text nach „LCD ERROR:“ lesen, dort steht die Lösung.",
       "Geht es um das LCD: USB ziehen, SDA → GPIO 21, SCL → GPIO 22, GND, VCC prüfen.",
-      "Adresse unbekannt? lcdlib.scan_i2c() in der Kommandozeile eingeben."]),
+      "Adresse unbekannt? lcdlib.scan_i2c() in der Kommandozeile eingeben.",
+      "Läuft alles, aber das LCD zeigt nichts (oder nur Kästchen)? Kontrast am "
+      "blauen Poti hinten auf dem LCD drehen."]),
 
     ("lokal", ("NameError", "UnboundLocalError"),
      [("referenced before assignment",), ("cannot access local variable",)],
@@ -66,7 +68,7 @@ RULES = [
       "In MicroPython steht der Name nicht in der Meldung – in der genannten "
       "Zeile nachsehen, welche Variable gelesen wird."]),
 
-    ("name", ("NameError",), [("name",)],
+    ("name", ("NameError",), [()],
      "NameError: name 'Zeit' isn't defined",
      "Python kennt den Namen „{name}“ nicht.",
      ["Tippfehler? Groß-/Kleinschreibung zählt (Zeit ≠ zeit).",
@@ -77,7 +79,10 @@ RULES = [
       "Kommt der Name aus einer Bibliothek? Dann fehlt oben der import."]),
 
     ("zu_wenig", ("TypeError",),
-     [("positional argument", "but", "given"), ("missing", "required")],
+     [("positional argument", "but", "given"), ("missing", "required"),
+      ("expected at most",), ("expected at least",), ("extra positional",),
+      ("argument num/types mismatch",), ("takes exactly",), ("takes at most",),
+      ("takes at least",)],
      "TypeError: function takes 1 positional arguments but 0 were given",
      "Beim Aufruf einer Funktion stimmt die Anzahl der Werte in den Klammern "
      "nicht.",
@@ -86,7 +91,9 @@ RULES = [
       "Oft steht noch ein alter Aufruf ohne Werte im Programm: mit Strg+F "
       "nach dem Funktionsnamen suchen.",
       "Funktionen für Menüs (menu.add(\"Text\", Funktion)) dürfen keine Werte "
-      "brauchen – def Funktion(): mit leeren Klammern."]),
+      "brauchen – def Funktion(): mit leeren Klammern.",
+      "In einer Klasse zählt MicroPython self mit: def f(self, a) braucht beim "
+      "Aufruf obj.f(1) nur EINEN Wert. Fehlt self bei def, kommt dieser Fehler auch."]),
 
     ("keyword", ("TypeError",),
      [("unexpected keyword",), ("extra keyword",), ("got an unexpected",)],
@@ -117,21 +124,67 @@ RULES = [
     ("text_zahl", ("TypeError",),
      [("can't convert", "to str"), ("can only concatenate",),
       ("unsupported types for __add__", "str"), ("unsupported operand type(s) for +", "str"),
-      ("must be str, not",)],
+      ("must be str, not",), ("can't convert str to",), ("for __abs__: 'str'",),
+      ("bad operand type", "'str'"), ("str doesn't define",),
+      ("real number is required, not str",), ("must be real number, not str",)],
      "TypeError: can't convert 'int' object to str implicitly",
      "Text und Zahl werden mit + zusammengefügt – das geht nicht direkt.",
      ["Zahl in Text umwandeln: \"Zeit: \" + str(zeit)",
       "Oder einfacher mit f-String: f\"Zeit: {{zeit}} ms\"",
       "Soll gerechnet werden, den Text in eine Zahl umwandeln: int(text)"]),
 
-    ("vergleich", ("TypeError",),
-     [("unsupported types for __", ), ("not supported between",),
-      ("unsupported operand",)],
-     "TypeError: unsupported types for __lt__: 'str', 'int'",
-     "Zwei Werte passen für diese Rechnung oder diesen Vergleich nicht "
-     "zusammen (z. B. Text und Zahl).",
+    ("float_int", ("TypeError",),
+     [("can't convert float to int",), ("'float' object cannot be interpreted",),
+      ("'float' object can't be interpreted",), ("float' object", "integer")],
+     "TypeError: can't convert float to int",
+     "Hier ist nur eine ganze Zahl erlaubt, aber der Wert ist eine Kommazahl "
+     "(z. B. 2.5). Das passiert oft nach einer Rechnung mit / .",
+     ["Mit // statt / teilen: mitte = breite // 2",
+      "Oder umwandeln: int(wert) bzw. round(wert)",
+      "Typisch bei range(), Pin-Nummern, Spalte/Zeile auf dem LCD und sleep_ms()."]),
+
+    ("hash", ("TypeError",), [("unhashable",), ("__hash__",)],
+     "TypeError: unsupported type for __hash__: 'list'",
+     "Eine Liste [ ] (oder ein Dict) wird als Schlüssel im Dictionary oder als "
+     "Eintrag in einem Set benutzt – das geht nicht.",
+     ["Als Schlüssel einen Text, eine Zahl oder ein Tupel ( ) benutzen: "
+      "daten[(1, 2)] statt daten[[1, 2]]."]),
+
+    ("puffer", ("TypeError",),
+     [("buffer protocol",), ("bytes-like object",), ("string argument without an encoding",),
+      ("object with buffer",)],
+     "TypeError: object with buffer protocol required",
+     "Dieser Befehl (z. B. i2c.writeto, uart.write, Datei im Binärmodus) will "
+     "Bytes, keine Zahl und keinen normalen Text.",
+     ["Text in Bytes: \"Hallo\".encode() oder b\"Hallo\"",
+      "Einzelne Zahl in Bytes: bytes([wert])"]),
+
+    ("rechnen", ("TypeError",),
+     [("__mul__",), ("__sub__",), ("__truediv__",), ("__floordiv__",), ("__mod__",),
+      ("__pow__",), ("__add__",), ("__neg__",), ("__abs__",), ("__invert__",),
+      ("unsupported operand",), ("can't multiply sequence",), ("bad operand type",)],
+     "TypeError: unsupported types for __mul__: 'str', 'str'",
+     "Mit diesen zwei Werten kann man so nicht rechnen (z. B. Text * Text, "
+     "Liste - Liste oder Rechnen mit einer Liste).",
      ["Mit print(type(a), type(b)) nachsehen, was die Variablen enthalten.",
-      "Text in Zahl umwandeln: int(text) – Zahl in Text: str(zahl)."]),
+      "Text in Zahl umwandeln: int(text) – Zahl in Text: str(zahl).",
+      "Text darf man nur mit einer ganzen Zahl malnehmen: \"-\" * 20"]),
+
+    ("vergleich", ("TypeError",),
+     [("unsupported types for __", ), ("not supported between",)],
+     "TypeError: unsupported types for __lt__: 'str', 'int'",
+     "Zwei Werte kann man so nicht vergleichen (< > <= >=), z. B. Text und Zahl.",
+     ["Mit print(type(a), type(b)) nachsehen, was die Variablen enthalten.",
+      "Text in Zahl umwandeln: int(text) – Zahl in Text: str(zahl).",
+      "Kommt ein Wert aus input() oder einer Datei, ist er ein Text: int(wert)."]),
+
+    ("umwandeln", ("TypeError",), [("can't convert",), ("argument must be",),
+                                   ("must be a string",), ("must be int",)],
+     "TypeError: can't convert list to int",
+     "Ein Wert hat die falsche Art und kann nicht in die gewünschte Art "
+     "umgewandelt werden (z. B. eine Liste in eine Zahl).",
+     ["Mit print(type(wert), wert) nachsehen, was wirklich drin steht.",
+      "Bei einer Liste einen Eintrag nehmen: int(liste[0])."]),
 
     ("aufruf", ("TypeError",), [("isn't callable",), ("is not callable",)],
      "TypeError: 'int' object isn't callable",
@@ -171,6 +224,15 @@ RULES = [
      ["Schreibweise prüfen (siehe docs/BEFEHLE.md).",
       "Neuer Befehl? Dann ist auf dem ESP32 noch die alte lcdlib – den Ordner "
       "lcdlib neu hochladen."]),
+
+    ("attr_funktion", ("AttributeError",),
+     [("'function' object",), ("'bound_method' object",), ("'method' object",),
+      ("'builtin_function_or_method' object",)],
+     "AttributeError: 'function' object has no attribute 'value'",
+     "Vor dem Punkt steht eine Funktion, kein Ding mit Befehlen. Meist fehlen "
+     "die Klammern () beim Aufruf.",
+     ["Klammern ergänzen: messen().wert statt messen.wert",
+      "Heißt eine Variable genauso wie eine Funktion? Dann eins umbenennen."]),
 
     ("attr_none", ("AttributeError",), [("nonetype",)],
      "AttributeError: 'NoneType' object has no attribute 'value'",
@@ -217,6 +279,43 @@ RULES = [
      ["Vorher prüfen: if text.isdigit(): zahl = int(text)",
       "Mit print(repr(text)) nachsehen, was genau im Text steht."]),
 
+    ("nicht_drin", ("ValueError",),
+     [("not in sequence",), ("not in list",), ("substring not found",), ("x not in",)],
+     "ValueError: object not in sequence",
+     "liste.remove(x), liste.index(x) oder text.index(x) suchen etwas, das gar "
+     "nicht drin ist.",
+     ["Vorher prüfen: if x in liste: liste.remove(x)",
+      "Bei Text: text.find(x) gibt -1 zurück statt abzustürzen."]),
+
+    ("leer", ("ValueError",), [("empty sequence",), ("argument is empty",),
+                               ("iterable argument is empty",)],
+     "ValueError: arg is an empty sequence",
+     "max(), min() oder ähnliches bekommt eine LEERE Liste.",
+     ["Vorher prüfen: if zeiten: beste = min(zeiten)",
+      "Oder mit Standardwert: min(zeiten, default=0) (geht nicht in MicroPython "
+      "– dort mit if prüfen)."]),
+
+    ("lib_deutsch", ("ValueError", "TypeError", "IndexError"),
+     [(" muss ",), ("unbekannt",), ("fehlt",), ("nur ",), ("keine ",), ("ä",), ("ö",),
+      ("ü",)],
+     "ValueError: Tempo muss eine Zahl sein, z. B. 120",
+     "Die Meldung kommt von lcdlib und sagt schon auf Deutsch, was falsch ist.",
+     ["Den Text der Meldung lesen und den Wert in der genannten Zeile anpassen.",
+      "Erlaubte Werte stehen in docs/BEFEHLE.md beim Befehl."]),
+
+    ("pwm_freq", ("ValueError",), [("freq",)],
+     "ValueError: frequency must be from 1Hz to 40MHz",
+     "Die Frequenz (Tonhöhe bzw. PWM-Takt) ist zu klein, zu groß oder 0.",
+     ["Für Töne 20–20000 Hz benutzen, z. B. 440. Kein Ton: Lautstärke 0 oder "
+      "noTone() statt Frequenz 0.",
+      "Kommt die Zahl aus einer Rechnung? Mit print() prüfen."]),
+
+    ("bus_weg", ("ValueError",), [("doesn't exist",), ("does not exist",), ("invalid id",),
+                                  ("bad id",)],
+     "ValueError: I2C(3) doesn't exist",
+     "Diese Bus-Nummer (I2C, UART, Timer …) gibt es auf dem ESP32 nicht.",
+     ["ESP32: I2C(0) oder I2C(1), UART(1) oder UART(2), Timer(0) bis Timer(3)."]),
+
     ("pin", ("ValueError",), [("pin",)],
      "ValueError: invalid pin",
      "Diese GPIO-Nummer gibt es nicht oder sie ist nicht erlaubt.",
@@ -227,6 +326,16 @@ RULES = [
      "ValueError: too many values to unpack",
      "Links vom = stehen mehr oder weniger Variablen, als rechts Werte kommen.",
      ["Anzahl angleichen, z. B. a, b = 1, 2"]),
+
+    ("bereich", ("ValueError",),
+     [("must be from",), ("must be between",), ("out of range",), ("not in range",),
+      ("must be >=",), ("must be <=",), ("zero step",), ("must not be zero",),
+      ("must be in range",), ("too big",), ("too large",), ("negative",)],
+     "ValueError: chr() arg not in range(0x110000)",
+     "Ein Wert liegt außerhalb des erlaubten Bereichs (zu groß, zu klein, "
+     "negativ oder 0).",
+     ["Den Wert in der genannten Zeile mit print() ausgeben.",
+      "Erlaubte Werte stehen meist in der Meldung (from … to …)."]),
 
     ("mathe", ("ValueError",), [("math domain",)],
      "ValueError: math domain error",
@@ -243,7 +352,9 @@ RULES = [
      "IndexError: list index out of range",
      "Die Liste (oder der Text) hat weniger Einträge als die Nummer in [ ].",
      ["Zählen beginnt bei 0: das erste Element ist liste[0], das letzte liste[-1].",
-      "Vorher prüfen: if i < len(liste):"]),
+      "Vorher prüfen: if i < len(liste):",
+      "Bei text.format(…): so viele Werte angeben, wie Platzhalter (geschweifte "
+      "Klammern) im Text stehen."]),
 
     ("key", ("KeyError",), [()],
      "KeyError: 'Signal'",
@@ -292,11 +403,90 @@ RULES = [
 
     ("netz", ("OSError",),
      [("econnrefused",), ("errno 111]",), ("ehostunreach",), ("errno 113]",),
+      ("errno 118]",),
       ("econnreset",), ("errno 104]",), ("connection",)],
      "OSError: [Errno 113] EHOSTUNREACH",
      "Die Verbindung zum PC (WLAN) klappt nicht.",
      ["Ist der Empfänger am PC gestartet? Gleiche IP-Adresse und gleicher Port?",
       "Sind ESP32 und PC im selben WLAN? Firewall am PC erlauben."]),
+
+    ("dns", ("OSError",), [("errno -202]",), ("errno -2]",), ("getaddrinfo",),
+                           ("name or service",), ("name resolution",)],
+     "OSError: -202",
+     "Der Name eines Servers/PCs kann nicht gefunden werden – meist ist das "
+     "WLAN nicht (mehr) verbunden.",
+     ["Erst prüfen: wlan.isconnected() muss True sein.",
+      "Statt eines Namens die IP-Adresse des PCs benutzen (z. B. \"192.168.1.20\")."]),
+
+    ("nicht_verbunden", ("OSError",), [("enotconn",), ("errno 128]",), ("errno 107]",),
+                                       ("ebadf",), ("errno 9]",), ("econnaborted",),
+                                       ("einprogress",), ("errno 119]",), ("ealready",)],
+     "OSError: [Errno 128] ENOTCONN",
+     "Die WLAN-Verbindung (Socket) ist nicht offen oder wurde schon geschlossen.",
+     ["Erst verbinden (s.connect(...)), dann senden – und nach close() nicht "
+      "mehr benutzen.",
+      "Bei lcdlib.transfer: Empfänger am PC starten, dann neu verbinden."]),
+
+    ("besetzt", ("OSError",), [("eaddrinuse",), ("errno 112]",), ("errno 98]",),
+                               ("ebusy",), ("errno 16]",), ("eagain",), ("errno 11]",)],
+     "OSError: [Errno 112] EADDRINUSE",
+     "Das Gerät oder der Anschluss ist gerade belegt (z. B. Port noch offen, "
+     "SD-Karte schon eingebunden).",
+     ["ESP32 einmal neu starten (STOP bzw. Strg+D), dann das Programm wieder starten.",
+      "SD-Karte nur einmal einbinden (lcdlib.sd … nicht zweimal starten)."]),
+
+    ("zugriff", ("OSError",), [("eacces",), ("errno 13]",), ("eperm",), ("errno 1]",),
+                               ("erofs",), ("errno 30]",)],
+     "OSError: [Errno 13] EACCES",
+     "Zugriff verweigert: die Datei/der Ordner darf so nicht geöffnet oder "
+     "geändert werden.",
+     ["Ist die Datei gerade noch woanders offen? Erst f.close().",
+      "Ordner kann man nicht wie eine Datei öffnen; Dateinamen prüfen."]),
+
+    ("existiert", ("OSError",), [("eexist",), ("errno 17]",)],
+     "OSError: [Errno 17] EEXIST",
+     "Die Datei oder der Ordner gibt es schon (z. B. os.mkdir zweimal).",
+     ["Vorher prüfen, ob es den Namen gibt – oder mit try/except OSError abfangen."]),
+
+    ("ordner", ("OSError",), [("eisdir",), ("errno 21]",), ("enotdir",), ("errno 20]",),
+                              ("enotempty",), ("errno 39]",), ("errno 90]",)],
+     "OSError: [Errno 21] EISDIR",
+     "Ordner und Datei verwechselt (Ordner wie Datei geöffnet, Datei wie Ordner "
+     "benutzt, oder Ordner zum Löschen nicht leer).",
+     ["Pfad prüfen: \"/sd/daten.csv\" ist eine Datei, \"/sd\" ein Ordner.",
+      "Ordner erst leeren, dann os.rmdir()."]),
+
+    ("ungueltig", ("OSError",), [("einval",), ("errno 22]",)],
+     "OSError: [Errno 22] EINVAL",
+     "Ein Wert für die Hardware ist ungültig (z. B. falsche Pins für I²C/SD, "
+     "falsche Einstellung beim WLAN oder Dateimodus).",
+     ["Pins und Werte in der genannten Zeile mit docs/HARDWARE.md vergleichen.",
+      "Dateimodus: \"r\", \"w\" oder \"a\" (bzw. \"rb\", \"wb\")."]),
+
+    ("sd_karte", ("OSError",), [("sd card",), ("no sd",), ("card",)],
+     "OSError: no SD card",
+     "Die SD-Karte antwortet nicht.",
+     ["Karte richtig einstecken, FAT32 formatieren, Kabel und Pins prüfen.",
+      "Siehe docs/HARDWARE.md (SD-Karte)."]),
+
+    ("wlan", ("OSError", "RuntimeError"), [("wifi",), ("wlan",)],
+     "OSError: Wifi Internal Error",
+     "Das WLAN des ESP32 meldet ein Problem.",
+     ["ESP32 neu starten (Strg+D) und WLAN ganz am Anfang des Programms starten.",
+      "WLAN-Name und Passwort prüfen; nur 2,4-GHz-WLAN geht."]),
+
+    ("ssl", ("OSError",), [("mbedtls",), ("ssl",), ("tls",)],
+     "OSError: (-29312, 'MBEDTLS_ERR_SSL_CONN_EOF')",
+     "Die verschlüsselte Verbindung (https) ist abgebrochen.",
+     ["WLAN prüfen und es noch einmal versuchen; Uhrzeit des ESP32 stellen "
+      "(ntptime) hilft manchmal.",
+      "Für lcdlib.transfer im eigenen WLAN wird kein https gebraucht."]),
+
+    ("os_sonst", ("OSError",), [()],
+     "OSError: [Errno 95] EOPNOTSUPP",
+     "Ein Problem mit Hardware, Datei oder WLAN (die Nummer sagt, welches).",
+     ["Kabel und Stromversorgung prüfen; ESP32 einmal neu starten.",
+      "Die genaue Meldung in den KI-Support einfügen."]),
 
     ("ram", ("MemoryError",), [()],
      "MemoryError: memory allocation failed, allocating 472 bytes",
@@ -338,6 +528,31 @@ RULES = [
      "return steht nicht in einer Funktion (nicht eingerückt unter def).",
      ["Einrückung prüfen: return muss unter def … eingerückt sein."]),
 
+    ("einrueckung_syntax", ("SyntaxError",), [("indent",)],
+     "SyntaxError: unindent doesn't match any outer indent level",
+     "Die Einrückung (Leerzeichen am Zeilenanfang) passt zu keiner Ebene darüber.",
+     ["Pro Ebene genau 4 Leerzeichen; die Zeile genauso weit einrücken wie die "
+      "Zeilen derselben Ebene.",
+      "Keine Tabs mit Leerzeichen mischen (Thonny: Bearbeiten → Alles auswählen, "
+      "dann Tab/Umschalt+Tab)."]),
+
+    ("zuweisung_syntax", ("SyntaxError",),
+     [("can't assign to",), ("cannot assign to",), ("maybe you meant '=='",)],
+     "SyntaxError: can't assign to expression",
+     "Links vom = steht etwas, dem man nichts zuweisen kann – oft steht = statt == "
+     "in einem if.",
+     ["Vergleichen mit ==: if wert == 1:",
+      "Zuweisen: der Variablenname steht LINKS: zeit = 5 (nicht 5 = zeit)."]),
+
+    ("parameter", ("SyntaxError",),
+     [("non-default argument",), ("without a default follows",),
+      ("positional arg after keyword",), ("positional argument follows keyword",)],
+     "SyntaxError: positional arg after keyword arg",
+     "Die Reihenfolge der Werte in den Klammern stimmt nicht: Werte mit "
+     "name=… müssen hinten stehen.",
+     ["Aufruf: f(1, 2, seconds=3) statt f(seconds=3, 1, 2)",
+      "def: def f(a, b=5): statt def f(a=5, b):"]),
+
     ("global", ("SyntaxError",), [("global",)],
      "SyntaxError: identifier redefined as global",
      "global steht zu spät in der Funktion.",
@@ -357,11 +572,99 @@ RULES = [
      "Eine Zahl ist zu groß für diesen Befehl.",
      ["Kleinere Zahl benutzen (z. B. als „sehr groß“-Startwert 999999)."]),
 
-    ("unicode", ("UnicodeError", "UnicodeDecodeError", "UnicodeEncodeError"), [()],
+    ("unicode", ("UnicodeError", "UnicodeDecodeError", "UnicodeEncodeError", "LookupError"),
+     [()],
      "UnicodeError",
      "Ein Sonderzeichen kann nicht gelesen oder geschrieben werden.",
-     ["Datei als UTF-8 speichern; Umlaute im Dateinamen vermeiden."]),
+     ["Datei als UTF-8 speichern; Umlaute im Dateinamen vermeiden.",
+      "Bytes in Text: daten.decode() (ohne Angabe = UTF-8)."]),
+
+    ("assert", ("AssertionError",), [()],
+     "AssertionError: Wert falsch",
+     "Eine Prüfung mit assert ist falsch ausgegangen – das Programm hält "
+     "absichtlich an.",
+     ["Die Bedingung hinter assert in der genannten Zeile ansehen: welcher Wert "
+      "stimmt nicht? Mit print() ausgeben."]),
+
+    ("nicht_da", ("NotImplementedError",), [()],
+     "NotImplementedError",
+     "Diese Funktion gibt es auf diesem Gerät (oder in MicroPython) nicht.",
+     ["In docs/HARDWARE.md nachsehen, was der ESP32 kann; anderen Befehl nehmen."]),
+
+    ("iterator_leer", ("StopIteration", "StopAsyncIteration", "GeneratorExit"), [()],
+     "StopIteration",
+     "next() wurde aufgerufen, obwohl keine Werte mehr da sind.",
+     ["Statt next() eine for-Schleife benutzen: for x in werte:",
+      "In einem Generator (yield) nicht raise StopIteration schreiben, sondern return."]),
+
+    ("ende", ("SystemExit",), [()],
+     "SystemExit",
+     "sys.exit() wurde aufgerufen – das Programm hat sich absichtlich beendet.",
+     ["Kein Fehler. Soll es weiterlaufen, sys.exit() entfernen."]),
+
+    ("eingabe_ende", ("EOFError",), [()],
+     "EOFError",
+     "input() wartet auf eine Eingabe, aber es kommt keine mehr (z. B. ohne "
+     "Thonny am Strom oder Kommandozeile geschlossen).",
+     ["Ohne PC: statt input() Taster oder lcdlib-Tastatur benutzen."]),
+
+    ("zu_lange", ("TimeoutError", "CancelledError"), [()],
+     "TimeoutError",
+     "Eine Aufgabe (asyncio) hat zu lange gedauert oder wurde abgebrochen.",
+     ["Zeit bei wait_for(…, timeout) größer machen oder prüfen, warum die Aufgabe hängt."]),
+
+    ("rechenfehler", ("ArithmeticError",), [()],
+     "ArithmeticError",
+     "Eine Rechnung ging nicht (zu groß, durch 0 …).",
+     ["Werte vor der Rechnung mit print() prüfen."]),
+
+    ("viper", ("ViperTypeError",), [()],
+     "ViperTypeError",
+     "In einer @micropython.viper-Funktion passt eine Variablenart nicht.",
+     ["@micropython.viper entfernen oder Variablen mit int(...) festlegen."]),
+
+    ("typ_sonst", ("TypeError",), [()],
+     "TypeError: function takes no arguments",
+     "Ein Wert hat die falsche Art (Zahl, Text, Liste, None …) für diesen "
+     "Befehl – oder es sind zu viele/zu wenige Werte in den Klammern.",
+     ["Mit print(type(wert), wert) nachsehen, was die Werte in der Zeile sind.",
+      "In docs/BEFEHLE.md nachsehen, welche Werte der Befehl braucht."]),
+
+    ("wert_sonst", ("ValueError",), [()],
+     "ValueError: invalid format",
+     "Der Wert hat die richtige Art (z. B. Text oder Zahl), aber einen Inhalt, "
+     "den der Befehl nicht annimmt.",
+     ["Den Wert in der genannten Zeile mit print(repr(wert)) ausgeben.",
+      "In docs/BEFEHLE.md nachsehen, welche Werte erlaubt sind."]),
+
+    ("laufzeit_sonst", ("RuntimeError",), [()],
+     "RuntimeError: irgendwas",
+     "Beim Ausführen ist etwas schiefgegangen, das Python nicht genauer einordnet. "
+     "Der Text nach dem Doppelpunkt sagt, was los ist.",
+     ["Im Traceback die genannte Zeile ansehen; den Text der Meldung lesen.",
+      "Hardware (WLAN, I²C, SD) beteiligt? ESP32 einmal neu starten (Strg+D)."]),
+
+    ("eigene", ("Exception", "BaseException", "error"), [()],
+     "Exception: eigene Meldung",
+     "Ein Programmteil hat diesen Fehler absichtlich ausgelöst (raise). Der "
+     "Text nach dem Doppelpunkt sagt, was los ist.",
+     ["Im Traceback die Zeile mit raise suchen – davor steht, warum.",
+      "Steht die Zeile in einer Bibliothek, liegt es meist an deinem Aufruf "
+      "(Werte prüfen)."]),
 ]
+
+# Unterarten (PC-Python) gehören zu diesen Fehlerarten
+_ALIAS = {
+    "FileNotFoundError": "OSError", "FileExistsError": "OSError", "PermissionError": "OSError",
+    "IsADirectoryError": "OSError", "NotADirectoryError": "OSError", "TimeoutError": "OSError",
+    "ConnectionError": "OSError", "ConnectionRefusedError": "OSError",
+    "ConnectionResetError": "OSError", "ConnectionAbortedError": "OSError",
+    "BrokenPipeError": "OSError", "BlockingIOError": "OSError", "InterruptedError": "OSError",
+    "ProcessLookupError": "OSError", "ChildProcessError": "OSError",
+    "ModuleNotFoundError": "ImportError", "UnboundLocalError": "NameError",
+    "RecursionError": "RuntimeError", "TabError": "IndentationError",
+    "FloatingPointError": "ArithmeticError", "UnicodeTranslateError": "UnicodeError",
+}
 
 # Allgemeine Erklärung, falls keine Regel passt
 GENERAL = {
@@ -414,12 +717,30 @@ def _matches(rule, kind, low):
     return False
 
 
+def _os_text(low):
+    """OSError(116) zeigt nur „116“ (oder „(116, 'ETIMEDOUT')“) – wie [errno 116]."""
+    t = low.strip().strip("()").split(",")[0].strip()
+    if t[:1] == "-":
+        t2 = t[1:]
+    else:
+        t2 = t
+    if t2.isdigit():
+        return "[errno {}] ".format(t) + low
+    return low
+
+
 def find_rule(kind, msg):
     """Passende Regel zu Fehlerart und Meldung (oder None)."""
     low = msg.lower()
-    for rule in RULES:
-        if _matches(rule, kind, low):
-            return rule
+    kinds = [kind]
+    if kind in _ALIAS:
+        kinds.append(_ALIAS[kind])
+    if "OSError" in kinds:
+        low = _os_text(low)
+    for k in kinds:
+        for rule in RULES:
+            if _matches(rule, k, low):
+                return rule
     return None
 
 
@@ -602,9 +923,26 @@ def _recursion_func(text):
     return best
 
 
+_BASIS = ("OSError", "ValueError", "TypeError", "IndexError", "KeyError", "LookupError",
+          "AttributeError", "NameError", "ImportError", "RuntimeError", "ArithmeticError",
+          "MemoryError", "AssertionError", "StopIteration", "Exception")
+
+
+def _basis(e):
+    """Eingebaute Fehlerart, von der eine eigene Fehlerklasse abstammt."""
+    import builtins
+    for k in _BASIS:
+        t = getattr(builtins, k, None)
+        if t is not None and isinstance(e, t):
+            return k
+    return "Exception"
+
+
 def explain(e, names=None, tb=None):
     """Kompletten Hilfetext zu einer Ausnahme e zurückgeben."""
     kind = type(e).__name__
+    if kind != "LCDError" and find_rule(kind, str(e)) is None:
+        kind = _basis(e)                # eigene Fehlerklasse: wie ihre Grundart
     msg = str(e)
     if kind == "LCDError" and msg.startswith("LCD ERROR: "):
         msg = msg[11:]
@@ -625,7 +963,8 @@ def explain(e, names=None, tb=None):
         if lib:
             out.append("      (der Fehler entsteht in lcdlib – die Ursache ist")
             out.append("       meist dein Aufruf in dieser Zeile)")
-    out.append("Was:  {}: {}".format(kind, msg) if msg else "Was:  " + kind)
+    name = type(e).__name__
+    out.append("Was:  {}: {}".format(name, msg) if msg else "Was:  " + name)
     out += explain_text(kind, msg, names)
     if kind in ("RuntimeError", "RecursionError") and "recursion" in msg.lower():
         func = _recursion_func(text)
@@ -670,16 +1009,107 @@ def _show_on_lcd(e, text):
         pass
 
 
+def _main_names():
+    """Namen aus dem eigenen Programm (für „Meintest du …?“)."""
+    m = sys.modules.get("__main__")
+    try:
+        return [n for n in dir(m) if not n.startswith("__")] if m is not None else []
+    except Exception:
+        return []
+
+
+def _merken(e):
+    st = sys.modules.get("lcdlib.state")
+    if st is not None:
+        st.letzter = e
+        st.erklaert = e
+
+
 def crash(e, names=None):
     """Nach einem Absturz: Ton aus, Traceback + Erklärung ausgeben, LCD-Hinweis."""
     _stop_sound()
+    _merken(e)
     text = _traceback_text(e)
     print(text.rstrip())
     try:
-        print(explain(e, names, text))
+        print(explain(e, names if names is not None else _main_names(), text))
     except MemoryError:
         print("Zu wenig RAM für die Fehler-Hilfe. Siehe docs/FEHLER.md.")
     _show_on_lcd(e, text)
+
+
+def auto(e):
+    """Automatisch (aus Menüs/Tasten): nur die Erklärung – Thonny zeigt die
+    Original-Meldung danach selbst."""
+    _stop_sound()
+    _merken(e)
+    try:
+        print(explain(e, _main_names()))
+        print("(Darunter folgt die Original-Meldung von Python.)")
+    except MemoryError:
+        print("Zu wenig RAM für die Fehler-Hilfe. Siehe docs/FEHLER.md.")
+
+
+def _letzte_meldung(text):
+    """(Fehlerart, Meldung) aus einem eingefügten Text, z. B. dem Traceback."""
+    for line in reversed(text.strip().split("\n")):
+        line = line.strip()
+        if not line or line.startswith("File ") or line.startswith("Traceback"):
+            continue
+        kind, sep, msg = line.partition(":")
+        kind = kind.strip().split(".")[-1]
+        if kind and (kind[0].isupper() or kind == "error") and \
+                all(c.isalpha() or c.isdigit() or c == "_" for c in kind):
+            return kind, msg.strip() if sep else ""
+        return "", line
+    return "", ""
+
+
+def explain_str(text, names=None):
+    """Erklärung zu einer eingefügten Fehlermeldung (Text)."""
+    kind, msg = _letzte_meldung(text)
+    if kind == "LCDError" and msg.startswith("LCD ERROR: "):
+        msg = msg[11:]
+    out = [LINE, "FEHLER-HILFE (lcdlib)"]
+    pos = where(text)
+    if pos:
+        f, num, func, lib = pos
+        s = "Wo:   Zeile {}".format(num)
+        if func and func != "<module>":
+            s += ", in {}".format(func)
+        out.append(s)
+    if not kind:
+        out.append("Ich finde keine Fehlermeldung im Text. Die LETZTE Zeile der")
+        out.append("roten Meldung einfügen, z. B.:")
+        out.append("  lcdlib.erklaere(\"NameError: name 'zeit' isn't defined\")")
+        out.append(LINE)
+        return "\n".join(out)
+    out.append("Was:  {}: {}".format(kind, msg) if msg else "Was:  " + kind)
+    out += explain_text(kind, msg, names)
+    out.append("Mehr Hilfe: docs/FEHLER.md oder KI-Support (Meldung einfügen).")
+    out.append(LINE)
+    return "\n".join(out)
+
+
+def erklaere(fehler=None, names=None):
+    """Fehler erklären und ausgeben: Ausnahme (aus try/except) oder Text
+    (die eingefügte rote Meldung). Ohne Wert: der letzte Fehler."""
+    if names is None:
+        names = _main_names()
+    if fehler is None:
+        st = sys.modules.get("lcdlib.state")
+        fehler = getattr(st, "letzter", None) if st is not None else None
+        if fehler is None:
+            print("Noch kein Fehler gespeichert. Die rote Meldung einfügen:")
+            print("  lcdlib.erklaere(\"NameError: name 'zeit' isn't defined\")")
+            print("Tipp: Programm mit lcdlib.run(Start, globals()) starten – dann")
+            print("wird jeder Absturz automatisch erklärt.")
+            return None
+    if isinstance(fehler, BaseException):
+        print(explain(fehler, names))
+    else:
+        print(explain_str(str(fehler), names))
+    return None
 
 
 def run(main, names=None):

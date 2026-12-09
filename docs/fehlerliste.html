@@ -1,0 +1,2991 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lcdlib Fehlerliste</title>
+<!-- Diese Datei wird erzeugt: python tools/fehler_doku.py – nicht von Hand ändern.
+     Vorlage: tools/fehlerliste_vorlage.html -->
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --text: #1d2433; --muted: #5f6b7d; --line: #e3e6eb;
+    --accent: #2f6fed; --accent-soft: #e8efff; --ok: #12b76a; --ok-soft: #e7f8ef;
+    --code: #eef0f4; --mark: #fff1a8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f131a; --card: #171c25; --text: #e6e9ef; --muted: #9aa4b5; --line: #2b3240;
+      --accent: #5b8cff; --accent-soft: #1c2740; --ok: #32d583; --ok-soft: #13291f;
+      --code: #222938; --mark: #5c4d00;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; background: var(--bg);
+           border-bottom: 1px solid var(--line); padding: 12px 16px 10px; }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
+  textarea { width: 100%; min-height: 46px; max-height: 180px; resize: vertical; padding: 10px 12px;
+             border: 2px solid var(--line); border-radius: 10px; background: var(--card);
+             color: var(--text); font: 15px/1.4 ui-monospace, Consolas, monospace; }
+  textarea:focus { outline: none; border-color: var(--accent); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .chip { border: 1px solid var(--line); background: var(--card); color: var(--text);
+          border-radius: 999px; padding: 3px 10px; font-size: 13px; cursor: pointer; }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .count { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
+  main { padding: 12px 16px 40px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+          padding: 12px 14px; margin: 0 0 10px; }
+  .card.treffer { border: 2px solid var(--ok); background: var(--ok-soft); }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px;
+           border-radius: 6px; background: var(--accent-soft); color: var(--accent); margin-right: 6px; }
+  .treffer .badge.genau { background: var(--ok); color: #fff; }
+  .titel { font: 600 14px/1.4 ui-monospace, Consolas, monospace; word-break: break-word; margin: 4px 0 6px; }
+  .auch { color: var(--muted); font-size: 12px; margin: 0 0 6px; word-break: break-word; }
+  .auch code { font-size: 12px; }
+  .card p { margin: 4px 0; }
+  .card ol { margin: 4px 0 0; padding-left: 22px; }
+  code { background: var(--code); border-radius: 4px; padding: 0 4px;
+         font: 13px ui-monospace, Consolas, monospace; }
+  mark { background: var(--mark); color: inherit; border-radius: 3px; }
+  .leer { text-align: center; color: var(--muted); padding: 30px 0; }
+  .hinweis { font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>🔎 lcdlib Fehlerliste</h1>
+    <p class="sub">Fehlermeldung aus Thonny hier einfügen (die rote Meldung, am besten die letzte
+      Zeile) – oder Stichwörter eintippen, z. B. <code>Kontrast</code>, <code>None</code>,
+      <code>Menü</code>, <code>Pin</code>, <code>116</code>.</p>
+    <textarea id="q" placeholder="z. B.  TypeError: can't convert float to int" autofocus></textarea>
+    <div class="chips" id="chips"></div>
+    <p class="count" id="count"></p>
+  </div>
+</header>
+<main><div class="wrap" id="liste"></div></main>
+<script>
+const DATEN = {
+"regeln": [
+{
+"id": "lcd",
+"arten": [
+"LCDError"
+],
+"teile": [
+[]
+],
+"beispiel": "LCDError: LCD ERROR: Adresse 0x27 nicht gefunden.",
+"auch": [],
+"bedeutet": "Die Bibliothek meldet ein Problem – der Text der Meldung sagt, was los ist.",
+"loesungen": [
+"Den Text nach „LCD ERROR:“ lesen, dort steht die Lösung.",
+"Geht es um das LCD: USB ziehen, SDA → GPIO 21, SCL → GPIO 22, GND, VCC prüfen.",
+"Adresse unbekannt? lcdlib.scan_i2c() in der Kommandozeile eingeben.",
+"Läuft alles, aber das LCD zeigt nichts (oder nur Kästchen)? Kontrast am blauen Poti hinten auf dem LCD drehen."
+]
+},
+{
+"id": "lokal",
+"arten": [
+"NameError",
+"UnboundLocalError"
+],
+"teile": [
+[
+"referenced before assignment"
+],
+[
+"cannot access local variable"
+]
+],
+"beispiel": "NameError: local variable referenced before assignment",
+"auch": [
+"UnboundLocalError: cannot access local variable 'x' where it is not associated with a value",
+"UnboundLocalError: local variable 'x' referenced before assignment"
+],
+"bedeutet": "Die Funktion gibt einer Variablen einen neuen Wert (x = …), liest sie aber schon vorher. Darum hält Python sie für eine lokale Variable.",
+"loesungen": [
+"Ganz oben in die Funktion (direkt unter def) schreiben: global …",
+"Bei mehreren Variablen: global A, B, C",
+"In MicroPython steht der Name nicht in der Meldung – in der genannten Zeile nachsehen, welche Variable gelesen wird."
+]
+},
+{
+"id": "name",
+"arten": [
+"NameError"
+],
+"teile": [
+[]
+],
+"beispiel": "NameError: name 'Zeit' isn't defined",
+"auch": [
+"NameError: name 'Zeit' is not defined",
+"NameError: name 'undefiniert' isn't defined",
+"NameError: name 'global_var' isn't defined"
+],
+"bedeutet": "Python kennt den Namen „Zeit“ nicht.",
+"loesungen": [
+"Tippfehler? Groß-/Kleinschreibung zählt (Zeit ≠ zeit).",
+"Variable oder Funktion erst WEITER UNTEN angelegt? Dann muss sie vor dem Aufruf stehen (def … oben, Aufruf ganz unten).",
+"Variable nur in einer anderen Funktion angelegt? Als Wert übergeben (f(Zeit) / def f(Zeit):) oder dort global Zeit schreiben.",
+"Kommt der Name aus einer Bibliothek? Dann fehlt oben der import."
+]
+},
+{
+"id": "zu_wenig",
+"arten": [
+"TypeError"
+],
+"teile": [
+[
+"positional argument",
+"but",
+"given"
+],
+[
+"missing",
+"required"
+],
+[
+"expected at most"
+],
+[
+"expected at least"
+],
+[
+"extra positional"
+],
+[
+"argument num/types mismatch"
+],
+[
+"takes exactly"
+],
+[
+"takes at most"
+],
+[
+"takes at least"
+]
+],
+"beispiel": "TypeError: function takes 1 positional arguments but 0 were given",
+"auch": [
+"TypeError: function missing 1 required positional arguments",
+"TypeError: f() missing 1 required positional argument: 'zeit'",
+"TypeError: f() takes 0 positional arguments but 1 was given",
+"TypeError: function takes 2 positional arguments but 1 were given",
+"TypeError: function takes 1 positional arguments but 2 were given",
+"TypeError: function takes 0 positional arguments but 1 were given",
+"TypeError: function takes 2 positional arguments but 0 were given"
+],
+"bedeutet": "Beim Aufruf einer Funktion stimmt die Anzahl der Werte in den Klammern nicht. Sie braucht 1, bekommen hat sie 0.",
+"loesungen": [
+"In der genannten Zeile den Aufruf suchen und so viele Werte in die Klammern schreiben, wie bei def … in den Klammern stehen.",
+"Oft steht noch ein alter Aufruf ohne Werte im Programm: mit Strg+F nach dem Funktionsnamen suchen.",
+"Funktionen für Menüs (menu.add(\"Text\", Funktion)) dürfen keine Werte brauchen – def Funktion(): mit leeren Klammern.",
+"In einer Klasse zählt MicroPython self mit: def f(self, a) braucht beim Aufruf obj.f(1) nur EINEN Wert. Fehlt self bei def, kommt dieser Fehler auch."
+]
+},
+{
+"id": "keyword",
+"arten": [
+"TypeError"
+],
+"teile": [
+[
+"unexpected keyword"
+],
+[
+"extra keyword"
+],
+[
+"got an unexpected"
+]
+],
+"beispiel": "TypeError: unexpected keyword argument 'secnds'",
+"auch": [
+"TypeError: f() got an unexpected keyword argument 'secnds'",
+"TypeError: unexpected keyword argument 'b'"
+],
+"bedeutet": "Ein Name vor einem = in den Klammern ist falsch geschrieben oder gibt es bei diesem Befehl nicht: „secnds“.",
+"loesungen": [
+"Schreibweise prüfen, z. B. seconds= statt secnds=.",
+"In docs/BEFEHLE.md nachsehen, welche Namen der Befehl kennt."
+]
+},
+{
+"id": "no_keyword",
+"arten": [
+"TypeError"
+],
+"teile": [
+[
+"doesn't take keyword"
+],
+[
+"takes no keyword"
+]
+],
+"beispiel": "TypeError: function doesn't take keyword arguments",
+"auch": [],
+"bedeutet": "Dieser Befehl will die Werte ohne Namen (ohne name=).",
+"loesungen": [
+"Die Werte nur in der richtigen Reihenfolge schreiben: f(5) statt f(wert=5)."
+]
+},
+{
+"id": "none_rechnen",
+"arten": [
+"TypeError"
+],
+"teile": [
+[
+"nonetype",
+"unsupported"
+],
+[
+"nonetype",
+"not supported"
+],
+[
+"can't convert nonetype"
+],
+[
+"must be",
+"not 'nonetype'"
+],
+[
+"must be",
+"not nonetype"
+]
+],
+"beispiel": "TypeError: unsupported types for __add__: 'int', 'NoneType'",
+"auch": [
+"TypeError: unsupported types for __lt__: 'NoneType', 'int'",
+"TypeError: can't convert NoneType to int",
+"TypeError: '>' not supported between instances of 'NoneType' and 'int'",
+"TypeError: unsupported operand type(s) for +: 'int' and 'NoneType'",
+"TypeError: unsupported types for __add__: 'NoneType', 'int'",
+"TypeError: unsupported types for __gt__: 'NoneType', 'int'"
+],
+"bedeutet": "Eine Variable ist None (= „kein Wert“), damit kann man nicht rechnen oder vergleichen.",
+"loesungen": [
+"menu.run() gibt bei „Zurück“ None zurück – danach prüfen: if wert is None: return",
+"Eine Funktion ohne return liefert None – return wert ergänzen.",
+"laden(\"Name\") ohne gespeicherten Wert? Standardwert angeben: laden(\"Name\", 0)"
+]
+},
+{
+"id": "text_zahl",
+"arten": [
+"TypeError"
+],
+"teile": [
+[
+"can't convert",
+"to str"
+],
+[
+"can only concatenate"
+],
+[
+"unsupported types for __add__",
+"str"
+],
+[
+"unsupported operand type(s) for +",
+"str"
+],
+[
+"must be str, not"
+],
+[
+"can't convert str to"
+],
+[
+"for __abs__: 'str'"
+],
+[
+"bad operand type",
+"'str'"
+],
+[
+"str doesn't define"
+],
+[
+"real number is required, not str"
+],
+[
+"must be real number, not str"
+]
+],
+"beispiel": "TypeError: can't convert 'int' object to str implicitly",
+"auch": [
+"TypeError: unsupported types for __add__: 'str', 'int'",
+"TypeError: can only concatenate str (not \"int\") to str",
+"TypeError: unsupported types for __add__: 'int', 'str'",
+"TypeError: can't convert str to float",
+"TypeError: unsupported type for __abs__: 'str'",
+"TypeError: can't convert str to int"
+],
+"bedeutet": "Text und Zahl werden mit + zusammengefügt – das geht nicht direkt.",
+"loesungen": [
+"Zahl in Text umwandeln: \"Zeit: \" + str(zeit)",
+"Oder einfacher mit f-String: f\"Zeit: {zeit} ms\"",
+"Soll gerechnet werden, den Text in eine Zahl umwandeln: int(text)"
+]
+},
+{
+"id": "float_int",
+"arten": [
+"TypeError"
+],
+"teile": [
+[
+"can't convert float to int"
+],
+[
+"'float' object cannot be interpreted"
+],
+[
+"'float' object can't be interpreted"
+],
+[
+"float' object",
+"integer"
+]
+],
+"beispiel": "TypeError: can't convert float to int",
+"auch": [],
+"bedeutet": "Hier ist nur eine ganze Zahl erlaubt, aber der Wert ist eine Kommazahl (z. B. 2.5). Das passiert oft nach einer Rechnung mit / .",
+"loesungen": [
+"Mit // statt / teilen: mitte = breite // 2",
+"Oder umwandeln: int(wert) bzw. round(wert)",
+"Typisch bei range(), Pin-Nummern, Spalte/Zeile auf dem LCD und sleep_ms()."
+]
+},
+{
+"id": "hash",
+"arten": [
+"TypeError"
+],
+"teile": [
+[
+"unhashable"
+],
+[
+"__hash__"
+]
+],
+"beispiel": "TypeError: unsupported type for __hash__: 'list'",
+"auch": [],
+"bedeutet": "Eine Liste [ ] (oder ein Dict) wird als Schlüssel im Dictionary oder als Eintrag in einem Set benutzt – das geht nicht.",
+"loesungen": [
+"Als Schlüssel einen Text, eine Zahl oder ein Tupel ( ) benutzen: daten[(1, 2)] statt daten[[1, 2]]."
+]
+},
+{
+"id": "puffer",
+"arten": [
+"TypeError"
+],
+"teile": [
+[
+"buffer protocol"
+],
+[
+"bytes-like object"
+],
+[
+"string argument without an encoding"
+],
+[
+"object with buffer"
+]
+],
+"beispiel": "TypeError: object with buffer protocol required",
+"auch": [
+"TypeError: string argument without an encoding"
+],
+"bedeutet": "Dieser Befehl (z. B. i2c.writeto, uart.write, Datei im Binärmodus) will Bytes, keine Zahl und keinen normalen Text.",
+"loesungen": [
+"Text in Bytes: \"Hallo\".encode() oder b\"Hallo\"",
+"Einzelne Zahl in Bytes: bytes([wert])"
+]
+},
+{
+"id": "rechnen",
+"arten": [
+"TypeError"
+],
+"teile": [
+[
+"__mul__"
+],
+[
+"__sub__"
+],
+[
+"__truediv__"
+],
+[
+"__floordiv__"
+],
+[
+"__mod__"
+],
+[
+"__pow__"
+],
+[
+"__add__"
+],
+[
+"__neg__"
+],
+[
+"__abs__"
+],
+[
+"__invert__"
+],
+[
+"unsupported operand"
+],
+[
+"can't multiply sequence"
+],
+[
+"bad operand type"
+]
+],
+"beispiel": "TypeError: unsupported types for __mul__: 'str', 'str'",
+"auch": [
+"TypeError: unsupported types for __sub__: 'list', 'list'"
+],
+"bedeutet": "Mit diesen zwei Werten kann man so nicht rechnen (z. B. Text * Text, Liste - Liste oder Rechnen mit einer Liste).",
+"loesungen": [
+"Mit print(type(a), type(b)) nachsehen, was die Variablen enthalten.",
+"Text in Zahl umwandeln: int(text) – Zahl in Text: str(zahl).",
+"Text darf man nur mit einer ganzen Zahl malnehmen: \"-\" * 20"
+]
+},
+{
+"id": "vergleich",
+"arten": [
+"TypeError"
+],
+"teile": [
+[
+"unsupported types for __"
+],
+[
+"not supported between"
+]
+],
+"beispiel": "TypeError: unsupported types for __lt__: 'str', 'int'",
+"auch": [
+"TypeError: '<' not supported between instances of 'str' and 'int'",
+"TypeError: unsupported types for __lt__: 'int', 'str'"
+],
+"bedeutet": "Zwei Werte kann man so nicht vergleichen (< > <= >=), z. B. Text und Zahl.",
+"loesungen": [
+"Mit print(type(a), type(b)) nachsehen, was die Variablen enthalten.",
+"Text in Zahl umwandeln: int(text) – Zahl in Text: str(zahl).",
+"Kommt ein Wert aus input() oder einer Datei, ist er ein Text: int(wert)."
+]
+},
+{
+"id": "umwandeln",
+"arten": [
+"TypeError"
+],
+"teile": [
+[
+"can't convert"
+],
+[
+"argument must be"
+],
+[
+"must be a string"
+],
+[
+"must be int"
+]
+],
+"beispiel": "TypeError: can't convert list to int",
+"auch": [],
+"bedeutet": "Ein Wert hat die falsche Art und kann nicht in die gewünschte Art umgewandelt werden (z. B. eine Liste in eine Zahl).",
+"loesungen": [
+"Mit print(type(wert), wert) nachsehen, was wirklich drin steht.",
+"Bei einer Liste einen Eintrag nehmen: int(liste[0])."
+]
+},
+{
+"id": "aufruf",
+"arten": [
+"TypeError"
+],
+"teile": [
+[
+"isn't callable"
+],
+[
+"is not callable"
+]
+],
+"beispiel": "TypeError: 'int' object isn't callable",
+"auch": [
+"TypeError: 'NoneType' object isn't callable",
+"TypeError: 'int' object is not callable"
+],
+"bedeutet": "Hinter etwas, das keine Funktion ist, stehen Klammern ().",
+"loesungen": [
+"Heißt eine Variable genauso wie eine Funktion (z. B. Zeit = 5 und Zeit())? Dann eins umbenennen.",
+"Bei menu.add(\"Text\", Funktion) die Funktion OHNE Klammern übergeben.",
+"Rechnen: 2*(3+4) statt 2(3+4)."
+]
+},
+{
+"id": "index_typ",
+"arten": [
+"TypeError"
+],
+"teile": [
+[
+"subscriptable"
+]
+],
+"beispiel": "TypeError: 'NoneType' object isn't subscriptable",
+"auch": [
+"TypeError: 'NoneType' object is not subscriptable",
+"TypeError: 'int' object isn't subscriptable",
+"TypeError: 'set' object isn't subscriptable"
+],
+"bedeutet": "Eckige Klammern [ ] bei etwas, das keine Liste/kein Text/kein Dict ist.",
+"loesungen": [
+"Ist es None? Dann hat eine Funktion nichts zurückgegeben (return fehlt).",
+"Mit print(variable) nachsehen, was drin steht."
+]
+},
+{
+"id": "iterierbar",
+"arten": [
+"TypeError"
+],
+"teile": [
+[
+"isn't iterable"
+],
+[
+"is not iterable"
+]
+],
+"beispiel": "TypeError: 'int' object isn't iterable",
+"auch": [
+"TypeError: 'int' object is not iterable",
+"TypeError: 'NoneType' object isn't iterable"
+],
+"bedeutet": "for … in … braucht eine Liste oder range(), keine einzelne Zahl.",
+"loesungen": [
+"Statt for i in 5: schreiben: for i in range(5):"
+]
+},
+{
+"id": "len",
+"arten": [
+"TypeError"
+],
+"teile": [
+[
+"has no len"
+]
+],
+"beispiel": "TypeError: object of type 'int' has no len()",
+"auch": [
+"TypeError: object of type 'NoneType' has no len()"
+],
+"bedeutet": "len() geht nur bei Text und Listen, nicht bei Zahlen.",
+"loesungen": [
+"Länge einer Zahl als Text: len(str(zahl))"
+]
+},
+{
+"id": "zuweisung",
+"arten": [
+"TypeError"
+],
+"teile": [
+[
+"support item assignment"
+]
+],
+"beispiel": "TypeError: 'str' object doesn't support item assignment",
+"auch": [
+"TypeError: 'str' object does not support item assignment",
+"TypeError: 'tuple' object doesn't support item assignment"
+],
+"bedeutet": "Einzelne Zeichen eines Textes (oder Einträge eines Tupels) kann man nicht ändern.",
+"loesungen": [
+"Einen neuen Text bauen: text = text[:3] + \"X\" + text[4:]",
+"Für änderbare Werte eine Liste [ ] statt eines Tupels ( ) benutzen."
+]
+},
+{
+"id": "attr_modul",
+"arten": [
+"AttributeError"
+],
+"teile": [
+[
+"'module' object has no attribute"
+],
+[
+"module '"
+]
+],
+"beispiel": "AttributeError: 'module' object has no attribute 'crdits'",
+"auch": [
+"AttributeError: module 'lcdlib' has no attribute 'crdits'",
+"AttributeError: 'module' object has no attribute 'sleep_mss'",
+"AttributeError: 'module' object has no attribute 'Pin'",
+"AttributeError: 'module' object has no attribute 'PWM'",
+"AttributeError: 'module' object has no attribute 'I2C'",
+"AttributeError: 'module' object has no attribute 'ADC'"
+],
+"bedeutet": "Den Befehl „crdits“ gibt es in der Bibliothek nicht.",
+"loesungen": [
+"Schreibweise prüfen (siehe docs/BEFEHLE.md).",
+"Neuer Befehl? Dann ist auf dem ESP32 noch die alte lcdlib – den Ordner lcdlib neu hochladen.",
+"Meintest du: credits ?"
+]
+},
+{
+"id": "attr_funktion",
+"arten": [
+"AttributeError"
+],
+"teile": [
+[
+"'function' object"
+],
+[
+"'bound_method' object"
+],
+[
+"'method' object"
+],
+[
+"'builtin_function_or_method' object"
+]
+],
+"beispiel": "AttributeError: 'function' object has no attribute 'value'",
+"auch": [],
+"bedeutet": "Vor dem Punkt steht eine Funktion, kein Ding mit Befehlen. Meist fehlen die Klammern () beim Aufruf.",
+"loesungen": [
+"Klammern ergänzen: messen().wert statt messen.wert",
+"Heißt eine Variable genauso wie eine Funktion? Dann eins umbenennen."
+]
+},
+{
+"id": "attr_none",
+"arten": [
+"AttributeError"
+],
+"teile": [
+[
+"nonetype"
+]
+],
+"beispiel": "AttributeError: 'NoneType' object has no attribute 'value'",
+"auch": [
+"AttributeError: 'NoneType' object has no attribute 'append'"
+],
+"bedeutet": "Vor dem Punkt steht etwas, das None ist (kein Wert).",
+"loesungen": [
+"Wurde die Variable wirklich angelegt (z. B. RK = Pin(14, Pin.IN))?",
+"Gibt die Funktion davor mit return etwas zurück?"
+]
+},
+{
+"id": "attr",
+"arten": [
+"AttributeError"
+],
+"teile": [
+[]
+],
+"beispiel": "AttributeError: 'Pin' object has no attribute 'valeu'",
+"auch": [
+"AttributeError: 'str' object has no attribute 'foo'",
+"AttributeError: 'list' object has no attribute 'add'",
+"AttributeError: 'int' object has no attribute 'value'",
+"AttributeError: 'A' object has no attribute 'b'",
+"AttributeError: 'int' object has no attribute 'x'"
+],
+"bedeutet": "Hinter dem Punkt steht ein Befehl, den dieses Ding nicht kennt: „valeu“.",
+"loesungen": [
+"Schreibweise prüfen, z. B. RK.value() statt RK.valeu().",
+"Mit print(type(variable)) nachsehen, was die Variable ist."
+]
+},
+{
+"id": "import_machine",
+"arten": [
+"ImportError",
+"ModuleNotFoundError"
+],
+"teile": [
+[
+"machine"
+]
+],
+"beispiel": "ImportError: no module named 'machine'",
+"auch": [
+"ModuleNotFoundError: No module named 'machine'"
+],
+"bedeutet": "Das Programm läuft am PC statt auf dem ESP32.",
+"loesungen": [
+"In Thonny unten rechts „MicroPython (ESP32)“ auswählen, dann STOP und ▶."
+]
+},
+{
+"id": "import_lcdlib",
+"arten": [
+"ImportError",
+"ModuleNotFoundError"
+],
+"teile": [
+[
+"lcdlib"
+]
+],
+"beispiel": "ImportError: no module named 'lcdlib'",
+"auch": [
+"ImportError: no module named 'lcdlib.sound'",
+"ModuleNotFoundError: No module named 'lcdlib'"
+],
+"bedeutet": "Die Bibliothek (oder ein Teil davon) ist nicht auf dem ESP32.",
+"loesungen": [
+"In Thonny links den Ordner lcdlib anklicken → Rechtsklick → „Hochladen nach /“ (ganzer Ordner, auch Unterordner).",
+"Unten bei „MicroPython device“ muss danach der Ordner lcdlib stehen."
+]
+},
+{
+"id": "import_name",
+"arten": [
+"ImportError"
+],
+"teile": [
+[
+"can't import name"
+],
+[
+"cannot import name"
+]
+],
+"beispiel": "ImportError: can't import name 'credits'",
+"auch": [
+"ImportError: cannot import name 'credits' from 'lcdlib'",
+"ImportError: can't import name gibtsnicht"
+],
+"bedeutet": "„t import name “ gibt es in diesem Modul nicht.",
+"loesungen": [
+"Schreibweise prüfen.",
+"Neuer Befehl? Dann ist auf dem ESP32 noch die alte lcdlib – neu hochladen."
+]
+},
+{
+"id": "import",
+"arten": [
+"ImportError",
+"ModuleNotFoundError"
+],
+"teile": [
+[]
+],
+"beispiel": "ImportError: no module named 'requests'",
+"auch": [
+"ImportError: no module named 'gibtsnicht'"
+],
+"bedeutet": "Das Modul „requests“ gibt es auf dem ESP32 nicht.",
+"loesungen": [
+"Schreibweise prüfen. Viele PC-Module (z. B. requests) gibt es in MicroPython nicht oder unter anderem Namen."
+]
+},
+{
+"id": "int_text",
+"arten": [
+"ValueError"
+],
+"teile": [
+[
+"invalid syntax for integer"
+],
+[
+"invalid literal for int"
+],
+[
+"could not convert string"
+],
+[
+"invalid syntax for number"
+]
+],
+"beispiel": "ValueError: invalid syntax for integer with base 10",
+"auch": [
+"ValueError: invalid literal for int() with base 10: 'abc'",
+"ValueError: invalid syntax for number"
+],
+"bedeutet": "int() oder float() bekommt einen Text, der keine Zahl ist (z. B. \"\" oder \"12a\").",
+"loesungen": [
+"Vorher prüfen: if text.isdigit(): zahl = int(text)",
+"Mit print(repr(text)) nachsehen, was genau im Text steht."
+]
+},
+{
+"id": "nicht_drin",
+"arten": [
+"ValueError"
+],
+"teile": [
+[
+"not in sequence"
+],
+[
+"not in list"
+],
+[
+"substring not found"
+],
+[
+"x not in"
+]
+],
+"beispiel": "ValueError: object not in sequence",
+"auch": [
+"ValueError: substring not found"
+],
+"bedeutet": "liste.remove(x), liste.index(x) oder text.index(x) suchen etwas, das gar nicht drin ist.",
+"loesungen": [
+"Vorher prüfen: if x in liste: liste.remove(x)",
+"Bei Text: text.find(x) gibt -1 zurück statt abzustürzen."
+]
+},
+{
+"id": "leer",
+"arten": [
+"ValueError"
+],
+"teile": [
+[
+"empty sequence"
+],
+[
+"argument is empty"
+],
+[
+"iterable argument is empty"
+]
+],
+"beispiel": "ValueError: arg is an empty sequence",
+"auch": [],
+"bedeutet": "max(), min() oder ähnliches bekommt eine LEERE Liste.",
+"loesungen": [
+"Vorher prüfen: if zeiten: beste = min(zeiten)",
+"Oder mit Standardwert: min(zeiten, default=0) (geht nicht in MicroPython – dort mit if prüfen)."
+]
+},
+{
+"id": "lib_deutsch",
+"arten": [
+"ValueError",
+"TypeError",
+"IndexError"
+],
+"teile": [
+[
+" muss "
+],
+[
+"unbekannt"
+],
+[
+"fehlt"
+],
+[
+"nur "
+],
+[
+"keine "
+],
+[
+"ä"
+],
+[
+"ö"
+],
+[
+"ü"
+]
+],
+"beispiel": "ValueError: Tempo muss eine Zahl sein, z. B. 120",
+"auch": [],
+"bedeutet": "Die Meldung kommt von lcdlib und sagt schon auf Deutsch, was falsch ist.",
+"loesungen": [
+"Den Text der Meldung lesen und den Wert in der genannten Zeile anpassen.",
+"Erlaubte Werte stehen in docs/BEFEHLE.md beim Befehl."
+]
+},
+{
+"id": "pwm_freq",
+"arten": [
+"ValueError"
+],
+"teile": [
+[
+"freq"
+]
+],
+"beispiel": "ValueError: frequency must be from 1Hz to 40MHz",
+"auch": [],
+"bedeutet": "Die Frequenz (Tonhöhe bzw. PWM-Takt) ist zu klein, zu groß oder 0.",
+"loesungen": [
+"Für Töne 20–20000 Hz benutzen, z. B. 440. Kein Ton: Lautstärke 0 oder noTone() statt Frequenz 0.",
+"Kommt die Zahl aus einer Rechnung? Mit print() prüfen."
+]
+},
+{
+"id": "bus_weg",
+"arten": [
+"ValueError"
+],
+"teile": [
+[
+"doesn't exist"
+],
+[
+"does not exist"
+],
+[
+"invalid id"
+],
+[
+"bad id"
+]
+],
+"beispiel": "ValueError: I2C(3) doesn't exist",
+"auch": [],
+"bedeutet": "Diese Bus-Nummer (I2C, UART, Timer …) gibt es auf dem ESP32 nicht.",
+"loesungen": [
+"ESP32: I2C(0) oder I2C(1), UART(1) oder UART(2), Timer(0) bis Timer(3)."
+]
+},
+{
+"id": "pin",
+"arten": [
+"ValueError"
+],
+"teile": [
+[
+"pin"
+]
+],
+"beispiel": "ValueError: invalid pin",
+"auch": [],
+"bedeutet": "Diese GPIO-Nummer gibt es nicht oder sie ist nicht erlaubt.",
+"loesungen": [
+"ESP32: GPIO 0–39 benutzen, NICHT 6–11 (Flash).",
+"GPIO 34–39 können nur lesen (keine LED, kein Ton, kein Pull-up)."
+]
+},
+{
+"id": "entpacken",
+"arten": [
+"ValueError"
+],
+"teile": [
+[
+"unpack"
+],
+[
+"need more than"
+]
+],
+"beispiel": "ValueError: too many values to unpack",
+"auch": [
+"ValueError: too many values to unpack (expected 2)",
+"ValueError: need more than 2 values to unpack"
+],
+"bedeutet": "Links vom = stehen mehr oder weniger Variablen, als rechts Werte kommen.",
+"loesungen": [
+"Anzahl angleichen, z. B. a, b = 1, 2"
+]
+},
+{
+"id": "bereich",
+"arten": [
+"ValueError"
+],
+"teile": [
+[
+"must be from"
+],
+[
+"must be between"
+],
+[
+"out of range"
+],
+[
+"not in range"
+],
+[
+"must be >="
+],
+[
+"must be <="
+],
+[
+"zero step"
+],
+[
+"must not be zero"
+],
+[
+"must be in range"
+],
+[
+"too big"
+],
+[
+"too large"
+],
+[
+"negative"
+]
+],
+"beispiel": "ValueError: chr() arg not in range(0x110000)",
+"auch": [
+"ValueError: zero step",
+"ValueError: int() arg 2 must be >= 2 and <= 36"
+],
+"bedeutet": "Ein Wert liegt außerhalb des erlaubten Bereichs (zu groß, zu klein, negativ oder 0).",
+"loesungen": [
+"Den Wert in der genannten Zeile mit print() ausgeben.",
+"Erlaubte Werte stehen meist in der Meldung (from … to …)."
+]
+},
+{
+"id": "mathe",
+"arten": [
+"ValueError"
+],
+"teile": [
+[
+"math domain"
+]
+],
+"beispiel": "ValueError: math domain error",
+"auch": [],
+"bedeutet": "Eine Rechnung ist mathematisch nicht erlaubt (z. B. Wurzel aus einer negativen Zahl).",
+"loesungen": [
+"Werte vor der Rechnung mit print() prüfen."
+]
+},
+{
+"id": "null",
+"arten": [
+"ZeroDivisionError"
+],
+"teile": [
+[]
+],
+"beispiel": "ZeroDivisionError: divide by zero",
+"auch": [
+"ZeroDivisionError: integer division or modulo by zero",
+"ZeroDivisionError: division by zero"
+],
+"bedeutet": "Es wird durch 0 geteilt (z. B. Summe // Versuche mit Versuche = 0).",
+"loesungen": [
+"Vorher prüfen: if Versuche == 0: ergebnis = 0  else: ergebnis = summe // Versuche"
+]
+},
+{
+"id": "index",
+"arten": [
+"IndexError"
+],
+"teile": [
+[]
+],
+"beispiel": "IndexError: list index out of range",
+"auch": [
+"IndexError: string index out of range",
+"IndexError: pop from empty list",
+"IndexError",
+"IndexError: tuple index out of range"
+],
+"bedeutet": "Die Liste (oder der Text) hat weniger Einträge als die Nummer in [ ].",
+"loesungen": [
+"Zählen beginnt bei 0: das erste Element ist liste[0], das letzte liste[-1].",
+"Vorher prüfen: if i < len(liste):",
+"Bei text.format(…): so viele Werte angeben, wie Platzhalter (geschweifte Klammern) im Text stehen."
+]
+},
+{
+"id": "key",
+"arten": [
+"KeyError"
+],
+"teile": [
+[]
+],
+"beispiel": "KeyError: 'Signal'",
+"auch": [
+"KeyError: x",
+"KeyError: b",
+"KeyError: 1",
+"KeyError: a",
+"KeyError: undefiniert"
+],
+"bedeutet": "Im Dictionary (z. B. aus einer JSON-Datei) gibt es den Eintrag Signal nicht.",
+"loesungen": [
+"Mit Standardwert lesen: daten.get(\"Signal\", 1)",
+"Schreibweise des Namens prüfen.",
+"Steht der Name in geschweiften Klammern in einem Text mit .format()? Dann .format(name=wert) schreiben – oder bei einem OLED-Emoji die Klammern doppelt schreiben (siehe docs/OLED.md)."
+]
+},
+{
+"id": "datei",
+"arten": [
+"OSError"
+],
+"teile": [
+[
+"enoent"
+],
+[
+"errno 2]"
+],
+[
+"no such file"
+]
+],
+"beispiel": "OSError: [Errno 2] ENOENT",
+"auch": [
+"OSError: [Errno 2] No such file or directory"
+],
+"bedeutet": "Die Datei oder der Ordner existiert nicht.",
+"loesungen": [
+"Dateiname und Ordner prüfen (Groß-/Kleinschreibung).",
+"Beim ersten Start gibt es die Datei noch nicht: mit try/except OSError abfangen (siehe speichern/laden)."
+]
+},
+{
+"id": "i2c_weg",
+"arten": [
+"OSError"
+],
+"teile": [
+[
+"enodev"
+],
+[
+"errno 19]"
+]
+],
+"beispiel": "OSError: [Errno 19] ENODEV",
+"auch": [],
+"bedeutet": "Ein I²C-Gerät (LCD, Uhr) antwortet nicht.",
+"loesungen": [
+"Kabel prüfen: SDA → GPIO 21, SCL → GPIO 22, GND, VCC (Wackelkontakt?).",
+"lcdlib.scan_i2c() zeigt, welche Geräte gefunden werden."
+]
+},
+{
+"id": "timeout",
+"arten": [
+"OSError"
+],
+"teile": [
+[
+"etimedout"
+],
+[
+"errno 116]"
+],
+[
+"errno 110]"
+],
+[
+"timed out"
+]
+],
+"beispiel": "OSError: [Errno 116] ETIMEDOUT",
+"auch": [
+"OSError: [Errno 110] ETIMEDOUT",
+"OSError: 116"
+],
+"bedeutet": "Zeitüberschreitung: ein Gerät (I²C) oder der PC (WLAN) antwortet nicht.",
+"loesungen": [
+"I²C: Kabel prüfen, Kabel kürzer machen, lcdlib.init(..., i2c_retries=5).",
+"WLAN: Ist der PC-Empfänger gestartet? Stimmt die IP-Adresse?"
+]
+},
+{
+"id": "eio",
+"arten": [
+"OSError"
+],
+"teile": [
+[
+"eio"
+],
+[
+"errno 5]"
+]
+],
+"beispiel": "OSError: [Errno 5] EIO",
+"auch": [],
+"bedeutet": "Übertragungsfehler auf dem I²C-Bus (meist Wackelkontakt).",
+"loesungen": [
+"Kabel fest stecken, Steckbrett-Kontakte prüfen.",
+"lcdlib.init(..., i2c_retries=5) versucht es mehrmals."
+]
+},
+{
+"id": "voll",
+"arten": [
+"OSError"
+],
+"teile": [
+[
+"enospc"
+],
+[
+"errno 28]"
+]
+],
+"beispiel": "OSError: [Errno 28] ENOSPC",
+"auch": [
+"OSError: 28"
+],
+"bedeutet": "Der Speicher (Flash oder SD-Karte) ist voll.",
+"loesungen": [
+"Alte Dateien löschen (Thonny: Rechtsklick → Löschen)."
+]
+},
+{
+"id": "wlan_ram",
+"arten": [
+"OSError",
+"RuntimeError"
+],
+"teile": [
+[
+"wifi",
+"memory"
+],
+[
+"enomem"
+],
+[
+"errno 12]"
+]
+],
+"beispiel": "OSError: WiFi Out of Memory",
+"auch": [
+"OSError: [Errno 12] ENOMEM"
+],
+"bedeutet": "Zu wenig RAM (oft beim Starten von WLAN).",
+"loesungen": [
+"WLAN ganz am Anfang des Programms starten (bevor viel geladen ist).",
+"Nicht benutzte imports entfernen, vorher import gc und gc.collect()."
+]
+},
+{
+"id": "netz",
+"arten": [
+"OSError"
+],
+"teile": [
+[
+"econnrefused"
+],
+[
+"errno 111]"
+],
+[
+"ehostunreach"
+],
+[
+"errno 113]"
+],
+[
+"errno 118]"
+],
+[
+"econnreset"
+],
+[
+"errno 104]"
+],
+[
+"connection"
+]
+],
+"beispiel": "OSError: [Errno 113] EHOSTUNREACH",
+"auch": [
+"OSError: [Errno 104] ECONNRESET",
+"OSError: [Errno 111] ECONNREFUSED",
+"OSError: 118"
+],
+"bedeutet": "Die Verbindung zum PC (WLAN) klappt nicht.",
+"loesungen": [
+"Ist der Empfänger am PC gestartet? Gleiche IP-Adresse und gleicher Port?",
+"Sind ESP32 und PC im selben WLAN? Firewall am PC erlauben."
+]
+},
+{
+"id": "dns",
+"arten": [
+"OSError"
+],
+"teile": [
+[
+"errno -202]"
+],
+[
+"errno -2]"
+],
+[
+"getaddrinfo"
+],
+[
+"name or service"
+],
+[
+"name resolution"
+]
+],
+"beispiel": "OSError: -202",
+"auch": [],
+"bedeutet": "Der Name eines Servers/PCs kann nicht gefunden werden – meist ist das WLAN nicht (mehr) verbunden.",
+"loesungen": [
+"Erst prüfen: wlan.isconnected() muss True sein.",
+"Statt eines Namens die IP-Adresse des PCs benutzen (z. B. \"192.168.1.20\")."
+]
+},
+{
+"id": "nicht_verbunden",
+"arten": [
+"OSError"
+],
+"teile": [
+[
+"enotconn"
+],
+[
+"errno 128]"
+],
+[
+"errno 107]"
+],
+[
+"ebadf"
+],
+[
+"errno 9]"
+],
+[
+"econnaborted"
+],
+[
+"einprogress"
+],
+[
+"errno 119]"
+],
+[
+"ealready"
+]
+],
+"beispiel": "OSError: [Errno 128] ENOTCONN",
+"auch": [],
+"bedeutet": "Die WLAN-Verbindung (Socket) ist nicht offen oder wurde schon geschlossen.",
+"loesungen": [
+"Erst verbinden (s.connect(...)), dann senden – und nach close() nicht mehr benutzen.",
+"Bei lcdlib.transfer: Empfänger am PC starten, dann neu verbinden."
+]
+},
+{
+"id": "besetzt",
+"arten": [
+"OSError"
+],
+"teile": [
+[
+"eaddrinuse"
+],
+[
+"errno 112]"
+],
+[
+"errno 98]"
+],
+[
+"ebusy"
+],
+[
+"errno 16]"
+],
+[
+"eagain"
+],
+[
+"errno 11]"
+]
+],
+"beispiel": "OSError: [Errno 112] EADDRINUSE",
+"auch": [],
+"bedeutet": "Das Gerät oder der Anschluss ist gerade belegt (z. B. Port noch offen, SD-Karte schon eingebunden).",
+"loesungen": [
+"ESP32 einmal neu starten (STOP bzw. Strg+D), dann das Programm wieder starten.",
+"SD-Karte nur einmal einbinden (lcdlib.sd … nicht zweimal starten)."
+]
+},
+{
+"id": "zugriff",
+"arten": [
+"OSError"
+],
+"teile": [
+[
+"eacces"
+],
+[
+"errno 13]"
+],
+[
+"eperm"
+],
+[
+"errno 1]"
+],
+[
+"erofs"
+],
+[
+"errno 30]"
+]
+],
+"beispiel": "OSError: [Errno 13] EACCES",
+"auch": [],
+"bedeutet": "Zugriff verweigert: die Datei/der Ordner darf so nicht geöffnet oder geändert werden.",
+"loesungen": [
+"Ist die Datei gerade noch woanders offen? Erst f.close().",
+"Ordner kann man nicht wie eine Datei öffnen; Dateinamen prüfen."
+]
+},
+{
+"id": "existiert",
+"arten": [
+"OSError"
+],
+"teile": [
+[
+"eexist"
+],
+[
+"errno 17]"
+]
+],
+"beispiel": "OSError: [Errno 17] EEXIST",
+"auch": [],
+"bedeutet": "Die Datei oder der Ordner gibt es schon (z. B. os.mkdir zweimal).",
+"loesungen": [
+"Vorher prüfen, ob es den Namen gibt – oder mit try/except OSError abfangen."
+]
+},
+{
+"id": "ordner",
+"arten": [
+"OSError"
+],
+"teile": [
+[
+"eisdir"
+],
+[
+"errno 21]"
+],
+[
+"enotdir"
+],
+[
+"errno 20]"
+],
+[
+"enotempty"
+],
+[
+"errno 39]"
+],
+[
+"errno 90]"
+]
+],
+"beispiel": "OSError: [Errno 21] EISDIR",
+"auch": [],
+"bedeutet": "Ordner und Datei verwechselt (Ordner wie Datei geöffnet, Datei wie Ordner benutzt, oder Ordner zum Löschen nicht leer).",
+"loesungen": [
+"Pfad prüfen: \"/sd/daten.csv\" ist eine Datei, \"/sd\" ein Ordner.",
+"Ordner erst leeren, dann os.rmdir()."
+]
+},
+{
+"id": "ungueltig",
+"arten": [
+"OSError"
+],
+"teile": [
+[
+"einval"
+],
+[
+"errno 22]"
+]
+],
+"beispiel": "OSError: [Errno 22] EINVAL",
+"auch": [],
+"bedeutet": "Ein Wert für die Hardware ist ungültig (z. B. falsche Pins für I²C/SD, falsche Einstellung beim WLAN oder Dateimodus).",
+"loesungen": [
+"Pins und Werte in der genannten Zeile mit docs/HARDWARE.md vergleichen.",
+"Dateimodus: \"r\", \"w\" oder \"a\" (bzw. \"rb\", \"wb\")."
+]
+},
+{
+"id": "sd_karte",
+"arten": [
+"OSError"
+],
+"teile": [
+[
+"sd card"
+],
+[
+"no sd"
+],
+[
+"card"
+]
+],
+"beispiel": "OSError: no SD card",
+"auch": [],
+"bedeutet": "Die SD-Karte antwortet nicht.",
+"loesungen": [
+"Karte richtig einstecken, FAT32 formatieren, Kabel und Pins prüfen.",
+"Siehe docs/HARDWARE.md (SD-Karte)."
+]
+},
+{
+"id": "wlan",
+"arten": [
+"OSError",
+"RuntimeError"
+],
+"teile": [
+[
+"wifi"
+],
+[
+"wlan"
+]
+],
+"beispiel": "OSError: Wifi Internal Error",
+"auch": [],
+"bedeutet": "Das WLAN des ESP32 meldet ein Problem.",
+"loesungen": [
+"ESP32 neu starten (Strg+D) und WLAN ganz am Anfang des Programms starten.",
+"WLAN-Name und Passwort prüfen; nur 2,4-GHz-WLAN geht."
+]
+},
+{
+"id": "ssl",
+"arten": [
+"OSError"
+],
+"teile": [
+[
+"mbedtls"
+],
+[
+"ssl"
+],
+[
+"tls"
+]
+],
+"beispiel": "OSError: (-29312, 'MBEDTLS_ERR_SSL_CONN_EOF')",
+"auch": [],
+"bedeutet": "Die verschlüsselte Verbindung (https) ist abgebrochen.",
+"loesungen": [
+"WLAN prüfen und es noch einmal versuchen; Uhrzeit des ESP32 stellen (ntptime) hilft manchmal.",
+"Für lcdlib.transfer im eigenen WLAN wird kein https gebraucht."
+]
+},
+{
+"id": "os_sonst",
+"arten": [
+"OSError"
+],
+"teile": [
+[]
+],
+"beispiel": "OSError: [Errno 95] EOPNOTSUPP",
+"auch": [],
+"bedeutet": "Ein Problem mit Hardware, Datei oder WLAN (die Nummer sagt, welches).",
+"loesungen": [
+"Kabel und Stromversorgung prüfen; ESP32 einmal neu starten.",
+"Die genaue Meldung in den KI-Support einfügen."
+]
+},
+{
+"id": "ram",
+"arten": [
+"MemoryError"
+],
+"teile": [
+[]
+],
+"beispiel": "MemoryError: memory allocation failed, allocating 472 bytes",
+"auch": [
+"MemoryError"
+],
+"bedeutet": "Der Arbeitsspeicher (RAM) des ESP32 ist voll.",
+"loesungen": [
+"Nicht benutzte imports entfernen (z. B. WLAN, SD-Karte).",
+"Ganz oben: import gc und gc.collect() – mit print(gc.mem_free()) messen.",
+"Große Listen kleiner machen oder in Dateien speichern."
+]
+},
+{
+"id": "rekursion",
+"arten": [
+"RuntimeError",
+"RecursionError"
+],
+"teile": [
+[
+"recursion"
+]
+],
+"beispiel": "RuntimeError: maximum recursion depth exceeded",
+"auch": [
+"RecursionError: maximum recursion depth exceeded",
+"***ERROR*** A stack overflow in task mp_task has been detected."
+],
+"bedeutet": "Eine Funktion ruft sich immer wieder selbst (oder Hauptmenü()) auf, bis der Speicher voll ist.",
+"loesungen": [
+"Zurück zum Menü mit return – NICHT Hauptmenü() aufrufen.",
+"Wiederholen mit while True: … statt die eigene Funktion erneut aufzurufen.",
+"Im Traceback steht dieselbe Funktion oft viele Male hintereinander – dort suchen."
+]
+},
+{
+"id": "stopp",
+"arten": [
+"KeyboardInterrupt"
+],
+"teile": [
+[]
+],
+"beispiel": "KeyboardInterrupt",
+"auch": [],
+"bedeutet": "Das Programm wurde mit STOP (oder Strg+C) beendet – das ist kein Fehler.",
+"loesungen": [
+"Nichts zu tun. Zum Neustarten ▶ drücken."
+]
+},
+{
+"id": "einrueckung",
+"arten": [
+"IndentationError"
+],
+"teile": [
+[]
+],
+"beispiel": "IndentationError: unexpected indent",
+"auch": [
+"IndentationError: unindent doesn't match any outer indent level",
+"IndentationError: expected an indented block"
+],
+"bedeutet": "Die Einrückung (Leerzeichen am Zeilenanfang) stimmt nicht.",
+"loesungen": [
+"Pro Ebene genau 4 Leerzeichen; alles unter def/if/while/for eine Ebene tiefer.",
+"Keine Tabs mit Leerzeichen mischen.",
+"In Thonny: Zeilen markieren, Tab = weiter rein, Umschalt+Tab = raus."
+]
+},
+{
+"id": "break",
+"arten": [
+"SyntaxError"
+],
+"teile": [
+[
+"outside loop"
+]
+],
+"beispiel": "SyntaxError: 'break'/'continue' outside loop",
+"auch": [
+"SyntaxError: 'continue' not properly in loop"
+],
+"bedeutet": "break oder continue steht nicht in einer while- oder for-Schleife.",
+"loesungen": [
+"Fehlt die Zeile while True: darüber?",
+"Sind die Zeilen darunter weiter eingerückt als while?",
+"Aus einer Funktion geht man mit return, nicht mit break."
+]
+},
+{
+"id": "return",
+"arten": [
+"SyntaxError"
+],
+"teile": [
+[
+"outside function"
+]
+],
+"beispiel": "SyntaxError: 'return' outside function",
+"auch": [],
+"bedeutet": "return steht nicht in einer Funktion (nicht eingerückt unter def).",
+"loesungen": [
+"Einrückung prüfen: return muss unter def … eingerückt sein."
+]
+},
+{
+"id": "einrueckung_syntax",
+"arten": [
+"SyntaxError"
+],
+"teile": [
+[
+"indent"
+]
+],
+"beispiel": "SyntaxError: unindent doesn't match any outer indent level",
+"auch": [],
+"bedeutet": "Die Einrückung (Leerzeichen am Zeilenanfang) passt zu keiner Ebene darüber.",
+"loesungen": [
+"Pro Ebene genau 4 Leerzeichen; die Zeile genauso weit einrücken wie die Zeilen derselben Ebene.",
+"Keine Tabs mit Leerzeichen mischen (Thonny: Bearbeiten → Alles auswählen, dann Tab/Umschalt+Tab)."
+]
+},
+{
+"id": "zuweisung_syntax",
+"arten": [
+"SyntaxError"
+],
+"teile": [
+[
+"can't assign to"
+],
+[
+"cannot assign to"
+],
+[
+"maybe you meant '=='"
+]
+],
+"beispiel": "SyntaxError: can't assign to expression",
+"auch": [],
+"bedeutet": "Links vom = steht etwas, dem man nichts zuweisen kann – oft steht = statt == in einem if.",
+"loesungen": [
+"Vergleichen mit ==: if wert == 1:",
+"Zuweisen: der Variablenname steht LINKS: zeit = 5 (nicht 5 = zeit)."
+]
+},
+{
+"id": "parameter",
+"arten": [
+"SyntaxError"
+],
+"teile": [
+[
+"non-default argument"
+],
+[
+"without a default follows"
+],
+[
+"positional arg after keyword"
+],
+[
+"positional argument follows keyword"
+]
+],
+"beispiel": "SyntaxError: positional arg after keyword arg",
+"auch": [
+"SyntaxError: non-default argument follows default argument"
+],
+"bedeutet": "Die Reihenfolge der Werte in den Klammern stimmt nicht: Werte mit name=… müssen hinten stehen.",
+"loesungen": [
+"Aufruf: f(1, 2, seconds=3) statt f(seconds=3, 1, 2)",
+"def: def f(a, b=5): statt def f(a=5, b):"
+]
+},
+{
+"id": "global",
+"arten": [
+"SyntaxError"
+],
+"teile": [
+[
+"global"
+]
+],
+"beispiel": "SyntaxError: identifier redefined as global",
+"auch": [],
+"bedeutet": "global steht zu spät in der Funktion.",
+"loesungen": [
+"global … muss die ERSTE Zeile direkt unter def sein."
+]
+},
+{
+"id": "syntax",
+"arten": [
+"SyntaxError"
+],
+"teile": [
+[]
+],
+"beispiel": "SyntaxError: invalid syntax",
+"auch": [
+"SyntaxError: can't assign to expression",
+"SyntaxError: can't declare nonlocal in outer code"
+],
+"bedeutet": "Python versteht die Zeile nicht – meist ein kleiner Tippfehler. Oft ist der Fehler in der Zeile DAVOR.",
+"loesungen": [
+"Doppelpunkt am Ende von if/elif/else/def/while/for vergessen?",
+"Klammer ( oder Anführungszeichen \" nicht geschlossen (auch eine Zeile davor)?",
+"Im if == statt = schreiben; and/or statt &&/||.",
+"Doppelt eingefügter Code (z. B. zwei def-Zeilen übereinander)?"
+]
+},
+{
+"id": "zu_gross",
+"arten": [
+"OverflowError"
+],
+"teile": [
+[]
+],
+"beispiel": "OverflowError: overflow converting long int to machine word",
+"auch": [
+"OverflowError: buffer too small"
+],
+"bedeutet": "Eine Zahl ist zu groß für diesen Befehl.",
+"loesungen": [
+"Kleinere Zahl benutzen (z. B. als „sehr groß“-Startwert 999999)."
+]
+},
+{
+"id": "unicode",
+"arten": [
+"UnicodeError",
+"UnicodeDecodeError",
+"UnicodeEncodeError",
+"LookupError"
+],
+"teile": [
+[]
+],
+"beispiel": "UnicodeError",
+"auch": [],
+"bedeutet": "Ein Sonderzeichen kann nicht gelesen oder geschrieben werden.",
+"loesungen": [
+"Datei als UTF-8 speichern; Umlaute im Dateinamen vermeiden.",
+"Bytes in Text: daten.decode() (ohne Angabe = UTF-8)."
+]
+},
+{
+"id": "assert",
+"arten": [
+"AssertionError"
+],
+"teile": [
+[]
+],
+"beispiel": "AssertionError: Wert falsch",
+"auch": [
+"AssertionError"
+],
+"bedeutet": "Eine Prüfung mit assert ist falsch ausgegangen – das Programm hält absichtlich an.",
+"loesungen": [
+"Die Bedingung hinter assert in der genannten Zeile ansehen: welcher Wert stimmt nicht? Mit print() ausgeben."
+]
+},
+{
+"id": "nicht_da",
+"arten": [
+"NotImplementedError"
+],
+"teile": [
+[]
+],
+"beispiel": "NotImplementedError",
+"auch": [],
+"bedeutet": "Diese Funktion gibt es auf diesem Gerät (oder in MicroPython) nicht.",
+"loesungen": [
+"In docs/HARDWARE.md nachsehen, was der ESP32 kann; anderen Befehl nehmen."
+]
+},
+{
+"id": "iterator_leer",
+"arten": [
+"StopIteration",
+"StopAsyncIteration",
+"GeneratorExit"
+],
+"teile": [
+[]
+],
+"beispiel": "StopIteration",
+"auch": [],
+"bedeutet": "next() wurde aufgerufen, obwohl keine Werte mehr da sind.",
+"loesungen": [
+"Statt next() eine for-Schleife benutzen: for x in werte:",
+"In einem Generator (yield) nicht raise StopIteration schreiben, sondern return."
+]
+},
+{
+"id": "ende",
+"arten": [
+"SystemExit"
+],
+"teile": [
+[]
+],
+"beispiel": "SystemExit",
+"auch": [],
+"bedeutet": "sys.exit() wurde aufgerufen – das Programm hat sich absichtlich beendet.",
+"loesungen": [
+"Kein Fehler. Soll es weiterlaufen, sys.exit() entfernen."
+]
+},
+{
+"id": "eingabe_ende",
+"arten": [
+"EOFError"
+],
+"teile": [
+[]
+],
+"beispiel": "EOFError",
+"auch": [],
+"bedeutet": "input() wartet auf eine Eingabe, aber es kommt keine mehr (z. B. ohne Thonny am Strom oder Kommandozeile geschlossen).",
+"loesungen": [
+"Ohne PC: statt input() Taster oder lcdlib-Tastatur benutzen."
+]
+},
+{
+"id": "zu_lange",
+"arten": [
+"TimeoutError",
+"CancelledError"
+],
+"teile": [
+[]
+],
+"beispiel": "TimeoutError",
+"auch": [],
+"bedeutet": "Eine Aufgabe (asyncio) hat zu lange gedauert oder wurde abgebrochen.",
+"loesungen": [
+"Zeit bei wait_for(…, timeout) größer machen oder prüfen, warum die Aufgabe hängt."
+]
+},
+{
+"id": "rechenfehler",
+"arten": [
+"ArithmeticError"
+],
+"teile": [
+[]
+],
+"beispiel": "ArithmeticError",
+"auch": [],
+"bedeutet": "Eine Rechnung ging nicht (zu groß, durch 0 …).",
+"loesungen": [
+"Werte vor der Rechnung mit print() prüfen."
+]
+},
+{
+"id": "viper",
+"arten": [
+"ViperTypeError"
+],
+"teile": [
+[]
+],
+"beispiel": "ViperTypeError",
+"auch": [],
+"bedeutet": "In einer @micropython.viper-Funktion passt eine Variablenart nicht.",
+"loesungen": [
+"@micropython.viper entfernen oder Variablen mit int(...) festlegen."
+]
+},
+{
+"id": "typ_sonst",
+"arten": [
+"TypeError"
+],
+"teile": [
+[]
+],
+"beispiel": "TypeError: function takes no arguments",
+"auch": [],
+"bedeutet": "Ein Wert hat die falsche Art (Zahl, Text, Liste, None …) für diesen Befehl – oder es sind zu viele/zu wenige Werte in den Klammern.",
+"loesungen": [
+"Mit print(type(wert), wert) nachsehen, was die Werte in der Zeile sind.",
+"In docs/BEFEHLE.md nachsehen, welche Werte der Befehl braucht."
+]
+},
+{
+"id": "wert_sonst",
+"arten": [
+"ValueError"
+],
+"teile": [
+[]
+],
+"beispiel": "ValueError: invalid format",
+"auch": [
+"ValueError: eigene Meldung"
+],
+"bedeutet": "Der Wert hat die richtige Art (z. B. Text oder Zahl), aber einen Inhalt, den der Befehl nicht annimmt.",
+"loesungen": [
+"Den Wert in der genannten Zeile mit print(repr(wert)) ausgeben.",
+"In docs/BEFEHLE.md nachsehen, welche Werte erlaubt sind."
+]
+},
+{
+"id": "laufzeit_sonst",
+"arten": [
+"RuntimeError"
+],
+"teile": [
+[]
+],
+"beispiel": "RuntimeError: irgendwas",
+"auch": [],
+"bedeutet": "Beim Ausführen ist etwas schiefgegangen, das Python nicht genauer einordnet. Der Text nach dem Doppelpunkt sagt, was los ist.",
+"loesungen": [
+"Im Traceback die genannte Zeile ansehen; den Text der Meldung lesen.",
+"Hardware (WLAN, I²C, SD) beteiligt? ESP32 einmal neu starten (Strg+D)."
+]
+},
+{
+"id": "eigene",
+"arten": [
+"Exception",
+"BaseException",
+"error"
+],
+"teile": [
+[]
+],
+"beispiel": "Exception: eigene Meldung",
+"auch": [],
+"bedeutet": "Ein Programmteil hat diesen Fehler absichtlich ausgelöst (raise). Der Text nach dem Doppelpunkt sagt, was los ist.",
+"loesungen": [
+"Im Traceback die Zeile mit raise suchen – davor steht, warum.",
+"Steht die Zeile in einer Bibliothek, liegt es meist an deinem Aufruf (Werte prüfen)."
+]
+}
+],
+"meldungen": [
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"add_lcd(): sda und scl beide angeben (oder beide weglassen)."
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"Adresse … nicht gefunden.",
+"Gefunden: …",
+"Tipp: lcdlib.scan_i2c()"
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"Adresse … nicht gefunden.",
+"Keine I2C-Geräte am Bus (SDA=…, SCL=…). Verkabelung prüfen."
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"Adresse … wird schon von einem LCD benutzt.",
+"Zwei LCDs am selben Bus brauchen verschiedene Adressen",
+"(Lötbrücken A0-A2 am Adapter)."
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"Ein eigenes Zeichen braucht genau 8 Zeilen (nicht …)."
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"Fehlermodus muss \"print\" oder \"raise\" sein."
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"I2C konnte nicht gestartet werden (SDA=…, SCL=…): …",
+"Pins prüfen – Standard: sda=21, scl=22."
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"Kein LCD gefunden. Gefundene Geräte: …",
+"Verkabelung (SDA/SCL/VCC/GND) prüfen."
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"Kein weiteres LCD gefunden (SDA=…, SCL=…).",
+"Schon benutzt: …",
+"Tipp: lcdlib.scan_i2c()"
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"Keine Antwort vom LCD an Adresse 0x….",
+"Verkabelung (SDA/SCL/VCC/GND) prüfen."
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"LCD ist noch nicht gestartet.",
+"Zuerst lcdlib.init(...) aufrufen."
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"Modul 'machine' fehlt. Läuft das Programm auf dem ESP32?"
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"overflow muss \"cut\", \"wrap\" oder \"error\" sein."
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"pin_map muss jedem Signal ein anderes Bit 0..7 zuordnen."
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"Position muss aus ganzen Zahlen bestehen (x=…, y=…).",
+"Beispiel: lcdlib.print_at(0, 1, \"Text\")"
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"Position X=… liegt außerhalb des Displays (0..…)."
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"Position Y=… liegt außerhalb des Displays (0..…)."
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"print_number erwartet eine Zahl, nicht '…'.",
+"Text mit print_at(...) ausgeben."
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"ROM muss 'A00' oder 'A02' sein."
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"Speicherplatz … ungültig. Erlaubt sind 0..7."
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"Text '…' ist zu lang (… Zeichen, Platz: …).",
+"Kürzer schreiben oder lcdlib.print_wrap(...) benutzen."
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"Text hat mehr Zeilen, als das Display hat (…).",
+"Weniger \\n benutzen oder auf mehrere Seiten verteilen."
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"text_direction muss LEFT_TO_RIGHT oder RIGHT_TO_LEFT sein."
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"Unbekannte Einstellung '…'.",
+"Erlaubt: …"
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"Unbekannte pin_map '…'. Erlaubt: … oder ein dict."
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"Unbekannter Zeichensatz '…'. Erlaubt: …"
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"Unbekanntes Zeichen '…'.",
+"lcdlib.glyph_names() zeigt alle eingebauten."
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"Ungültige Displaygröße …x….",
+"Unterstützt: 16x2 und 20x4 (außerdem 16x4, 20x2, 8x2, 16x1, 40x2)."
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"Ungültige I2C-Adresse ….",
+"Meist 0x27 oder 0x3F – lcdlib.scan_i2c() zeigt sie."
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"use(): Dieses LCD ist nicht angemeldet.",
+"Erst lcd2 = lcdlib.add_lcd(...), dann lcdlib.use(lcd2)."
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"use(…): Es gibt nur … LCD(s).",
+"Nummer 1 bis … angeben."
+]
+},
+{
+"gruppe": "LCD und I²C",
+"zeilen": [
+"Zeichencode … ungültig (0..255)."
+]
+},
+{
+"gruppe": "Tasten",
+"zeilen": [
+"GPIO … ist doppelt belegt (… und …).",
+"Jede Taste braucht einen eigenen Pin."
+]
+},
+{
+"gruppe": "Tasten",
+"zeilen": [
+"Taste '…' ist nicht definiert. Erst lcdlib.buttons(...) aufrufen."
+]
+},
+{
+"gruppe": "Menüs, Tastaturen, Seiten",
+"zeilen": [
+"'…' ist keine Option von '…'.",
+"Möglich: …"
+]
+},
+{
+"gruppe": "Menüs, Tastaturen, Seiten",
+"zeilen": [
+"add_list: options darf nicht leer sein.",
+"Beispiel: menu.add_list(\"Modus\", [\"AN\", \"AUS\"])"
+]
+},
+{
+"gruppe": "Menüs, Tastaturen, Seiten",
+"zeilen": [
+"add_range: min_value ist größer als max_value.",
+"Beispiel: menu.add_range(\"Zahl\", 5, min_value=0, max_value=10)"
+]
+},
+{
+"gruppe": "Menüs, Tastaturen, Seiten",
+"zeilen": [
+"Keine Startseite. lcdlib.start(menu) oder set_home_page(...)."
+]
+},
+{
+"gruppe": "Menüs, Tastaturen, Seiten",
+"zeilen": [
+"Menümodus muss \"scroll\" oder \"page\" sein."
+]
+},
+{
+"gruppe": "Menüs, Tastaturen, Seiten",
+"zeilen": [
+"Menüpunkt '…' hat keinen Wert.",
+"Nur add_toggle/add_list/add_range haben Werte. Name richtig geschrieben?"
+]
+},
+{
+"gruppe": "Menüs, Tastaturen, Seiten",
+"zeilen": [
+"Tastatur-Layout enthält keine Tasten."
+]
+},
+{
+"gruppe": "Menüs, Tastaturen, Seiten",
+"zeilen": [
+"Tastatur-Layout fehlerhaft: …"
+]
+},
+{
+"gruppe": "Menüs, Tastaturen, Seiten",
+"zeilen": [
+"Tastatur-Layout ist breiter als das LCD (… Spalten).",
+"Zeile: …"
+]
+},
+{
+"gruppe": "Menüs, Tastaturen, Seiten",
+"zeilen": [
+"Tastaturen brauchen ein LCD mit mindestens 2 Zeilen."
+]
+},
+{
+"gruppe": "Meldungen und UI-Elemente",
+"zeilen": [
+"message(): seconds muss eine Zahl sein, nicht ….",
+"Titel so angeben: message(text, title=...)"
+]
+},
+{
+"gruppe": "Listen",
+"zeilen": [
+"Liste '…': Speichern fehlgeschlagen (…).",
+"Speicher voll?"
+]
+},
+{
+"gruppe": "Listen",
+"zeilen": [
+"Liste(): Bitte einen Namen angeben, z. B. Liste(\"Zeiten\")."
+]
+},
+{
+"gruppe": "Ton (TON-FEHLER)",
+"zeilen": [
+"Lautstärke muss eine Zahl von 0 bis 10 sein, nicht …."
+]
+},
+{
+"gruppe": "Ton (TON-FEHLER)",
+"zeilen": [
+"Melodie fehlerhaft bei '…'.",
+"Beispiel: sound.play(\"C4 E4 G4 C5:2\")"
+]
+},
+{
+"gruppe": "Ton (TON-FEHLER)",
+"zeilen": [
+"Ton ist noch nicht gestartet.",
+"Zuerst sound.init(pin=...) aufrufen."
+]
+},
+{
+"gruppe": "Ton (TON-FEHLER)",
+"zeilen": [
+"Ton konnte nicht gestartet werden (…).",
+"Pins … prüfen."
+]
+},
+{
+"gruppe": "Ton (TON-FEHLER)",
+"zeilen": [
+"Ton: entweder pin=... (einfacher Lautsprecher) ODER",
+"bclk=..., lrc=..., din=... (I2S-Verstärker) angeben, nicht beides."
+]
+},
+{
+"gruppe": "Ton (TON-FEHLER)",
+"zeilen": [
+"Ton: Für den I2S-Verstärker alle drei Pins angeben:",
+"sound.init(bclk=14, lrc=13, din=4)"
+]
+},
+{
+"gruppe": "Ton (TON-FEHLER)",
+"zeilen": [
+"Ton: Jeder Pin darf nur einmal vorkommen: …"
+]
+},
+{
+"gruppe": "Ton (TON-FEHLER)",
+"zeilen": [
+"Ton: Pin fehlt. Beispiele:",
+"sound.init(pin=4)                    einfacher Lautsprecher/Piezo",
+"sound.init(bclk=14, lrc=13, din=4)   I2S-Verstärker MAX98357A"
+]
+},
+{
+"gruppe": "Ton (TON-FEHLER)",
+"zeilen": [
+"tone(): hz und ms dürfen nicht negativ sein."
+]
+},
+{
+"gruppe": "Ton (TON-FEHLER)",
+"zeilen": [
+"tone(): hz und ms müssen Zahlen sein, z. B. tone(440, 500)."
+]
+},
+{
+"gruppe": "Ton (TON-FEHLER)",
+"zeilen": [
+"Unbekannter Ton '…'. Vorhanden: …"
+]
+},
+{
+"gruppe": "Ton (TON-FEHLER)",
+"zeilen": [
+"WAV-Datei '…' geht nicht: ….",
+"Tipp: als WAV, 16 Bit, mono speichern."
+]
+},
+{
+"gruppe": "Ton (TON-FEHLER)",
+"zeilen": [
+"WAV-Datei '…' nicht gefunden.",
+"Auf der SD-Karte: \"/sd/…\""
+]
+},
+{
+"gruppe": "Ton (TON-FEHLER)",
+"zeilen": [
+"WAV-Datei '…': …"
+]
+},
+{
+"gruppe": "Ton (TON-FEHLER)",
+"zeilen": [
+"WAV-Dateien brauchen einen I2S-Verstärker (z. B. MAX98357A):",
+"sound.init(bclk=14, lrc=13, din=4)"
+]
+},
+{
+"gruppe": "Ton (TON-FEHLER)",
+"zeilen": [
+"WAV-Format wird nicht unterstützt (… Hz): …",
+"Tipp: als WAV, 16 Bit, mono, 8000–44100 Hz speichern."
+]
+},
+{
+"gruppe": "OLED (OLED-FEHLER)",
+"zeilen": [
+"align muss \"left\", \"center\" oder \"right\" sein."
+]
+},
+{
+"gruppe": "OLED (OLED-FEHLER)",
+"zeilen": [
+"count muss 1 oder 2 sein (nicht …)."
+]
+},
+{
+"gruppe": "OLED (OLED-FEHLER)",
+"zeilen": [
+"display=… gibt es nicht. …"
+]
+},
+{
+"gruppe": "OLED (OLED-FEHLER)",
+"zeilen": [
+"Für das zweite OLED sda2 UND scl2 angeben."
+]
+},
+{
+"gruppe": "OLED (OLED-FEHLER)",
+"zeilen": [
+"height muss 64 oder 32 sein (nicht …)."
+]
+},
+{
+"gruppe": "OLED (OLED-FEHLER)",
+"zeilen": [
+"Kein OLED an Adresse ….",
+"Gefunden: …"
+]
+},
+{
+"gruppe": "OLED (OLED-FEHLER)",
+"zeilen": [
+"Kein OLED gefunden (erwartet 0x3C oder 0x3D).",
+"Gefunden: …",
+"VCC an 3.3V, GND, SDA, SCL prüfen (Standard: SDA=21, SCL=22)."
+]
+},
+{
+"gruppe": "OLED (OLED-FEHLER)",
+"zeilen": [
+"Nur ein OLED gefunden (…), count=2 verlangt zwei.",
+"Zwei OLEDs am selben Bus brauchen verschiedene Adressen",
+"(0x3C und 0x3D: Widerstand auf der Rückseite umlöten)",
+"oder das zweite an eigene Pins: oled.init(sda2=.., scl2=..)."
+]
+},
+{
+"gruppe": "OLED (OLED-FEHLER)",
+"zeilen": [
+"OLED-Typ '…' unbekannt. Möglich: SSD1306, SH1106."
+]
+},
+{
+"gruppe": "OLED (OLED-FEHLER)",
+"zeilen": [
+"richtung=\"…\" gibt es nicht. Möglich: \"links\", \"rechts\", \"hoch\", \"runter\"."
+]
+},
+{
+"gruppe": "OLED (OLED-FEHLER)",
+"zeilen": [
+"size muss 1 bis 8 sein (1 = klein, 2 = doppelt so groß ...)."
+]
+},
+{
+"gruppe": "OLED (OLED-FEHLER)",
+"zeilen": [
+"size muss zwischen 8 und 128 liegen (z. B. 16, 32, 48, 64)."
+]
+},
+{
+"gruppe": "OLED (OLED-FEHLER)",
+"zeilen": [
+"size=… ist zu groß für ein … Punkte hohes OLED."
+]
+},
+{
+"gruppe": "OLED (OLED-FEHLER)",
+"zeilen": [
+"size=… ist zu groß: das OLED ist nur … Punkte hoch."
+]
+},
+{
+"gruppe": "OLED (OLED-FEHLER)",
+"zeilen": [
+"Zeile … gibt es nicht. Bei size=… gehen die Zeilen 0 bis …."
+]
+},
+{
+"gruppe": "OLED (OLED-FEHLER)",
+"zeilen": [
+"Zweites OLED an Adresse … nicht gefunden.",
+"Gefunden: …"
+]
+},
+{
+"gruppe": "OLED (OLED-FEHLER)",
+"zeilen": [
+"Zweites OLED nicht gefunden (Pins SDA=…, SCL=…).",
+"Gefunden: …"
+]
+},
+{
+"gruppe": "OLED (OLED-FEHLER)",
+"zeilen": [
+"… (Adresse 0x…) antwortet nicht (…).",
+"Kabel SDA/SCL, VCC und GND prüfen."
+]
+},
+{
+"gruppe": "OLED (OLED-FEHLER)",
+"zeilen": [
+"… muss eine Zahl sein, z. B. …."
+]
+},
+{
+"gruppe": "OLED (OLED-FEHLER)",
+"zeilen": [
+"… muss zwischen … und … liegen (bekommen: …)."
+]
+},
+{
+"gruppe": "Uhrzeitmodul",
+"zeilen": [
+"Kein Uhrzeitmodul gefunden (erwartet 0x68 oder 0x51).",
+"Gefunden: …",
+"VCC, GND, SDA, SCL prüfen."
+]
+},
+{
+"gruppe": "Uhrzeitmodul",
+"zeilen": [
+"rtc.set(): nur Zahlen, z. B. rtc.set(2026, 12, 3, 14, 30)."
+]
+},
+{
+"gruppe": "Uhrzeitmodul",
+"zeilen": [
+"rtc.…(): … als Zahl angeben, z. B. rtc.…(…)."
+]
+},
+{
+"gruppe": "Uhrzeitmodul",
+"zeilen": [
+"rtc.…(…): … muss 0 bis … sein."
+]
+},
+{
+"gruppe": "Uhrzeitmodul",
+"zeilen": [
+"Temperatur gibt es nur beim DS3231 (dieses Modul: …)."
+]
+},
+{
+"gruppe": "Uhrzeitmodul",
+"zeilen": [
+"Uhrzeit ungültig: ….",
+"Beispiel: rtc.set(2026, 12, 3, 14, 30)"
+]
+},
+{
+"gruppe": "Uhrzeitmodul",
+"zeilen": [
+"Uhrzeitmodul '…' unbekannt. Möglich: DS3231, DS1307, PCF8563."
+]
+},
+{
+"gruppe": "Uhrzeitmodul",
+"zeilen": [
+"Uhrzeitmodul antwortet nicht (…).",
+"Kabel prüfen."
+]
+},
+{
+"gruppe": "Uhrzeitmodul",
+"zeilen": [
+"Uhrzeitmodul antwortet nicht richtig (…).",
+"Kabel SDA/SCL prüfen."
+]
+},
+{
+"gruppe": "Uhrzeitmodul",
+"zeilen": [
+"Uhrzeitmodul … nicht gefunden (Adresse …).",
+"Gefunden: …"
+]
+},
+{
+"gruppe": "Uhrzeitmodul",
+"zeilen": [
+"Uhrzeitmodul: Stellen fehlgeschlagen (…).",
+"Kabel SDA/SCL prüfen."
+]
+},
+{
+"gruppe": "Uhrzeitmodul",
+"zeilen": [
+"Uhrzeitmodul: …"
+]
+},
+{
+"gruppe": "Uhrzeitmodul",
+"zeilen": [
+"Zeit aus dem Internet holen ging nicht (…).",
+"WLAN verbunden? transfer.connect(...)"
+]
+},
+{
+"gruppe": "SD-Karte",
+"zeilen": [
+"'…' existiert schon."
+]
+},
+{
+"gruppe": "SD-Karte",
+"zeilen": [
+"'…' nicht gefunden."
+]
+},
+{
+"gruppe": "SD-Karte",
+"zeilen": [
+"Datei '…' ist zu groß für den RAM.",
+"sd.read_lines() oder sd.read(name, size=...) verwenden."
+]
+},
+{
+"gruppe": "SD-Karte",
+"zeilen": [
+"Datei '…' nicht gefunden."
+]
+},
+{
+"gruppe": "SD-Karte",
+"zeilen": [
+"Formatieren nur mit echter SD-Karte möglich."
+]
+},
+{
+"gruppe": "SD-Karte",
+"zeilen": [
+"Keine SD-Karte gefunden.",
+"Pins prüfen (CS=…, SCK=…, MOSI=…, MISO=…).",
+"…"
+]
+},
+{
+"gruppe": "SD-Karte",
+"zeilen": [
+"Ordner '…' konnte nicht gelöscht werden (nicht leer?)."
+]
+},
+{
+"gruppe": "SD-Karte",
+"zeilen": [
+"SD-Karte konnte nicht eingehängt werden (…).",
+"Ist sie FAT32-formatiert?"
+]
+},
+{
+"gruppe": "SD-Karte",
+"zeilen": [
+"SD-Karte nicht gestartet. Zuerst sd.init() aufrufen."
+]
+},
+{
+"gruppe": "SD-Karte",
+"zeilen": [
+"… '…' fehlgeschlagen: ….",
+"SD-Karte richtig eingesteckt? Name richtig?"
+]
+}
+],
+"alias": {
+"FileNotFoundError": "OSError",
+"FileExistsError": "OSError",
+"PermissionError": "OSError",
+"IsADirectoryError": "OSError",
+"NotADirectoryError": "OSError",
+"TimeoutError": "OSError",
+"ConnectionError": "OSError",
+"ConnectionRefusedError": "OSError",
+"ConnectionResetError": "OSError",
+"ConnectionAbortedError": "OSError",
+"BrokenPipeError": "OSError",
+"BlockingIOError": "OSError",
+"InterruptedError": "OSError",
+"ProcessLookupError": "OSError",
+"ChildProcessError": "OSError",
+"ModuleNotFoundError": "ImportError",
+"UnboundLocalError": "NameError",
+"RecursionError": "RuntimeError",
+"TabError": "IndentationError",
+"FloatingPointError": "ArithmeticError",
+"UnicodeTranslateError": "UnicodeError"
+}
+};
+
+// ---------- genau wie lcdlib/hilfe.py: find_rule ----------
+function osText(low) {
+  let t = low.trim().replace(/^\(+|\)+$/g, "").split(",")[0].trim();
+  const t2 = t.startsWith("-") ? t.slice(1) : t;
+  return /^\d+$/.test(t2) ? "[errno " + t + "] " + low : low;
+}
+function regelFinden(kind, msg) {
+  let low = msg.toLowerCase();
+  const kinds = [kind];
+  if (DATEN.alias[kind]) kinds.push(DATEN.alias[kind]);
+  if (kinds.includes("OSError")) low = osText(low);
+  for (const k of kinds) {
+    for (const r of DATEN.regeln) {
+      if (r.arten.length && !r.arten.includes(k)) continue;
+      if (r.teile.some(alt => alt.every(p => low.includes(p)))) return r;
+    }
+  }
+  return null;
+}
+function letzteMeldung(text) {
+  const zeilen = text.trim().split("\n").reverse();
+  for (let z of zeilen) {
+    z = z.trim();
+    if (!z || z.startsWith("File ") || z.startsWith("Traceback")) continue;
+    const i = z.indexOf(":");
+    const kind = (i >= 0 ? z.slice(0, i) : z).trim().split(".").pop();
+    if (/^[A-Z][A-Za-z0-9_]*$/.test(kind) || kind === "error")
+      return [kind, i >= 0 ? z.slice(i + 1).trim() : ""];
+    return null;
+  }
+  return null;
+}
+
+// ---------- Suche ----------
+function norm(s) {
+  return s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue")
+          .replace(/ß/g, "ss").replace(/[„“"'`]/g, "");
+}
+function esc(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+// `code` in Texten als <code>, Suchwörter markieren
+function fmt(s, woerter) {
+  let h = esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
+  for (const w of woerter) {
+    if (w.length < 3) continue;
+    const re = new RegExp("(" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "gi");
+    h = h.replace(/(<[^>]*>)|([^<]+)/g, (m, tag, txt) => tag ? tag : txt.replace(re, "<mark>$1</mark>"));
+  }
+  return h;
+}
+const EINTRAEGE = [];
+for (const r of DATEN.regeln) {
+  EINTRAEGE.push({gruppe: "Python-Fehler", regel: r, titel: r.beispiel,
+                  text: [r.beispiel, ...r.auch, r.bedeutet, ...r.loesungen].join(" ")});
+}
+for (const m of DATEN.meldungen) {
+  EINTRAEGE.push({gruppe: m.gruppe, titel: m.zeilen[0], zeilen: m.zeilen.slice(1),
+                  text: m.gruppe + " " + m.zeilen.join(" ")});
+}
+for (const e of EINTRAEGE) {
+  e.n = norm(e.text);
+  // Meldungen der Bibliothek: „…“ steht für Werte (Pins, Namen, Zahlen)
+  const t = e.titel.replace(/\.+$/, "");
+  if (!e.regel && t.replace(/…/g, "").trim().length >= 6) {
+    e.re = new RegExp("^" + t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/…/g, ".*?"), "i");
+  }
+}
+// Zeilen einer eingefügten Bibliotheks-Meldung (LCD ERROR:, TON-FEHLER: …)
+function bibTreffer(roh) {
+  const zeilen = roh.split("\n").map(z => z.trim()
+      .replace(/^(LCDError:\s*)?(LCD ERROR|LCD-Hinweis|[A-ZÄÖÜ]+-FEHLER)\s*:?\s*/, ""))
+    .filter(z => z.length > 5);
+  return EINTRAEGE.filter(e => e.re && zeilen.some(z => e.re.test(z)));
+}
+
+const GRUPPEN = ["Alle", ...new Set(EINTRAEGE.map(e => e.gruppe))];
+let gruppe = "Alle";
+const chips = document.getElementById("chips");
+GRUPPEN.forEach(g => {
+  const b = document.createElement("button");
+  b.className = "chip" + (g === gruppe ? " on" : "");
+  b.textContent = g;
+  b.onclick = () => { gruppe = g; [...chips.children].forEach(c => c.classList.toggle("on", c === b)); zeige(); };
+  chips.appendChild(b);
+});
+
+function karte(e, woerter, genau) {
+  const d = document.createElement("div");
+  d.className = "card" + (genau ? " treffer" : "");
+  let h = '<span class="badge' + (genau ? " genau" : "") + '">' +
+          (genau ? "✔ passt genau zu deiner Meldung" : esc(e.gruppe)) + "</span>";
+  h += '<div class="titel">' + fmt(e.titel, woerter) + "</div>";
+  if (e.regel) {
+    const r = e.regel;
+    if (r.auch.length)
+      h += '<div class="auch">Auch so: ' + r.auch.map(a => "<code>" + fmt(a, woerter) + "</code>").join(" · ") + "</div>";
+    h += "<p><b>Bedeutet:</b> " + fmt(r.bedeutet, woerter) + "</p>";
+    h += "<p><b>So behebst du es:</b></p><ol>" + r.loesungen.map(l => "<li>" + fmt(l, woerter) + "</li>").join("") + "</ol>";
+  } else {
+    if (e.zeilen.length) h += "<p>" + e.zeilen.map(z => fmt(z, woerter)).join("<br>") + "</p>";
+    h += '<p class="hinweis">Diese Meldung schreibt lcdlib selbst – die Lösung steht schon im Text ' +
+         "(„…“ steht für Werte wie Pins, Namen oder Zahlen).</p>";
+  }
+  d.innerHTML = h;
+  return d;
+}
+
+const q = document.getElementById("q"), liste = document.getElementById("liste"),
+      count = document.getElementById("count");
+function zeige() {
+  const roh = q.value;
+  const woerter = norm(roh).split(/[^a-z0-9_]+/).filter(w => w.length > 1);
+  const roheWoerter = roh.split(/[^A-Za-zÄÖÜäöüß0-9_]+/).filter(w => w.length > 2);
+  liste.innerHTML = "";
+  // 1. Eingefügte Meldung: genau wie lcdlib.erklaere() die passende Regel finden
+  let genau = null;
+  const bib = roh.trim() ? bibTreffer(roh) : [];
+  const lm = roh.trim() ? letzteMeldung(roh) : null;
+  if (lm) {
+    let msg = lm[1];
+    if (lm[0] === "LCDError" && msg.startsWith("LCD ERROR: ")) msg = msg.slice(11);
+    genau = regelFinden(lm[0], msg);
+    if (genau && genau.id === "lcd" && bib.length) genau = null;   // genauer: die Meldung selbst
+  }
+  bib.forEach(e => liste.appendChild(karte(e, roheWoerter, true)));
+  if (genau) {
+    liste.appendChild(karte(EINTRAEGE.find(e => e.regel === genau), roheWoerter, true));
+  }
+  // 2. Stichwort-Suche: alle Wörter müssen vorkommen (bei langen Meldungen: die meisten)
+  let treffer = EINTRAEGE.filter(e => gruppe === "Alle" || e.gruppe === gruppe);
+  if (woerter.length) {
+    const bewertet = treffer.map(e => [woerter.filter(w => e.n.includes(w)).length, e]);
+    const noetig = woerter.length <= 3 ? woerter.length : Math.ceil(woerter.length * 0.6);
+    treffer = bewertet.filter(x => x[0] >= noetig).sort((a, b) => b[0] - a[0]).map(x => x[1]);
+  }
+  treffer = treffer.filter(e => !(genau && e.regel === genau) && !bib.includes(e));
+  treffer.forEach(e => liste.appendChild(karte(e, roheWoerter, false)));
+  const n = treffer.length + (genau ? 1 : 0) + bib.length;
+  count.textContent = roh.trim() ? n + " Treffer" : EINTRAEGE.length + " Fehlermeldungen mit Lösung";
+  if (!n) {
+    liste.innerHTML = '<div class="leer">Nichts gefunden. Nur die letzte Zeile der roten Meldung einfügen ' +
+      "– oder die Meldung in den KI-Support einfügen.</div>";
+  }
+}
+q.addEventListener("input", zeige);
+try { const v = new URLSearchParams(location.search).get("q"); if (v) q.value = v; } catch (e) {}
+zeige();
+</script>
+</body>
+</html>

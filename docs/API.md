@@ -644,7 +644,19 @@ Ton am Pin sofort aus (pin darf auch fehlen).
 
 ### lcdlib.explain(error, names=None)
 
-Erklärung zu einer Ausnahme als Text (z. B. in try/except: print(...)).
+Erklärung zu einer Ausnahme als Text (z. B. in try/except: print(...)). Geht auch mit dem Text einer Fehlermeldung.
+
+### lcdlib.erklaere(fehler=None, names=None)
+
+Fehler auf Deutsch erklären (ausgeben). Drei Arten: lcdlib.erklaere() den letzten Fehler (aus Menü/run) lcdlib.erklaere("NameError: ...") eine eingefügte rote Meldung except Exception as e: lcdlib.erklaere(e) in eigenem try/except
+
+### lcdlib.warum()
+
+Warum ist das Programm abgestürzt? Erklärt den letzten Fehler.
+
+### lcdlib.fehlerhilfe(an=True)
+
+Fehler in Menü- und Tastenfunktionen automatisch erklären (Standard: an).
 
 ### lcdlib.credits(lines, speed=0.7, center=True, loops=1, skip=True)
 
@@ -1300,4 +1312,4 @@ Fertige Smiley-Animation abspielen (wartet, bis sie fertig ist). Namen: oled.ani
 
 ---
 
-433 Befehle insgesamt.
+436 Befehle insgesamt.

@@ -238,7 +238,9 @@ erfinden.
   `server.py` kennt die KI sie.
 - Welche Dateien benutzt werden, steht in `server.py` in der Liste `SOURCES`.
 - Nach Änderungen an der Bibliothek: `python tools/api_doku.py` (aktualisiert
-  docs/API.md) und `python tools/fehler_doku.py` (docs/FEHLER.md).
+  docs/API.md) und `python tools/fehler_doku.py` (docs/FEHLER.md und docs/fehlerliste.html).
+  Die Fehlerliste zum Suchen gibt es auch über den Server: Knopf **🔎 Fehlerliste** oben
+  auf der Support-Seite (Adresse `/fehler`, ohne KI, kostet keine Tokens).
 
 ## Wenn es nicht klappt
 

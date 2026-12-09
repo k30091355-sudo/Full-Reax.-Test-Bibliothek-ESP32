@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lcdlib Fehlerliste</title>
+<!-- Diese Datei wird erzeugt: python tools/fehler_doku.py – nicht von Hand ändern.
+     Vorlage: tools/fehlerliste_vorlage.html -->
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --text: #1d2433; --muted: #5f6b7d; --line: #e3e6eb;
+    --accent: #2f6fed; --accent-soft: #e8efff; --ok: #12b76a; --ok-soft: #e7f8ef;
+    --code: #eef0f4; --mark: #fff1a8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f131a; --card: #171c25; --text: #e6e9ef; --muted: #9aa4b5; --line: #2b3240;
+      --accent: #5b8cff; --accent-soft: #1c2740; --ok: #32d583; --ok-soft: #13291f;
+      --code: #222938; --mark: #5c4d00;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; background: var(--bg);
+           border-bottom: 1px solid var(--line); padding: 12px 16px 10px; }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
+  textarea { width: 100%; min-height: 46px; max-height: 180px; resize: vertical; padding: 10px 12px;
+             border: 2px solid var(--line); border-radius: 10px; background: var(--card);
+             color: var(--text); font: 15px/1.4 ui-monospace, Consolas, monospace; }
+  textarea:focus { outline: none; border-color: var(--accent); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .chip { border: 1px solid var(--line); background: var(--card); color: var(--text);
+          border-radius: 999px; padding: 3px 10px; font-size: 13px; cursor: pointer; }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .count { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
+  main { padding: 12px 16px 40px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+          padding: 12px 14px; margin: 0 0 10px; }
+  .card.treffer { border: 2px solid var(--ok); background: var(--ok-soft); }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px;
+           border-radius: 6px; background: var(--accent-soft); color: var(--accent); margin-right: 6px; }
+  .treffer .badge.genau { background: var(--ok); color: #fff; }
+  .titel { font: 600 14px/1.4 ui-monospace, Consolas, monospace; word-break: break-word; margin: 4px 0 6px; }
+  .auch { color: var(--muted); font-size: 12px; margin: 0 0 6px; word-break: break-word; }
+  .auch code { font-size: 12px; }
+  .card p { margin: 4px 0; }
+  .card ol { margin: 4px 0 0; padding-left: 22px; }
+  code { background: var(--code); border-radius: 4px; padding: 0 4px;
+         font: 13px ui-monospace, Consolas, monospace; }
+  mark { background: var(--mark); color: inherit; border-radius: 3px; }
+  .leer { text-align: center; color: var(--muted); padding: 30px 0; }
+  .hinweis { font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>🔎 lcdlib Fehlerliste</h1>
+    <p class="sub">Fehlermeldung aus Thonny hier einfügen (die rote Meldung, am besten die letzte
+      Zeile) – oder Stichwörter eintippen, z. B. <code>Kontrast</code>, <code>None</code>,
+      <code>Menü</code>, <code>Pin</code>, <code>116</code>.</p>
+    <textarea id="q" placeholder="z. B.  TypeError: can't convert float to int" autofocus></textarea>
+    <div class="chips" id="chips"></div>
+    <p class="count" id="count"></p>
+  </div>
+</header>
+<main><div class="wrap" id="liste"></div></main>
+<script>
+const DATEN = __DATEN__;
+
+// ---------- genau wie lcdlib/hilfe.py: find_rule ----------
+function osText(low) {
+  let t = low.trim().replace(/^\(+|\)+$/g, "").split(",")[0].trim();
+  const t2 = t.startsWith("-") ? t.slice(1) : t;
+  return /^\d+$/.test(t2) ? "[errno " + t + "] " + low : low;
+}
+function regelFinden(kind, msg) {
+  let low = msg.toLowerCase();
+  const kinds = [kind];
+  if (DATEN.alias[kind]) kinds.push(DATEN.alias[kind]);
+  if (kinds.includes("OSError")) low = osText(low);
+  for (const k of kinds) {
+    for (const r of DATEN.regeln) {
+      if (r.arten.length && !r.arten.includes(k)) continue;
+      if (r.teile.some(alt => alt.every(p => low.includes(p)))) return r;
+    }
+  }
+  return null;
+}
+function letzteMeldung(text) {
+  const zeilen = text.trim().split("\n").reverse();
+  for (let z of zeilen) {
+    z = z.trim();
+    if (!z || z.startsWith("File ") || z.startsWith("Traceback")) continue;
+    const i = z.indexOf(":");
+    const kind = (i >= 0 ? z.slice(0, i) : z).trim().split(".").pop();
+    if (/^[A-Z][A-Za-z0-9_]*$/.test(kind) || kind === "error")
+      return [kind, i >= 0 ? z.slice(i + 1).trim() : ""];
+    return null;
+  }
+  return null;
+}
+
+// ---------- Suche ----------
+function norm(s) {
+  return s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue")
+          .replace(/ß/g, "ss").replace(/[„“"'`]/g, "");
+}
+function esc(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+// `code` in Texten als <code>, Suchwörter markieren
+function fmt(s, woerter) {
+  let h = esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
+  for (const w of woerter) {
+    if (w.length < 3) continue;
+    const re = new RegExp("(" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "gi");
+    h = h.replace(/(<[^>]*>)|([^<]+)/g, (m, tag, txt) => tag ? tag : txt.replace(re, "<mark>$1</mark>"));
+  }
+  return h;
+}
+const EINTRAEGE = [];
+for (const r of DATEN.regeln) {
+  EINTRAEGE.push({gruppe: "Python-Fehler", regel: r, titel: r.beispiel,
+                  text: [r.beispiel, ...r.auch, r.bedeutet, ...r.loesungen].join(" ")});
+}
+for (const m of DATEN.meldungen) {
+  EINTRAEGE.push({gruppe: m.gruppe, titel: m.zeilen[0], zeilen: m.zeilen.slice(1),
+                  text: m.gruppe + " " + m.zeilen.join(" ")});
+}
+for (const e of EINTRAEGE) {
+  e.n = norm(e.text);
+  // Meldungen der Bibliothek: „…“ steht für Werte (Pins, Namen, Zahlen)
+  const t = e.titel.replace(/\.+$/, "");
+  if (!e.regel && t.replace(/…/g, "").trim().length >= 6) {
+    e.re = new RegExp("^" + t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/…/g, ".*?"), "i");
+  }
+}
+// Zeilen einer eingefügten Bibliotheks-Meldung (LCD ERROR:, TON-FEHLER: …)
+function bibTreffer(roh) {
+  const zeilen = roh.split("\n").map(z => z.trim()
+      .replace(/^(LCDError:\s*)?(LCD ERROR|LCD-Hinweis|[A-ZÄÖÜ]+-FEHLER)\s*:?\s*/, ""))
+    .filter(z => z.length > 5);
+  return EINTRAEGE.filter(e => e.re && zeilen.some(z => e.re.test(z)));
+}
+
+const GRUPPEN = ["Alle", ...new Set(EINTRAEGE.map(e => e.gruppe))];
+let gruppe = "Alle";
+const chips = document.getElementById("chips");
+GRUPPEN.forEach(g => {
+  const b = document.createElement("button");
+  b.className = "chip" + (g === gruppe ? " on" : "");
+  b.textContent = g;
+  b.onclick = () => { gruppe = g; [...chips.children].forEach(c => c.classList.toggle("on", c === b)); zeige(); };
+  chips.appendChild(b);
+});
+
+function karte(e, woerter, genau) {
+  const d = document.createElement("div");
+  d.className = "card" + (genau ? " treffer" : "");
+  let h = '<span class="badge' + (genau ? " genau" : "") + '">' +
+          (genau ? "✔ passt genau zu deiner Meldung" : esc(e.gruppe)) + "</span>";
+  h += '<div class="titel">' + fmt(e.titel, woerter) + "</div>";
+  if (e.regel) {
+    const r = e.regel;
+    if (r.auch.length)
+      h += '<div class="auch">Auch so: ' + r.auch.map(a => "<code>" + fmt(a, woerter) + "</code>").join(" · ") + "</div>";
+    h += "<p><b>Bedeutet:</b> " + fmt(r.bedeutet, woerter) + "</p>";
+    h += "<p><b>So behebst du es:</b></p><ol>" + r.loesungen.map(l => "<li>" + fmt(l, woerter) + "</li>").join("") + "</ol>";
+  } else {
+    if (e.zeilen.length) h += "<p>" + e.zeilen.map(z => fmt(z, woerter)).join("<br>") + "</p>";
+    h += '<p class="hinweis">Diese Meldung schreibt lcdlib selbst – die Lösung steht schon im Text ' +
+         "(„…“ steht für Werte wie Pins, Namen oder Zahlen).</p>";
+  }
+  d.innerHTML = h;
+  return d;
+}
+
+const q = document.getElementById("q"), liste = document.getElementById("liste"),
+      count = document.getElementById("count");
+function zeige() {
+  const roh = q.value;
+  const woerter = norm(roh).split(/[^a-z0-9_]+/).filter(w => w.length > 1);
+  const roheWoerter = roh.split(/[^A-Za-zÄÖÜäöüß0-9_]+/).filter(w => w.length > 2);
+  liste.innerHTML = "";
+  // 1. Eingefügte Meldung: genau wie lcdlib.erklaere() die passende Regel finden
+  let genau = null;
+  const bib = roh.trim() ? bibTreffer(roh) : [];
+  const lm = roh.trim() ? letzteMeldung(roh) : null;
+  if (lm) {
+    let msg = lm[1];
+    if (lm[0] === "LCDError" && msg.startsWith("LCD ERROR: ")) msg = msg.slice(11);
+    genau = regelFinden(lm[0], msg);
+    if (genau && genau.id === "lcd" && bib.length) genau = null;   // genauer: die Meldung selbst
+  }
+  bib.forEach(e => liste.appendChild(karte(e, roheWoerter, true)));
+  if (genau) {
+    liste.appendChild(karte(EINTRAEGE.find(e => e.regel === genau), roheWoerter, true));
+  }
+  // 2. Stichwort-Suche: alle Wörter müssen vorkommen (bei langen Meldungen: die meisten)
+  let treffer = EINTRAEGE.filter(e => gruppe === "Alle" || e.gruppe === gruppe);
+  if (woerter.length) {
+    const bewertet = treffer.map(e => [woerter.filter(w => e.n.includes(w)).length, e]);
+    const noetig = woerter.length <= 3 ? woerter.length : Math.ceil(woerter.length * 0.6);
+    treffer = bewertet.filter(x => x[0] >= noetig).sort((a, b) => b[0] - a[0]).map(x => x[1]);
+  }
+  treffer = treffer.filter(e => !(genau && e.regel === genau) && !bib.includes(e));
+  treffer.forEach(e => liste.appendChild(karte(e, roheWoerter, false)));
+  const n = treffer.length + (genau ? 1 : 0) + bib.length;
+  count.textContent = roh.trim() ? n + " Treffer" : EINTRAEGE.length + " Fehlermeldungen mit Lösung";
+  if (!n) {
+    liste.innerHTML = '<div class="leer">Nichts gefunden. Nur die letzte Zeile der roten Meldung einfügen ' +
+      "– oder die Meldung in den KI-Support einfügen.</div>";
+  }
+}
+q.addEventListener("input", zeige);
+try { const v = new URLSearchParams(location.search).get("q"); if (v) q.value = v; } catch (e) {}
+zeige();
+</script>
+</body>
+</html>

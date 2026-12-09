@@ -58,6 +58,7 @@ lcdlib.print_at(0, 0, "LCD FUNKTIONIERT")
 | **[docs/BEFEHLE.md](docs/BEFEHLE.md)** | Vollständige Befehlsliste |
 | **[docs/API.md](docs/API.md)** | **Alle Befehle** (über 370) mit genau den Parametern, die es gibt – automatisch aus dem Quellcode |
 | **[docs/FEHLER.md](docs/FEHLER.md)** | **Jede Fehlermeldung mit Lösung** – und `lcdlib.run(An, globals())` erklärt Abstürze direkt in Thonny |
+| **[docs/fehlerliste.html](docs/fehlerliste.html)** | **Fehlerliste zum Suchen**: Datei im Browser öffnen (Doppelklick), Fehlermeldung aus Thonny einfügen – die passende Lösung steht oben |
 | **[docs/OLED.md](docs/OLED.md)** | **OLEDs**: Text, Emojis (mit Bild aller Namen), Lauftext, zwei OLEDs nebeneinander anschließen |
 | **[docs/HARDWARE.md](docs/HARDWARE.md)** | Verkabelung, Einschränkungen, Hardware-Checkliste |
 | **[docs/SCHALTPLAN.md](docs/SCHALTPLAN.md)** | **Schaltplan-Maker** (`schaltplan/Schaltplan-Maker.html`): Aufbau im Browser zeichnen, Fehler prüfen, passenden Code erzeugen |

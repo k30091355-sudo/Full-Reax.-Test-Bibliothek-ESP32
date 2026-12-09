@@ -4,7 +4,15 @@
 
 **Tipp:** Ganz unten im Programm `lcdlib.run(An, globals())` statt `An()`
 schreiben. Dann steht bei einem Absturz in der Kommandozeile automatisch,
-in welcher Zeile der Fehler ist und was du ändern musst.
+in welcher Zeile der Fehler ist und was du ändern musst. Fehler in Menü-
+und Tastenfunktionen erklärt lcdlib sogar ohne `run` automatisch.
+
+**Fehler ohne Erklärung?** Die rote Meldung kopieren und in der
+Kommandozeile `lcdlib.erklaere("NameError: name 'zeit' isn't defined")`
+eintippen – oder `lcdlib.warum()` für den letzten Fehler.
+
+**Suchen:** Strg+F – oder die Fehlerliste mit Suchfeld öffnen:
+[fehlerliste.html](fehlerliste.html) (im Browser).
 
 So liest du eine Fehlermeldung in Thonny:
 
@@ -29,6 +37,7 @@ sagt, welcher Fehler es ist. Unten diesen Fehler suchen (Strg+F).
 - Den Text nach „LCD ERROR:“ lesen, dort steht die Lösung.
 - Geht es um das LCD: USB ziehen, SDA → GPIO 21, SCL → GPIO 22, GND, VCC prüfen.
 - Adresse unbekannt? lcdlib.scan_i2c() in der Kommandozeile eingeben.
+- Läuft alles, aber das LCD zeigt nichts (oder nur Kästchen)? Kontrast am blauen Poti hinten auf dem LCD drehen.
 
 ### NameError: local variable referenced before assignment
 
@@ -70,6 +79,7 @@ Sie braucht 1, bekommen hat sie 0.
 - In der genannten Zeile den Aufruf suchen und so viele Werte in die Klammern schreiben, wie bei def … in den Klammern stehen.
 - Oft steht noch ein alter Aufruf ohne Werte im Programm: mit Strg+F nach dem Funktionsnamen suchen.
 - Funktionen für Menüs (menu.add("Text", Funktion)) dürfen keine Werte brauchen – def Funktion(): mit leeren Klammern.
+- In einer Klasse zählt MicroPython self mit: def f(self, a) braucht beim Aufruf obj.f(1) nur EINEN Wert. Fehlt self bei def, kommt dieser Fehler auch.
 
 ### TypeError: unexpected keyword argument 'secnds'
 
@@ -118,16 +128,63 @@ Auch so: `TypeError: can only concatenate str (not "int") to str`
 - Oder einfacher mit f-String: f"Zeit: {zeit} ms"
 - Soll gerechnet werden, den Text in eine Zahl umwandeln: int(text)
 
-### TypeError: unsupported types for __lt__: 'str', 'int'
+### TypeError: can't convert float to int
 
-Auch so: `TypeError: '<' not supported between instances of 'str' and 'int'`  
+**Bedeutet:** Hier ist nur eine ganze Zahl erlaubt, aber der Wert ist eine Kommazahl (z. B. 2.5). Das passiert oft nach einer Rechnung mit / .
 
-**Bedeutet:** Zwei Werte passen für diese Rechnung oder diesen Vergleich nicht zusammen (z. B. Text und Zahl).
+**So behebst du es:**
+
+- Mit // statt / teilen: mitte = breite // 2
+- Oder umwandeln: int(wert) bzw. round(wert)
+- Typisch bei range(), Pin-Nummern, Spalte/Zeile auf dem LCD und sleep_ms().
+
+### TypeError: unsupported type for __hash__: 'list'
+
+**Bedeutet:** Eine Liste [ ] (oder ein Dict) wird als Schlüssel im Dictionary oder als Eintrag in einem Set benutzt – das geht nicht.
+
+**So behebst du es:**
+
+- Als Schlüssel einen Text, eine Zahl oder ein Tupel ( ) benutzen: daten[(1, 2)] statt daten[[1, 2]].
+
+### TypeError: object with buffer protocol required
+
+**Bedeutet:** Dieser Befehl (z. B. i2c.writeto, uart.write, Datei im Binärmodus) will Bytes, keine Zahl und keinen normalen Text.
+
+**So behebst du es:**
+
+- Text in Bytes: "Hallo".encode() oder b"Hallo"
+- Einzelne Zahl in Bytes: bytes([wert])
+
+### TypeError: unsupported types for __mul__: 'str', 'str'
+
+**Bedeutet:** Mit diesen zwei Werten kann man so nicht rechnen (z. B. Text * Text, Liste - Liste oder Rechnen mit einer Liste).
 
 **So behebst du es:**
 
 - Mit print(type(a), type(b)) nachsehen, was die Variablen enthalten.
 - Text in Zahl umwandeln: int(text) – Zahl in Text: str(zahl).
+- Text darf man nur mit einer ganzen Zahl malnehmen: "-" * 20
+
+### TypeError: unsupported types for __lt__: 'str', 'int'
+
+Auch so: `TypeError: '<' not supported between instances of 'str' and 'int'`  
+
+**Bedeutet:** Zwei Werte kann man so nicht vergleichen (< > <= >=), z. B. Text und Zahl.
+
+**So behebst du es:**
+
+- Mit print(type(a), type(b)) nachsehen, was die Variablen enthalten.
+- Text in Zahl umwandeln: int(text) – Zahl in Text: str(zahl).
+- Kommt ein Wert aus input() oder einer Datei, ist er ein Text: int(wert).
+
+### TypeError: can't convert list to int
+
+**Bedeutet:** Ein Wert hat die falsche Art und kann nicht in die gewünschte Art umgewandelt werden (z. B. eine Liste in eine Zahl).
+
+**So behebst du es:**
+
+- Mit print(type(wert), wert) nachsehen, was wirklich drin steht.
+- Bei einer Liste einen Eintrag nehmen: int(liste[0]).
 
 ### TypeError: 'int' object isn't callable
 
@@ -193,6 +250,15 @@ Auch so: `AttributeError: module 'lcdlib' has no attribute 'crdits'`
 - Schreibweise prüfen (siehe docs/BEFEHLE.md).
 - Neuer Befehl? Dann ist auf dem ESP32 noch die alte lcdlib – den Ordner lcdlib neu hochladen.
 - Meintest du: credits ?
+
+### AttributeError: 'function' object has no attribute 'value'
+
+**Bedeutet:** Vor dem Punkt steht eine Funktion, kein Ding mit Befehlen. Meist fehlen die Klammern () beim Aufruf.
+
+**So behebst du es:**
+
+- Klammern ergänzen: messen().wert statt messen.wert
+- Heißt eine Variable genauso wie eine Funktion? Dann eins umbenennen.
 
 ### AttributeError: 'NoneType' object has no attribute 'value'
 
@@ -264,6 +330,50 @@ Auch so: `ValueError: invalid literal for int() with base 10: 'abc'`
 - Vorher prüfen: if text.isdigit(): zahl = int(text)
 - Mit print(repr(text)) nachsehen, was genau im Text steht.
 
+### ValueError: object not in sequence
+
+**Bedeutet:** liste.remove(x), liste.index(x) oder text.index(x) suchen etwas, das gar nicht drin ist.
+
+**So behebst du es:**
+
+- Vorher prüfen: if x in liste: liste.remove(x)
+- Bei Text: text.find(x) gibt -1 zurück statt abzustürzen.
+
+### ValueError: arg is an empty sequence
+
+**Bedeutet:** max(), min() oder ähnliches bekommt eine LEERE Liste.
+
+**So behebst du es:**
+
+- Vorher prüfen: if zeiten: beste = min(zeiten)
+- Oder mit Standardwert: min(zeiten, default=0) (geht nicht in MicroPython – dort mit if prüfen).
+
+### ValueError: Tempo muss eine Zahl sein, z. B. 120
+
+**Bedeutet:** Die Meldung kommt von lcdlib und sagt schon auf Deutsch, was falsch ist.
+
+**So behebst du es:**
+
+- Den Text der Meldung lesen und den Wert in der genannten Zeile anpassen.
+- Erlaubte Werte stehen in docs/BEFEHLE.md beim Befehl.
+
+### ValueError: frequency must be from 1Hz to 40MHz
+
+**Bedeutet:** Die Frequenz (Tonhöhe bzw. PWM-Takt) ist zu klein, zu groß oder 0.
+
+**So behebst du es:**
+
+- Für Töne 20–20000 Hz benutzen, z. B. 440. Kein Ton: Lautstärke 0 oder noTone() statt Frequenz 0.
+- Kommt die Zahl aus einer Rechnung? Mit print() prüfen.
+
+### ValueError: I2C(3) doesn't exist
+
+**Bedeutet:** Diese Bus-Nummer (I2C, UART, Timer …) gibt es auf dem ESP32 nicht.
+
+**So behebst du es:**
+
+- ESP32: I2C(0) oder I2C(1), UART(1) oder UART(2), Timer(0) bis Timer(3).
+
 ### ValueError: invalid pin
 
 **Bedeutet:** Diese GPIO-Nummer gibt es nicht oder sie ist nicht erlaubt.
@@ -280,6 +390,15 @@ Auch so: `ValueError: invalid literal for int() with base 10: 'abc'`
 **So behebst du es:**
 
 - Anzahl angleichen, z. B. a, b = 1, 2
+
+### ValueError: chr() arg not in range(0x110000)
+
+**Bedeutet:** Ein Wert liegt außerhalb des erlaubten Bereichs (zu groß, zu klein, negativ oder 0).
+
+**So behebst du es:**
+
+- Den Wert in der genannten Zeile mit print() ausgeben.
+- Erlaubte Werte stehen meist in der Meldung (from … to …).
 
 ### ValueError: math domain error
 
@@ -308,6 +427,7 @@ Auch so: `ZeroDivisionError: division by zero`
 
 - Zählen beginnt bei 0: das erste Element ist liste[0], das letzte liste[-1].
 - Vorher prüfen: if i < len(liste):
+- Bei text.format(…): so viele Werte angeben, wie Platzhalter (geschweifte Klammern) im Text stehen.
 
 ### KeyError: 'Signal'
 
@@ -390,6 +510,104 @@ Auch so: `OSError: [Errno 111] ECONNREFUSED`
 - Ist der Empfänger am PC gestartet? Gleiche IP-Adresse und gleicher Port?
 - Sind ESP32 und PC im selben WLAN? Firewall am PC erlauben.
 
+### OSError: -202
+
+**Bedeutet:** Der Name eines Servers/PCs kann nicht gefunden werden – meist ist das WLAN nicht (mehr) verbunden.
+
+**So behebst du es:**
+
+- Erst prüfen: wlan.isconnected() muss True sein.
+- Statt eines Namens die IP-Adresse des PCs benutzen (z. B. "192.168.1.20").
+
+### OSError: [Errno 128] ENOTCONN
+
+**Bedeutet:** Die WLAN-Verbindung (Socket) ist nicht offen oder wurde schon geschlossen.
+
+**So behebst du es:**
+
+- Erst verbinden (s.connect(...)), dann senden – und nach close() nicht mehr benutzen.
+- Bei lcdlib.transfer: Empfänger am PC starten, dann neu verbinden.
+
+### OSError: [Errno 112] EADDRINUSE
+
+**Bedeutet:** Das Gerät oder der Anschluss ist gerade belegt (z. B. Port noch offen, SD-Karte schon eingebunden).
+
+**So behebst du es:**
+
+- ESP32 einmal neu starten (STOP bzw. Strg+D), dann das Programm wieder starten.
+- SD-Karte nur einmal einbinden (lcdlib.sd … nicht zweimal starten).
+
+### OSError: [Errno 13] EACCES
+
+**Bedeutet:** Zugriff verweigert: die Datei/der Ordner darf so nicht geöffnet oder geändert werden.
+
+**So behebst du es:**
+
+- Ist die Datei gerade noch woanders offen? Erst f.close().
+- Ordner kann man nicht wie eine Datei öffnen; Dateinamen prüfen.
+
+### OSError: [Errno 17] EEXIST
+
+**Bedeutet:** Die Datei oder der Ordner gibt es schon (z. B. os.mkdir zweimal).
+
+**So behebst du es:**
+
+- Vorher prüfen, ob es den Namen gibt – oder mit try/except OSError abfangen.
+
+### OSError: [Errno 21] EISDIR
+
+**Bedeutet:** Ordner und Datei verwechselt (Ordner wie Datei geöffnet, Datei wie Ordner benutzt, oder Ordner zum Löschen nicht leer).
+
+**So behebst du es:**
+
+- Pfad prüfen: "/sd/daten.csv" ist eine Datei, "/sd" ein Ordner.
+- Ordner erst leeren, dann os.rmdir().
+
+### OSError: [Errno 22] EINVAL
+
+**Bedeutet:** Ein Wert für die Hardware ist ungültig (z. B. falsche Pins für I²C/SD, falsche Einstellung beim WLAN oder Dateimodus).
+
+**So behebst du es:**
+
+- Pins und Werte in der genannten Zeile mit docs/HARDWARE.md vergleichen.
+- Dateimodus: "r", "w" oder "a" (bzw. "rb", "wb").
+
+### OSError: no SD card
+
+**Bedeutet:** Die SD-Karte antwortet nicht.
+
+**So behebst du es:**
+
+- Karte richtig einstecken, FAT32 formatieren, Kabel und Pins prüfen.
+- Siehe docs/HARDWARE.md (SD-Karte).
+
+### OSError: Wifi Internal Error
+
+**Bedeutet:** Das WLAN des ESP32 meldet ein Problem.
+
+**So behebst du es:**
+
+- ESP32 neu starten (Strg+D) und WLAN ganz am Anfang des Programms starten.
+- WLAN-Name und Passwort prüfen; nur 2,4-GHz-WLAN geht.
+
+### OSError: (-29312, 'MBEDTLS_ERR_SSL_CONN_EOF')
+
+**Bedeutet:** Die verschlüsselte Verbindung (https) ist abgebrochen.
+
+**So behebst du es:**
+
+- WLAN prüfen und es noch einmal versuchen; Uhrzeit des ESP32 stellen (ntptime) hilft manchmal.
+- Für lcdlib.transfer im eigenen WLAN wird kein https gebraucht.
+
+### OSError: [Errno 95] EOPNOTSUPP
+
+**Bedeutet:** Ein Problem mit Hardware, Datei oder WLAN (die Nummer sagt, welches).
+
+**So behebst du es:**
+
+- Kabel und Stromversorgung prüfen; ESP32 einmal neu starten.
+- Die genaue Meldung in den KI-Support einfügen.
+
 ### MemoryError: memory allocation failed, allocating 472 bytes
 
 **Bedeutet:** Der Arbeitsspeicher (RAM) des ESP32 ist voll.
@@ -454,6 +672,33 @@ Auch so: `SyntaxError: 'continue' not properly in loop`
 
 - Einrückung prüfen: return muss unter def … eingerückt sein.
 
+### SyntaxError: unindent doesn't match any outer indent level
+
+**Bedeutet:** Die Einrückung (Leerzeichen am Zeilenanfang) passt zu keiner Ebene darüber.
+
+**So behebst du es:**
+
+- Pro Ebene genau 4 Leerzeichen; die Zeile genauso weit einrücken wie die Zeilen derselben Ebene.
+- Keine Tabs mit Leerzeichen mischen (Thonny: Bearbeiten → Alles auswählen, dann Tab/Umschalt+Tab).
+
+### SyntaxError: can't assign to expression
+
+**Bedeutet:** Links vom = steht etwas, dem man nichts zuweisen kann – oft steht = statt == in einem if.
+
+**So behebst du es:**
+
+- Vergleichen mit ==: if wert == 1:
+- Zuweisen: der Variablenname steht LINKS: zeit = 5 (nicht 5 = zeit).
+
+### SyntaxError: positional arg after keyword arg
+
+**Bedeutet:** Die Reihenfolge der Werte in den Klammern stimmt nicht: Werte mit name=… müssen hinten stehen.
+
+**So behebst du es:**
+
+- Aufruf: f(1, 2, seconds=3) statt f(seconds=3, 1, 2)
+- def: def f(a, b=5): statt def f(a=5, b):
+
 ### SyntaxError: identifier redefined as global
 
 **Bedeutet:** global steht zu spät in der Funktion.
@@ -490,6 +735,108 @@ Auch so: `SyntaxError: can't assign to expression`
 **So behebst du es:**
 
 - Datei als UTF-8 speichern; Umlaute im Dateinamen vermeiden.
+- Bytes in Text: daten.decode() (ohne Angabe = UTF-8).
+
+### AssertionError: Wert falsch
+
+**Bedeutet:** Eine Prüfung mit assert ist falsch ausgegangen – das Programm hält absichtlich an.
+
+**So behebst du es:**
+
+- Die Bedingung hinter assert in der genannten Zeile ansehen: welcher Wert stimmt nicht? Mit print() ausgeben.
+
+### NotImplementedError
+
+**Bedeutet:** Diese Funktion gibt es auf diesem Gerät (oder in MicroPython) nicht.
+
+**So behebst du es:**
+
+- In docs/HARDWARE.md nachsehen, was der ESP32 kann; anderen Befehl nehmen.
+
+### StopIteration
+
+**Bedeutet:** next() wurde aufgerufen, obwohl keine Werte mehr da sind.
+
+**So behebst du es:**
+
+- Statt next() eine for-Schleife benutzen: for x in werte:
+- In einem Generator (yield) nicht raise StopIteration schreiben, sondern return.
+
+### SystemExit
+
+**Bedeutet:** sys.exit() wurde aufgerufen – das Programm hat sich absichtlich beendet.
+
+**So behebst du es:**
+
+- Kein Fehler. Soll es weiterlaufen, sys.exit() entfernen.
+
+### EOFError
+
+**Bedeutet:** input() wartet auf eine Eingabe, aber es kommt keine mehr (z. B. ohne Thonny am Strom oder Kommandozeile geschlossen).
+
+**So behebst du es:**
+
+- Ohne PC: statt input() Taster oder lcdlib-Tastatur benutzen.
+
+### TimeoutError
+
+**Bedeutet:** Eine Aufgabe (asyncio) hat zu lange gedauert oder wurde abgebrochen.
+
+**So behebst du es:**
+
+- Zeit bei wait_for(…, timeout) größer machen oder prüfen, warum die Aufgabe hängt.
+
+### ArithmeticError
+
+**Bedeutet:** Eine Rechnung ging nicht (zu groß, durch 0 …).
+
+**So behebst du es:**
+
+- Werte vor der Rechnung mit print() prüfen.
+
+### ViperTypeError
+
+**Bedeutet:** In einer @micropython.viper-Funktion passt eine Variablenart nicht.
+
+**So behebst du es:**
+
+- @micropython.viper entfernen oder Variablen mit int(...) festlegen.
+
+### TypeError: function takes no arguments
+
+**Bedeutet:** Ein Wert hat die falsche Art (Zahl, Text, Liste, None …) für diesen Befehl – oder es sind zu viele/zu wenige Werte in den Klammern.
+
+**So behebst du es:**
+
+- Mit print(type(wert), wert) nachsehen, was die Werte in der Zeile sind.
+- In docs/BEFEHLE.md nachsehen, welche Werte der Befehl braucht.
+
+### ValueError: invalid format
+
+**Bedeutet:** Der Wert hat die richtige Art (z. B. Text oder Zahl), aber einen Inhalt, den der Befehl nicht annimmt.
+
+**So behebst du es:**
+
+- Den Wert in der genannten Zeile mit print(repr(wert)) ausgeben.
+- In docs/BEFEHLE.md nachsehen, welche Werte erlaubt sind.
+
+### RuntimeError: irgendwas
+
+**Bedeutet:** Beim Ausführen ist etwas schiefgegangen, das Python nicht genauer einordnet. Der Text nach dem Doppelpunkt sagt, was los ist.
+
+**So behebst du es:**
+
+- Im Traceback die genannte Zeile ansehen; den Text der Meldung lesen.
+- Hardware (WLAN, I²C, SD) beteiligt? ESP32 einmal neu starten (Strg+D).
+
+### Exception: eigene Meldung
+
+**Bedeutet:** Ein Programmteil hat diesen Fehler absichtlich ausgelöst (raise). Der Text nach dem Doppelpunkt sagt, was los ist.
+
+**So behebst du es:**
+
+- Im Traceback die Zeile mit raise suchen – davor steht, warum.
+- Steht die Zeile in einer Bibliothek, liegt es meist an deinem Aufruf (Werte prüfen).
 
 ## Meldungen der Bibliothek (LCD ERROR / TON-FEHLER / OLED-FEHLER)
 

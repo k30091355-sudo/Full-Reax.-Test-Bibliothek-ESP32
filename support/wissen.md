@@ -29,6 +29,14 @@ Stürzt es ab, steht in der Kommandozeile zusätzlich, in welcher Zeile der
 Fehler ist, was er bedeutet und was man ändern muss (bei Tippfehlern mit
 „Meintest du …?“). Alle Fehler mit Lösung: docs/FEHLER.md.
 
+Auch ohne `lcdlib.run`: Stürzt eine Funktion ab, die ein Menü, eine Seite oder
+eine Taste (`lcdlib.on_button`) gestartet hat, erklärt lcdlib den Fehler sofort
+automatisch in der Kommandozeile. Für jeden anderen Fehler: die rote Meldung
+kopieren und in der Kommandozeile eintippen:
+`lcdlib.erklaere("NameError: name 'zeit' isn't defined")` – oder `lcdlib.warum()`
+für den letzten Fehler. In eigenem try/except: `except Exception as e: lcdlib.erklaere(e)`.
+Ausschalten der automatischen Erklärung: `lcdlib.fehlerhilfe(False)`.
+
 Nur importieren, was man wirklich benutzt: `from lcdlib import sd` und
 `from lcdlib import transfer` kosten RAM, auch wenn man sie nicht benutzt.
 

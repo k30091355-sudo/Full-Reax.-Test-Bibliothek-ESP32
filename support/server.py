@@ -965,6 +965,14 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/", "/index.html"):
             with open(os.path.join(HERE, "index.html"), "rb") as f:
                 self._send(200, "text/html; charset=utf-8", f.read())
+        elif path in ("/fehler", "/fehlerliste.html"):
+            # durchsuchbare Fehlerliste (docs/fehlerliste.html) – ohne KI, kostet nichts
+            try:
+                with open(os.path.join(ROOT, "docs", "fehlerliste.html"), "rb") as f:
+                    self._send(200, "text/html; charset=utf-8", f.read())
+            except OSError:
+                self._send(404, "text/plain; charset=utf-8",
+                           "Fehlerliste fehlt: python tools/fehler_doku.py".encode("utf-8"))
         elif path == "/api/info":
             query = self.path.split("?", 1)[1] if "?" in self.path else ""
             pc_id = dict(p.split("=", 1) for p in query.split("&") if "=" in p).get("pc", "")

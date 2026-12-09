@@ -128,6 +128,13 @@ def test_webseite_und_info(site):
     assert "lcdlib Support" in html
     info = json.loads(urllib.request.urlopen(url + "/api/info").read())
     assert info["model"] == support.DEFAULTS["model"] and info["abschnitte"] > 100
+    assert 'href="/fehler"' in html
+
+
+def test_fehlerliste_vom_server(site):
+    url, _ = site
+    html = urllib.request.urlopen(url + "/fehler").read().decode("utf-8")
+    assert "lcdlib Fehlerliste" in html and "regelFinden" in html
 
 
 def test_frage_wird_beantwortet(site):
