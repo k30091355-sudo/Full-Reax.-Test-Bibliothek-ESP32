@@ -550,10 +550,12 @@ class Checker:
         line = getattr(node, "lineno", None) if node is not None else None
         key = (art, line, text)
         if key in self._seen:
-            return
+            return None
         self._seen.add(key)
         code = self.lines[line - 1].strip() if line and line <= len(self.lines) else ""
-        self.out.append(Befund(art, line, text, code, funktion))
+        b = Befund(art, line, text, code, funktion)
+        self.out.append(b)
+        return b
 
     def _src(self, node):
         return ast.get_source_segment(self.code, node) or _unparse(node)
@@ -710,11 +712,16 @@ class Checker:
             return self.consts[node.id]
         return None
 
-    def _meintest(self, name, candidates):
+    @staticmethod
+    def _vorschlaege(name, candidates):
         cands = sorted(set(candidates))
         sim = _similar(name, cands)
         if not sim and len(name) >= 2:
             sim = [c for c in cands if c.lower().startswith(name.lower())][:3]
+        return sim
+
+    def _meintest(self, name, candidates):
+        sim = self._vorschlaege(name, candidates)
         return " Meintest du: {} ?".format(", ".join(sim)) if sim else ""
 
     # -------------------------------------------------- Typen von Variablen
@@ -790,9 +797,12 @@ class Checker:
             cls = base[1]
             if cls.complete and n.attr not in cls.members and not n.attr.startswith("_"):
                 var = n.value.id if isinstance(n.value, ast.Name) else "…"
-                self.add("fehler", n, "{}.{} gibt es nicht ({} ist ein {}).{}".format(
-                    var, n.attr, var, cls.name.replace("lcdlib.", "lcdlib."),
-                    self._meintest(n.attr, cls.members)), fname)
+                b = self.add("fehler", n, "{}.{} gibt es nicht ({} ist ein {}).{}".format(
+                    var, n.attr, var, cls.name, self._meintest(n.attr, cls.members)), fname)
+                if b is not None and var != "…":
+                    # für die sichere Tippfehler-Anzeige im Support
+                    b["falsch"] = var + "." + n.attr
+                    b["vorschlaege"] = self._vorschlaege(n.attr, cls.members)
             return
         if base.kind == "module" and n.attr not in base.members and not n.attr.startswith("_"):
             prefix = _unparse(n.value)
@@ -1565,7 +1575,7 @@ def frage_fuer_ki(frage, befunde=(), max_code=8000):
 
 
 # ================================================================ Befehle in Fragen
-_REF = re.compile(r"\b(lcdlib|sound|rtc|sd|transfer|menu|kb|tastatur|form|page|seite|liste)"
+_REF = re.compile(r"\b(lcdlib|sound|piezo|oled|rtc|sd|transfer|menu|kb|tastatur|form|page|seite|liste)"
                   r"\.([A-Za-z_]\w*)")
 _CALL = re.compile(r"\b([A-Za-z_]\w{3,})\s*\(")
 

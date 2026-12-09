@@ -460,13 +460,27 @@ def similar(name, candidates, limit=3):
             d = 0
         elif len(name) >= 3:
             d = _distance(low, cl)
-            if d > (1 if len(name) < 5 else 2):
+            if d > _max_abstand(len(name)):
                 continue
         else:
             continue
         found.append((d, c))
     found.sort()
+    if found and found[0][0] >= 3:
+        # bei vielen Tippfehlern nur die besten (sonst kommt Unsinn dazu)
+        found = [f for f in found if f[0] == found[0][0]]
     return [c for d, c in found[:limit]]
+
+
+def _max_abstand(n):
+    """Wie viele Tippfehler bei einem Namen der Länge n noch erlaubt sind."""
+    if n < 5:
+        return 1
+    if n < 8:
+        return 2
+    if n < 12:
+        return 3
+    return n // 3
 
 
 def explain_text(kind, msg, names=None):

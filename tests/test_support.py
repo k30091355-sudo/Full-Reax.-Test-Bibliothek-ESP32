@@ -521,3 +521,75 @@ def test_beschwerde_beantwortet_die_frage_davor_neu(site):
 def test_wissen_lautsprecher_code(kb):
     found = kb.search("wiie konfiguriere ich einen lautsprechr also welchen code brauche ichh", 3500)
     assert any("Lautsprecher / Buzzer" in c.title for c in found[:2]), titles(found[:3])
+
+
+# ---------------------------------------------------------------------------
+# Tippfehler in Befehlen sicher erkennen (ohne KI)
+# ---------------------------------------------------------------------------
+
+def tipps(frage):
+    befunde, _, fehlen = support.pruefung(frage)
+    return [(t["falsch"], t["richtig"]) for t in support.tippfehler(frage, fehlen, befunde)]
+
+
+@pytest.mark.parametrize("frage, falsch, richtig", [
+    ('lcdlib.print_cenntral(1, "Hallo")', "lcdlib.print_cenntral", "lcdlib.print_center"),
+    ('warum geht lcdlib.mesage("hi") nicht', "lcdlib.mesage", "lcdlib.message"),
+    ('oled.animtion("weinen")', "oled.animtion", "oled.animation"),
+    ("piezo.pieps(4)", "piezo.pieps", "piezo.piep"),
+    ('sound.plai("C D E")', "sound.plai", "sound.play"),
+    ("warum geht print_cenntral nicht", "print_cenntral", "lcdlib.print_center"),
+    ('import lcdlib\nm = lcdlib.Menu("Start")\nm.ad("Spiel", print)', "m.ad", "m.add"),
+    ("lcdlib.menu()", "lcdlib.menu", "lcdlib.Menu"),
+])
+def test_tippfehler_im_befehl_erkannt(frage, falsch, richtig):
+    assert (falsch, richtig) in tipps(frage)
+
+
+def test_tippfehler_gibt_richtige_zeile():
+    t = support.tippfehler('x = 1\nlcdlib.print_cenntral(1, "Hallo (du)")\n',
+                           support.pruefung('lcdlib.print_cenntral(1, "Hallo (du)")')[2])[0]
+    assert t["zeile_alt"] == 'lcdlib.print_cenntral(1, "Hallo (du)")'
+    assert t["zeile_neu"] == 'lcdlib.print_center(1, "Hallo (du)")'
+    assert "print_center" in t["befehl"]
+
+
+@pytest.mark.parametrize("frage", [
+    "hi",
+    "Wie mache ich ein Menü ohne Zurück?",
+    "Mein Lautsprecher piept zu spät, was kann ich machen?",
+    "def mein_test():\n    zaehler_neu = 3\n    mein_test()\n",
+    "import lcdlib\nlcdlib.print_center(1, 'Hallo')\nlcdlib.message('x', seconds=2)",
+    "from lcdlib import piezo\npiezo.piep(4)\npiezo.an(4, 2000)",
+    "print('hallo')\nlen([1, 2])\nrange(3)",
+    "oled.text_mitte('hi')",                     # Vorschlag nicht sicher genug
+    "import lcdlib\nb = lcdlib.Button(4)",       # Klasse/Funktion: nicht sicher
+    "x.print_cenntral()",                        # gehört zu fremdem Objekt
+    "zeit_ms = time.ticks_ms()\nprint(reax_zeit)",
+    "lcdlib.print_center(1, spieler_name)",
+])
+def test_keine_falschen_tippfehler(frage):
+    assert tipps(frage) == []
+
+
+def test_tippfehler_text_fuer_die_ki():
+    _, _, fehlen = support.pruefung("lcdlib.mesage('hi')")
+    text = support.tippfehler_text(support.tippfehler("lcdlib.mesage('hi')", fehlen))
+    assert "lcdlib.mesage" in text and "lcdlib.message" in text
+
+
+def test_tippfehler_im_support(site):
+    url, _ = site
+    msgs = ask(url, 'Warum geht das nicht?\nimport lcdlib\nlcdlib.print_cenntral(1, "Hallo")')
+    tipp = next(m for m in msgs if "tippfehler" in m)["tippfehler"]
+    assert tipp[0]["richtig"] == "lcdlib.print_center"
+    assert any("Tippfehler" in s and "print_center" in s for s in schritte(msgs))
+    system = FakeOllama.seen[0]["messages"][0]["content"]
+    assert "lcdlib.print_center" in system and "print_cenntral" in system
+    # die Doku zum richtigen Befehl wird mitgeschickt
+    assert "print_center(" in system
+
+
+def test_tippfehler_kasten_auf_der_webseite():
+    html = open(os.path.join(os.path.dirname(support.__file__), "index.html"), encoding="utf-8").read()
+    assert "m.tippfehler" in html and "function tippBox" in html

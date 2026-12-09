@@ -317,6 +317,8 @@ def test_nur_pruefen_ohne_ki(site):
     res = json.loads(post(site, "/api/pruefen", {"code": KOPF + "lcdlib.mesage('x')\n"}))
     assert res["code_gefunden"] and "Meintest du: message" in res["befunde"][0]["text"]
     assert FakeOllama.seen == []                    # keine KI gefragt
+    assert res["tippfehler"][0]["richtig"] == "lcdlib.message"
+    assert res["tippfehler"][0]["zeile_neu"] == "lcdlib.message('x')"
     res = json.loads(post(site, "/api/pruefen", {"code": "gibt es lcdlib.blink?"}))
     assert res["fehlen"] == [{"name": "lcdlib.blink", "aehnlich": ["cursor_blink"]}]
 

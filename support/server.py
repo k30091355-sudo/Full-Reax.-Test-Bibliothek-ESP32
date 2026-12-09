@@ -492,6 +492,120 @@ def pruefung_text(befunde, befehle, fehlen):
     return "\n".join(out)
 
 
+_WORT = re.compile(r"(?<![\w.])([A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+|[a-z][a-z0-9]{4,})\b(\s*\()?")
+_PY_NAMEN = set(dir(__builtins__) if isinstance(__builtins__, dict) is False else __builtins__) | {
+    "sleep", "sleep_ms", "ticks_ms", "ticks_diff", "randint", "range", "print", "input",
+    "value", "append", "format", "global", "return", "while", "elif", "import", "lambda",
+    "class", "break", "continue", "false", "true", "none", "pass", "yield", "async", "await",
+    "finally", "except", "raise", "assert", "nonlocal", "split", "strip", "lower", "upper",
+    "items", "keys", "values", "dumps", "loads", "write", "close", "flush", "machine"}
+
+
+def _bis_klammer_zu(text, start, auf):
+    """Text von start bis zur passenden schließenden Klammer (auf = nach „(“)."""
+    tiefe, i, zeichen = 1, auf, None
+    while i < len(text) and text[i] != "\n":
+        c = text[i]
+        if zeichen:
+            if c == zeichen:
+                zeichen = None
+        elif c in "\"'":
+            zeichen = c
+        elif c == "(":
+            tiefe += 1
+        elif c == ")":
+            tiefe -= 1
+            if tiefe == 0:
+                return text[start:i + 1]
+        i += 1
+    return ""
+
+
+def _sicher(falsch, vorschlaege):
+    """Ist der erste Vorschlag sicher genug, um ihn ohne KI zu zeigen?
+    Ganz nah (höchstens 2 Buchstaben anders) oder langer gleicher Anfang –
+    und kein zweiter Vorschlag, der genauso gut passt."""
+    if not vorschlaege:
+        return False
+    a, b = falsch.lower(), vorschlaege[0].lower()
+    d = HILFE._distance(a, b)
+    if falsch[:1].isupper() != vorschlaege[0][:1].isupper() and d > 0:
+        return False        # Button → buttons: Klasse/Funktion verwechselt, nicht sicher
+    if len(vorschlaege) > 1 and HILFE._distance(a, vorschlaege[1].lower()) <= d:
+        return False
+    if d <= 2:
+        return True
+    gleich = 0
+    while gleich < min(len(a), len(b)) and a[gleich] == b[gleich]:
+        gleich += 1
+    return gleich * 3 >= len(b) * 2
+
+
+def tippfehler(question, fehlen, befunde=()):
+    """Falsch geschriebene Befehle mit sicherem Vorschlag.
+    Liste von dicts: falsch, richtig, befehl (mit Werten), zeile_alt, zeile_neu."""
+    if pruefer is None or HILFE is None:
+        return []
+    lib = pruefer.library()
+    out, seen = [], set()
+
+    def add(falsch, richtig, beschreibung=True):
+        if falsch in seen:
+            return
+        seen.add(falsch)
+        e = lib.lookup(richtig) if beschreibung else None
+        befehl = pruefer.beschreibe(e) if e is not None else richtig
+        alt = neu = ""
+        kurz = falsch.split(".")[-1]
+        m = re.search(r"[\w.]*\b" + re.escape(kurz) + r"\s*\(", question)
+        if m:
+            alt = _bis_klammer_zu(question, m.start(), m.end())
+            if alt:
+                neu = re.sub(r"\b" + re.escape(kurz) + r"\b", richtig.split(".")[-1], alt)
+        out.append({"falsch": falsch, "richtig": richtig, "befehl": befehl,
+                    "zeile_alt": alt, "zeile_neu": neu})
+
+    # Methoden von eigenen Objekten, z. B. menu.ad → menu.add (vom Code-Prüfer)
+    for b in befunde:
+        if b.get("falsch") and _sicher(b["falsch"].split(".")[-1], b.get("vorschlaege")):
+            add(b["falsch"], b["falsch"].rsplit(".", 1)[0] + "." + b["vorschlaege"][0],
+                beschreibung=False)
+    for name, aehnlich in fehlen:
+        if _sicher(name.rsplit(".", 1)[-1], aehnlich):
+            base = name.rsplit(".", 1)[0]
+            add(name, base + "." + aehnlich[0])
+    # Namen ohne „lcdlib.“ davor, z. B. „warum geht print_cenntral nicht“
+    eigene = set(re.findall(r"\bdef\s+(\w+)|\b(\w+)\s*=(?!=)", question))
+    eigene = {a or b for a, b in eigene}
+    kandidaten = [n for n, e in lib.lcdlib.members.items()
+                  if e.kind in ("func", "class") and not n.startswith("_")]
+    for wort, klammer in _WORT.findall(question):
+        if (wort in lib.lcdlib.members or wort in eigene or wort.lower() in _PY_NAMEN
+                or any(wort == f.split(".")[-1] for f in seen)):
+            continue
+        if "_" not in wort and not klammer:
+            continue                    # normales deutsches Wort
+        sim = HILFE.similar(wort, kandidaten)
+        if sim and sim[0] != wort and _sicher(wort, sim):
+            add(wort, "lcdlib." + sim[0])
+    return out[:4]
+
+
+def tippfehler_text(liste):
+    """Teil des Systemprompts: sicher erkannte Tippfehler."""
+    if not liste:
+        return ""
+    out = ["TIPPFEHLER (vom Programm SICHER erkannt – das ist die Antwort auf die Frage). "
+           "Sag klar: Der Befehl ist falsch geschrieben, und zeig die korrigierte Zeile. "
+           "Erfinde KEINE andere Ursache (z. B. fehlende Klammern), wenn sie nicht stimmt:"]
+    for t in liste:
+        z = "- `{}` gibt es nicht. Richtig: `{}`".format(t["falsch"], t["befehl"])
+        if t["zeile_neu"] and t["zeile_neu"] != t["zeile_alt"]:
+            z += ". Korrigierte Zeile: `{}`".format(t["zeile_neu"])
+        out.append(z)
+    return "\n".join(out)
+
+
 _BLOCK = re.compile(r"```[ \t]*(?:python|py|micropython)?[ \t]*\n(.*?)```", re.S | re.I)
 
 
@@ -823,7 +937,16 @@ class Handler(BaseHTTPRequestHandler):
                 history = history[:-1]
             if history and history[-1].get("role") == "user":
                 history = history[:-1]
-        found = self.kb.search(" ".join(prev if nochmal else prev + [question]),
+        # Sichere Prüfung zuerst (ohne KI): so können erkannte Tippfehler
+        # auch die Doku-Suche verbessern (richtiger Befehl statt Tippfehler).
+        befunde, befehle, fehlen = pruefung(question)
+        try:
+            tipp = tippfehler(question, fehlen, befunde)
+        except Exception:           # darf den Support nie stoppen
+            tipp = []
+        suche = prev if nochmal else prev + [question]
+        suche = suche + [t["richtig"].replace(".", " ") for t in tipp]
+        found = self.kb.search(" ".join(suche),
                                int(self.cfg["context_chars"] * STUFEN[stufe]["doku"]))
         eigener = self._eigener_pc()
         pc, ip = self._keys(pc_id)
@@ -877,7 +1000,11 @@ class Handler(BaseHTTPRequestHandler):
                 code_zeilen = 0
         if code_zeilen:
             schritt("Ich prüfe deinen Code ({} Zeilen) …".format(code_zeilen))
-        befunde, befehle, fehlen = pruefung(question)
+        for t in tipp:
+            schritt("Mir ist ein Tippfehler aufgefallen: {} → {}".format(
+                t["falsch"].split(".")[-1], t["richtig"].split(".")[-1]))
+        if tipp:
+            out({"tippfehler": tipp})
         if code_zeilen:
             zahl = {}
             for b in befunde:
@@ -919,8 +1046,10 @@ class Handler(BaseHTTPRequestHandler):
                 ki_frage = ("{}\n\n(Meine Frage war: „{}“ – die vorige Antwort war falsch "
                             "oder hat nicht gepasst. Bitte beantworte genau diese Frage neu "
                             "und richtig, nur mit den Doku-Auszügen.)".format(question, prev[0]))
-            msgs = build_messages(ki_frage, history, found, self.cfg, stufe, bilder,
-                                  pruefung_text(befunde, befehle, fehlen))
+            extra = pruefung_text(befunde, befehle, fehlen)
+            if tipp:
+                extra = tippfehler_text(tipp) + ("\n" + extra if extra else "")
+            msgs = build_messages(ki_frage, history, found, self.cfg, stufe, bilder, extra)
             for text in ollama_stream(self.cfg, msgs, stats, stufe):
                 antwort.append(text)
                 out({"text": text})
@@ -951,7 +1080,12 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, UnicodeDecodeError, AttributeError):
             return self._send(400, "text/plain; charset=utf-8", "Ungültige Anfrage".encode("utf-8"))
         befunde, befehle, fehlen = pruefung(code)
+        try:
+            tipp = tippfehler(code, fehlen, befunde)
+        except Exception:
+            tipp = []
         res = {"befunde": befunde,
+               "tippfehler": tipp,
                "befehle": [pruefer.beschreibe(e) for e in befehle] if pruefer else [],
                "fehlen": [{"name": n_, "aehnlich": s_} for n_, s_ in fehlen],
                "code_gefunden": bool(pruefer and pruefer.looks_like_code(
