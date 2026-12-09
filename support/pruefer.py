@@ -25,7 +25,7 @@ ROOT = os.path.dirname(HERE)
 LIB = os.path.join(ROOT, "lcdlib")
 
 # Unterpakete, die man selbst importiert (from lcdlib import sound …)
-MODULES = ("sound", "rtc", "sd", "transfer", "oled")
+MODULES = ("sound", "piezo", "rtc", "sd", "transfer", "oled")
 # interne Namen, die nicht als Befehl gelten
 INTERN = {"state", "hold", "release"}
 

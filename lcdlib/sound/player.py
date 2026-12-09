@@ -301,6 +301,9 @@ class Player:
         self.start_t = timing.ticks_ms()
         self.written = 0
         self.end_t = None
+        # sofort die ersten Daten schreiben – sonst beginnt der Ton erst beim
+        # nächsten Einlesen der Tasten (hörbare Verzögerung)
+        self._pump(self.start_t, self.AHEAD_MS)
 
     def _pump(self, now, ahead_ms):
         out = self.out

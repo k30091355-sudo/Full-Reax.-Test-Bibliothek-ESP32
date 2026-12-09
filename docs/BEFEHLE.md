@@ -430,7 +430,7 @@ Danach funktionieren zusätzlich alle lcdlib-Befehle.
 
 ---
 
-## 13. Ton – `from lcdlib import sound`
+## 13. Ton – `from lcdlib import sound` und `piezo`
 
 Verkabelung: [HARDWARE.md → Ton](HARDWARE.md#ton-lautsprecher). Beispiele: `examples/einfach/ton/` (7 ganz kleine Programme nur mit `tone`/`noTone`), `examples/einfach/19_ton_ohne_lcd.py`, `examples/schwer/16_ton.py`.
 
@@ -456,6 +456,50 @@ tone(LAUTSPRECHER, 1000, 200)     # 1000 Hz für 200 ms
 | `tone(pin, frequenz)` | Dauerton mit der Frequenz in Hz, bis `noTone(pin)` |
 | `tone(pin, frequenz, dauer)` | Ton für `dauer` Millisekunden. Das Programm wartet so lange, danach ist der Ton aus |
 | `noTone(pin)` | Ton am Pin sofort aus (auch `no_tone(pin)` oder `sound.noTone()`) |
+
+### Piezo ohne Verzögerung – `from lcdlib import piezo`
+
+Für **Piezo-Summer**, wenn der Ton **sofort** da sein muss (Reaktionstest,
+Startsignal). Ein Lautsprecher mit Verstärker puffert den Ton kurz vorher –
+der Piezo hängt direkt am Pin, `piezo.an()` schaltet ihn ohne jedes Warten ein.
+Kein `init` und kein LCD nötig. Anschluss: Piezo **+** an den Pin, **−** an GND.
+
+```python
+from lcdlib import piezo
+
+PIEZO = 4
+
+piezo.an(PIEZO)            # Ton an – sofort
+piezo.aus(PIEZO)           # Ton aus
+piezo.piep(PIEZO)          # kurzer Piep (100 ms)
+piezo.ton(PIEZO, 440, 500) # 440 Hz, 500 ms lang
+```
+
+| Befehl | Aufgabe |
+|---|---|
+| `piezo.an(pin)` / `piezo.an(pin, hz)` | Ton an (Standard 2000 Hz, da sind Piezos am lautesten). Kehrt sofort zurück |
+| `piezo.aus(pin)` / `piezo.aus()` | Ton aus / alle Piezos aus |
+| `piezo.piep(pin, ms=100, hz=2000)` | Kurzer Piep (wartet) |
+| `piezo.ton(pin, hz, ms)` | Ton mit Länge (wartet). Ohne `ms`: Dauerton |
+| `piezo.alarm(pin, mal=3)` | Mehrmals schnell piepen |
+| `piezo.melodie(pin, "C4 E4 G4 C5:2")` | Melodie (Notenschrift wie unten) oder Liste `[(Hz, ms), ...]` |
+| `piezo.pause(ms)` | Warten |
+| `piezo.lautstaerke(0..10)` | Lautstärke (ohne Zahl: abfragen) |
+| `piezo.bereit(pin)` | Optional: Pin vorher vorbereiten – dann ist auch der allererste Ton sofort da |
+| `piezo.aktiv(pin)` | Für einen **aktiven** Summer (piept von selbst): danach nur an/aus |
+| `piezo.ist_an(pin)` | Läuft gerade ein Ton? |
+| `piezo.ende()` | Alles aus, Pins freigeben |
+
+Englische Namen gehen auch: `on`, `off`, `beep`, `tone`, `melody`, `volume`.
+
+**Welches nehmen?**
+
+| | `piezo` | `tone()` / `sound` |
+|---|---|---|
+| Ton kommt | sofort | Piezo: sofort · I2S-Verstärker: kurz verzögert (Puffer) |
+| Melodie im Hintergrund | nein (wartet) | ja |
+| WAV-Dateien, guter Klang | nein | ja (mit I2S-Verstärker) |
+| Am besten für | Reaktionstest, Signale, Piepen | Musik, Effekte, Menü-Klicks |
 
 **Optional – alle Ton-Befehle:**
 

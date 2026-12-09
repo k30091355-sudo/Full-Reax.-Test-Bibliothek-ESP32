@@ -648,7 +648,7 @@ sound.play("C4 D4 E4 F4 G4:2")        # Melodie, läuft im Hintergrund weiter
 sound.play_wav("/sd/ding.wav")        # WAV-Datei von der SD-Karte (nur MAX98357A)
 sound.feedback()                      # Klick bei jedem Tastendruck
 ```
-Alle Befehle und wie man Melodien schreibt: [BEFEHLE.md → Ton](BEFEHLE.md#13-ton--from-lcdlib-import-sound).
+Alle Befehle und wie man Melodien schreibt: [BEFEHLE.md → Ton](BEFEHLE.md#13-ton--from-lcdlib-import-sound-und-piezo).
 
 > Melodien laufen weiter, solange dein Programm Menüs, `lcdlib.update()` oder
 > `lcdlib.sleep_ms()` benutzt. Mit `time.sleep()` stockt der Ton – dann

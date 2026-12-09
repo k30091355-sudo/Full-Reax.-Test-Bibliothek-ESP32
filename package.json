@@ -10,18 +10,6 @@
       "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/compat.py"
     ],
     [
-      "lcdlib/hilfe.py",
-      "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/hilfe.py"
-    ],
-    [
-      "lcdlib/lists.py",
-      "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/lists.py"
-    ],
-    [
-      "lcdlib/state.py",
-      "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/state.py"
-    ],
-    [
       "lcdlib/core/__init__.py",
       "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/core/__init__.py"
     ],
@@ -58,6 +46,10 @@
       "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/core/renderer.py"
     ],
     [
+      "lcdlib/hilfe.py",
+      "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/hilfe.py"
+    ],
+    [
       "lcdlib/input/__init__.py",
       "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/input/__init__.py"
     ],
@@ -68,6 +60,10 @@
     [
       "lcdlib/input/cursor.py",
       "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/input/cursor.py"
+    ],
+    [
+      "lcdlib/lists.py",
+      "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/lists.py"
     ],
     [
       "lcdlib/menus/__init__.py",
@@ -116,6 +112,10 @@
     [
       "lcdlib/oled/font.py",
       "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/oled/font.py"
+    ],
+    [
+      "lcdlib/piezo.py",
+      "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/piezo.py"
     ],
     [
       "lcdlib/rtc/__init__.py",
@@ -172,6 +172,10 @@
     [
       "lcdlib/sound/wav.py",
       "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/sound/wav.py"
+    ],
+    [
+      "lcdlib/state.py",
+      "github:k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32/lcdlib/state.py"
     ],
     [
       "lcdlib/transfer/__init__.py",

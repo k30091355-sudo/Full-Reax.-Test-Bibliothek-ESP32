@@ -149,7 +149,8 @@ Menüfunktion lcdlib.EXIT zurück, schließt sich das Menü. Untermenüs liegen 
 - Menüfunktionen werden OHNE Werte aufgerufen: def Funktion(): mit leeren Klammern, \
 und bei menu.add die Funktion OHNE () übergeben.
 - lcdlib KANN: LCD, Tasten, Menüs, Listen, Ton/Lautsprecher/Buzzer \
-(`from lcdlib import tone, noTone` oder `from lcdlib import sound`), OLED \
+(`from lcdlib import tone, noTone`, `from lcdlib import piezo` = Piezo ohne \
+Verzögerung, oder `from lcdlib import sound`), OLED \
 (`from lcdlib import oled`), Uhrzeitmodul, SD-Karte, WLAN-Übertragung. \
 Behaupte NIE, lcdlib könne etwas davon nicht – schau in die Auszüge.
 - Für Ton, Tasten, Listen und Uhr ist kein LCD nötig.
@@ -197,7 +198,9 @@ funktioniert funktionier geht problem frage hilfe""".split())
 
 # Andere Wörter für dasselbe Thema → Wörter, die in der Doku stehen
 SYNONYME = {
-    "buzzer": "lautsprecher ton", "summer": "lautsprecher ton", "piezo": "lautsprecher ton",
+    "buzzer": "lautsprecher ton", "summer": "lautsprecher ton", "piezo": "lautsprecher ton piezo",
+    "latenz": "verzögerung piezo", "verzoegerung": "verzögerung piezo",
+    "verzögert": "verzögerung piezo", "spät": "verzögerung piezo",
     "speaker": "lautsprecher ton", "boxe": "lautsprecher", "box": "lautsprecher",
     "melodie": "ton melody", "musik": "ton melody", "sound": "ton",
     "smiley": "emoji", "smileys": "emoji", "smily": "emoji", "gesicht": "emoji",

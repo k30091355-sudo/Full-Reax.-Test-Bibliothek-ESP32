@@ -333,7 +333,8 @@ Test: `I2C(0, sda=Pin(21), scl=Pin(22)).scan()` zeigt 0x68 (Uhr) und 0x27 (LCD).
 ## Lautsprecher / Buzzer anschließen – welchen Code brauche ich?
 
 lcdlib KANN Ton: `from lcdlib import tone, noTone` (ganz einfach, wie
-Arduino) oder `from lcdlib import sound` (Melodien, Lautstärke, WAV).
+Arduino), `from lcdlib import piezo` (Piezo, Ton kommt ohne Verzögerung)
+oder `from lcdlib import sound` (Melodien, Lautstärke, WAV).
 Ein LCD ist dafür nicht nötig.
 
 Anschluss: Passiver Piezo-Summer (Buzzer): + an GPIO 4, − an GND (darf
@@ -366,6 +367,34 @@ sound.play("C4 E4 G4 C5:2", wait=True)  # Melodie
 sound.effect("fertig")         # eingebauter Ton, Namen: sound.effects()
 sound.volume(5)                # 0 bis 10
 ```
+
+## Piezo ohne Verzögerung (Reaktionstest, Startsignal) – piezo
+
+Wenn der Ton SOFORT kommen muss (z. B. beim Reaktionstest das Signal
+„jetzt!“), `from lcdlib import piezo` nehmen. Ein Lautsprecher mit
+Verstärker (I2S/MAX98357A) puffert den Ton vorher, dadurch kommt er etwas zu
+spät. Der Piezo hängt direkt am Pin: piezo.an() schaltet ohne Warten.
+Kein init, kein LCD nötig. Piezo + an GPIO 4, − an GND.
+
+```python
+from lcdlib import piezo
+
+PIEZO = 4
+piezo.bereit(PIEZO)          # optional: vorbereiten, dann ist schon der 1. Ton sofort da
+piezo.an(PIEZO)              # Ton an (2000 Hz) – kehrt sofort zurück
+piezo.aus(PIEZO)             # Ton aus
+piezo.piep(PIEZO)            # kurzer Piep (100 ms, wartet)
+piezo.ton(PIEZO, 440, 500)   # 440 Hz, 500 ms (wartet)
+piezo.an(PIEZO, 1000)        # Dauerton mit 1000 Hz
+piezo.alarm(PIEZO, mal=3)    # dreimal schnell piepen
+piezo.melodie(PIEZO, "C4 E4 G4 C5:2")
+piezo.lautstaerke(5)         # 0 bis 10
+piezo.aktiv(PIEZO)           # nur bei AKTIVEM Summer (piept von selbst)
+```
+
+Im Reaktionstest: `startzeit = ticks_ms()` und direkt danach `piezo.an(T)`,
+beim Drücken `piezo.aus(T)`. Bei einem Frühstart auch `piezo.aus(T)`.
+Englische Namen gehen auch: piezo.on, piezo.off, piezo.beep, piezo.tone.
 
 ## Ton ohne LCD
 

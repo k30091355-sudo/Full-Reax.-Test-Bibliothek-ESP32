@@ -479,6 +479,13 @@ def reset():
     PWM.active = {}
     I2S.instances = []
     RTC.value = None
+    import sys
+    pz = sys.modules.get("lcdlib.piezo")
+    if pz is not None:                 # alte PWM-Objekte vergessen
+        pz._pwm.clear()
+        pz._hz.clear()
+        pz._aktiv.clear()
+        pz._laut[0] = 10
 
 
 def _now():

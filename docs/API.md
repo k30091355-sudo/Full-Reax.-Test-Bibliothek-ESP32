@@ -752,6 +752,100 @@ Töne bei Bedienung: Klick bei Tastendruck, Ton bei Fehlern/Warnungen. Spielt ge
 
 Ton aus (wie noTone() bei Arduino). pin wird nur der Ähnlichkeit wegen angenommen.
 
+## piezo – `from lcdlib import piezo`
+
+### piezo.bereit(pin)
+
+Pin schon vorher vorbereiten (optional). Dann ist auch der allererste Ton ohne jede Verzögerung da.
+
+### piezo.an(pin, hz=STANDARD_HZ)
+
+Ton an – bleibt an, bis piezo.aus(pin) kommt. Kehrt sofort zurück.
+
+### piezo.aus(pin=None)
+
+Ton aus. Ohne Pin: alle Piezos aus.
+
+### piezo.ton(pin, hz, ms=None)
+
+Ton mit Frequenz hz. Mit ms: so lange spielen, dann aus (wartet). Ohne ms: Dauerton wie piezo.an().
+
+### piezo.piep(pin, ms=100, hz=STANDARD_HZ)
+
+Kurzer Piep (Standard: 100 ms).
+
+### piezo.pause(ms)
+
+Einfach warten (für Melodien zwischen zwei Tönen).
+
+### piezo.alarm(pin, mal=3, hz=2500)
+
+Alarm: mehrmals schnell piepen.
+
+### piezo.melodie(pin, noten, tempo=120)
+
+Melodie spielen (wartet bis fertig). noten: "C4 E4 G4 C5:2" (Notenschrift wie bei sound.play) oder Liste [(Hz, ms), ...] – Hz 0 ist eine Pause.
+
+### piezo.lautstaerke(stufe=None)
+
+Lautstärke 0 (still) bis 10 (laut). Ohne Zahl: aktuelle Stufe.
+
+### piezo.aktiv(pin)
+
+Für einen AKTIVEN Summer (piept von selbst, wenn Strom anliegt). Danach schalten an()/aus() den Pin nur ein und aus – die Tonhöhe bestimmt dann der Summer selbst.
+
+### piezo.ist_an(pin)
+
+True, wenn am Pin gerade ein Ton läuft.
+
+### piezo.ende()
+
+Alle Piezos aus und Pins freigeben.
+
+### piezo.on(pin, hz=STANDARD_HZ)
+
+Ton an – bleibt an, bis piezo.aus(pin) kommt. Kehrt sofort zurück.
+
+### piezo.off(pin=None)
+
+Ton aus. Ohne Pin: alle Piezos aus.
+
+### piezo.beep(pin, ms=100, hz=STANDARD_HZ)
+
+Kurzer Piep (Standard: 100 ms).
+
+### piezo.tone(pin, hz, ms=None)
+
+Ton mit Frequenz hz. Mit ms: so lange spielen, dann aus (wartet). Ohne ms: Dauerton wie piezo.an().
+
+### piezo.melody(pin, noten, tempo=120)
+
+Melodie spielen (wartet bis fertig). noten: "C4 E4 G4 C5:2" (Notenschrift wie bei sound.play) oder Liste [(Hz, ms), ...] – Hz 0 ist eine Pause.
+
+### piezo.volume(stufe=None)
+
+Lautstärke 0 (still) bis 10 (laut). Ohne Zahl: aktuelle Stufe.
+
+### piezo.prepare(pin)
+
+Pin schon vorher vorbereiten (optional). Dann ist auch der allererste Ton ohne jede Verzögerung da.
+
+### piezo.active(pin)
+
+Für einen AKTIVEN Summer (piept von selbst, wenn Strom anliegt). Danach schalten an()/aus() den Pin nur ein und aus – die Tonhöhe bestimmt dann der Summer selbst.
+
+### piezo.is_on(pin)
+
+True, wenn am Pin gerade ein Ton läuft.
+
+### piezo.stop(pin=None)
+
+Ton aus. Ohne Pin: alle Piezos aus.
+
+### piezo.deinit()
+
+Alle Piezos aus und Pins freigeben.
+
 ## rtc – `from lcdlib import rtc`
 
 ### rtc.report(message, title="LCD ERROR")
@@ -1170,4 +1264,4 @@ Lauftext von rechts nach links – bei zwei OLEDs über BEIDE hinweg. Emojis geh
 
 ---
 
-401 Befehle insgesamt.
+424 Befehle insgesamt.

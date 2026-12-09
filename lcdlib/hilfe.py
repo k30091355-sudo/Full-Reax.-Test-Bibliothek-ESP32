@@ -37,6 +37,7 @@ IMPORTS = {
     "tone": "from lcdlib import tone",
     "noTone": "from lcdlib import noTone",
     "sound": "from lcdlib import sound",
+    "piezo": "from lcdlib import piezo",
     "rtc": "from lcdlib import rtc",
     "sd": "from lcdlib import sd",
 }
@@ -627,6 +628,12 @@ def _stop_sound():
     if snd is not None:
         try:
             snd.stop()
+        except Exception:
+            pass
+    pz = sys.modules.get("lcdlib.piezo")
+    if pz is not None:
+        try:
+            pz.aus()
         except Exception:
             pass
 
