@@ -68,13 +68,21 @@ vom Aufbau, vom LCD oder einen Screenshot von Thonny mitschicken – bis zu 4
 pro Frage. Die Bilder werden vorher automatisch verkleinert. Das Modell muss
 Bilder können: `gemma3:4b` kann es, `gemma3:1b` nicht.
 
+Bei „Normal“ und „Gründlich“ **schreibt die KI zuerst den Text auf dem Bild
+ab** (Fehlermeldung, Code, LCD-Text). Diesen Text prüft dann das Programm
+sicher – genau wie eingetippten Code: Fehlermeldungen werden erkannt,
+Tippfehler in Befehlen gefunden. Danach geht die KI ein Foto vom Aufbau Kabel
+für Kabel durch (GND, VCC, SDA 21, SCL 22, Taster, Piezo) und sagt ehrlich,
+was sie nicht sicher erkennt. Abschalten (schneller, aber ungenauer):
+`python server.py --ohne-abschreiben`.
+
 **Aufwand** (über dem Eingabefeld, wird gemerkt):
 
 | Stufe | Antwort | kostet |
 |---|---|---|
 | ⚡ Schnell | sehr kurz, weniger Doku – am schnellsten | ×1 |
 | Normal | wie bisher | ×1,5 |
-| 🔍 Gründlich | prüft den Code Zeile für Zeile, erklärt Schritt für Schritt, mehr Doku – dauert länger | ×2,5 |
+| 🔍 Gründlich | denkt zuerst nach (aufklappbar: „💭 So habe ich nachgedacht“), prüft den Code Zeile für Zeile, erklärt Schritt für Schritt, mehr Doku – dauert länger | ×2,5 |
 
 Für „Schnell“ oder „Gründlich“ kann auch ein anderes Modell benutzt werden:
 `python server.py --model-schnell gemma3:1b --model-gruendlich qwen2.5-coder:7b`
@@ -188,10 +196,19 @@ werden z. B.:
   `menu.run()` läuft nie
 - Syntaxfehler wie `break` außerhalb einer Schleife
 
+**Tippfehler in Befehlen** (`lcdlib.print_cenntral`, `menu.ad`,
+`piezo.pieps`) erkennt das Programm sicher und zeigt sie in einem **grünen
+Kasten „✔ Tippfehler sicher erkannt (ohne KI)“** – mit deiner Zeile
+(durchgestrichen) und der richtigen Zeile darunter. Ist der Vorschlag nicht
+ganz sicher, erscheint kein grüner Kasten; dann hilft die KI.
+
 **Auch die KI wird geprüft:** Benutzt sie in ihrer Antwort einen Befehl oder
-Parameter, den es nicht gibt (z. B. `lcdlib.blink()`), erscheint unter der
-Antwort ein roter Kasten „⚠ Achtung – hier hat sich die KI vertan“ mit der
-richtigen Schreibweise.
+Parameter, den es nicht gibt (z. B. `lcdlib.blink()`), **schreibt sie die
+Antwort automatisch neu** – mit der Liste der falschen Befehle. Über der
+Antwort steht dann „🔧 Automatisch korrigiert“. Ist auch die zweite Fassung
+falsch, erscheint unter der Antwort ein roter Kasten „⚠ Achtung – hier hat
+sich die KI vertan“ mit der richtigen Schreibweise. Abschalten:
+`python server.py --ohne-korrektur`.
 
 **🔎 Nur prüfen** (über dem Eingabefeld) prüft sofort, ganz ohne KI – das
 kostet **keine Tokens**. Die Zeilennummern stimmen mit Thonny überein, wenn

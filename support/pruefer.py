@@ -19,6 +19,12 @@ import builtins
 import os
 import re
 import sys
+import warnings
+
+# Eingefügter Code wird nur untersucht, nie ausgeführt. Python-Warnungen wie
+# „invalid escape sequence“ beim Einlesen würden sonst das Server-Fenster füllen
+# (der Prüfer meldet solche Stellen selbst verständlich).
+warnings.filterwarnings("ignore", category=SyntaxWarning)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)

@@ -58,6 +58,12 @@
   @media (prefers-reduced-motion: reduce) { .step.run .ic { animation: none; } }
   .kiwarn { margin-top: 10px; padding: 8px 10px; border-left: 4px solid var(--err); border-radius: 6px; font-size: 13px; background: color-mix(in srgb, var(--err) 10%, transparent); }
   .kiwarn ul { margin: 4px 0; padding-left: 18px; }
+  .korr { margin: 0 0 8px; padding: 6px 10px; border-radius: 6px; font-size: 13px;
+          background: color-mix(in srgb, #12b76a 12%, transparent); border-left: 4px solid #12b76a; }
+  details.denken { margin: 0 0 10px; padding: 6px 10px; border-radius: 6px; font-size: 13px;
+                   color: var(--muted); background: color-mix(in srgb, var(--muted) 10%, transparent); }
+  details.denken summary { cursor: pointer; font-weight: 600; }
+  details.denken p, details.denken ul { margin: 4px 0; }
   .msg.tipp { background: var(--card); border-left: 4px solid #12b76a; }
   .msg.tipp h3 { margin: 0 0 6px; font-size: 14px; }
   .msg.tipp .tippname { margin: 6px 0 0; font-size: 14px; }
@@ -328,6 +334,26 @@ function esc(s) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 // Kleines, sicheres Markdown: Code-Blöcke, `Code`, **fett**, Absätze.
+// Nachdenken der KI (Modus Gründlich) steht vorne in <denken> … </denken>
+function teileDenken(t) {
+  const m = t.match(/^\s*<denken>/);
+  if (!m) return {denken: "", antwort: t, offen: false};
+  const rest = t.slice(m[0].length);
+  const i = rest.indexOf("</denken>");
+  if (i < 0) return {denken: rest, antwort: "", offen: true};
+  return {denken: rest.slice(0, i), antwort: rest.slice(i + 9).replace(/^\s+/, ""), offen: false};
+}
+function antwortHtml(t, fertig) {
+  const roh = t.trim();
+  if (!fertig && roh && "<denken>".startsWith(roh)) return "";   // Anfang kommt gerade
+  const d = teileDenken(t);
+  if (!d.denken.trim()) return render(d.antwort);
+  if (d.offen && fertig) return render(d.denken);   // Ende-Zeichen vergessen: alles ist Antwort
+  return '<details class="denken"' + (d.offen ? " open" : "") + '><summary>💭 ' +
+    (d.offen ? "Ich denke nach …" : "So habe ich nachgedacht") + "</summary>" +
+    render(d.denken.trim()) + "</details>" + render(d.antwort);
+}
+
 function render(md) {
   const parts = md.split(/```/);
   let html = "";
@@ -465,8 +491,10 @@ async function ask() {
     mitBildern.forEach(src => { const i = document.createElement("img"); i.src = src; i.alt = "Bild"; d.appendChild(i); });
     user.prepend(d);
   }
-  const box = add("bot", '<div class="steps"></div><div class="answer"></div>');
+  const box = add("bot", '<div class="steps"></div><div class="korr" hidden></div><div class="answer"></div>');
   const stepsEl = box.querySelector(".steps"), answerEl = box.querySelector(".answer");
+  const korrNotiz = box.querySelector(".korr");
+  let alteAntwort = "", neuSchreiben = false, korrNamen = "";
   // Kleine Arbeitsschritte („Ich prüfe deinen Code …“) – der letzte dreht sich
   function schritt(text) {
     stepsEl.querySelectorAll(".step.run").forEach(d => {
@@ -512,13 +540,26 @@ async function ask() {
         const m = JSON.parse(line);
         if (m.quellen) quellen = m.quellen;
         if (m.schritt) schritt(m.schritt);
+        if (m.korrektur) {
+          // Die KI hat Befehle erfunden – sie schreibt die Antwort gleich neu
+          alteAntwort = answer;
+          neuSchreiben = true;
+          korrNotiz.hidden = false;
+          korrNamen = m.korrektur.map(t => esc(t.split(" gibt es nicht")[0].split(": ")[0])).join(", ");
+          korrNotiz.innerHTML = "🔧 In meiner Antwort war ein Fehler (" + korrNamen +
+            " gibt es nicht) – ich schreibe sie richtig neu …";
+        }
         if (m.text) {
+          if (neuSchreiben) { answer = ""; neuSchreiben = false; }
           if (!answer) { schritt(null); stepsEl.classList.add("fertig"); }
           answer += m.text;
           const follow = atBottom();
-          answerEl.innerHTML = render(answer);
+          answerEl.innerHTML = antwortHtml(answer, false);
           if (follow) toBottom(); else downBtn.classList.add("show");
         }
+        if (m.korrigiert) korrNotiz.innerHTML = "🔧 Automatisch korrigiert: In der ersten Fassung stand " +
+          korrNamen + " – das gibt es nicht. Hier die richtige Antwort.";
+        if (m.korrektur_abbruch !== undefined) { answer = alteAntwort; korrNotiz.hidden = true; neuSchreiben = false; }
         if (m.fehler) fehler = m.fehler;
         if (m.tokens) zeigeTokens(m.tokens);
         if (m.tippfehler && m.tippfehler.length) {
@@ -539,10 +580,11 @@ async function ask() {
   schritt(null);
   if (fehler) {
     box.classList.add("err");
-    answerEl.innerHTML = render(answer) + "<p>" + esc(fehler) + "</p>";
+    answerEl.innerHTML = antwortHtml(answer, true) + "<p>" + esc(fehler) + "</p>";
   } else {
+    answerEl.innerHTML = antwortHtml(answer, true);
     history.push({role: "user", content: frage + (mitBildern.length ? " [mit Bild]" : "")},
-                 {role: "assistant", content: answer});
+                 {role: "assistant", content: teileDenken(answer).antwort || answer});
     const teile = [];
     if (quellen.length) teile.push("Quellen: " + quellen.join(" · "));
     if (kosten) teile.push("kostete " + zahl(kosten) + " Tokens (" + info.stufen[stufe].name + ")");

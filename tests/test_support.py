@@ -69,6 +69,7 @@ class FakeOllama(BaseHTTPRequestHandler):
     seen = []
     model_ok = True
     parts = ("Nimm ", "`Zurück=False`", ".")
+    queue = []          # Antworten nacheinander (danach immer parts)
 
     def log_message(self, *a):
         pass
@@ -86,7 +87,8 @@ class FakeOllama(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "application/x-ndjson")
         self.end_headers()
-        for part in FakeOllama.parts:
+        parts = FakeOllama.queue.pop(0) if FakeOllama.queue else FakeOllama.parts
+        for part in parts:
             self.wfile.write((json.dumps({"message": {"content": part}, "done": False}) + "\n").encode())
         self.wfile.write((json.dumps({"done": True, "eval_count": 100}) + "\n").encode())
 
@@ -106,6 +108,7 @@ def site():
     FakeOllama.seen = []
     FakeOllama.model_ok = True
     FakeOllama.parts = ("Nimm ", "`Zurück=False`", ".")
+    FakeOllama.queue = []
     yield "http://127.0.0.1:{}".format(srv.server_port), ollama
     srv.shutdown()
     ollama.shutdown()
@@ -593,3 +596,174 @@ def test_tippfehler_im_support(site):
 def test_tippfehler_kasten_auf_der_webseite():
     html = open(os.path.join(os.path.dirname(support.__file__), "index.html"), encoding="utf-8").read()
     assert "m.tippfehler" in html and "function tippBox" in html
+
+
+
+# ---------------------------------------------------------------------------
+# Selbstkorrektur, Nachdenken (Gründlich), Text auf Bildern abschreiben
+# ---------------------------------------------------------------------------
+RICHTIG = ("```python\nimport lcdlib\nlcdlib.init(sda=21, scl=22)\nlcdlib.cursor_blink(True)\n```",)
+
+
+def test_selbstkorrektur_bei_erfundenem_befehl(site):
+    url, _ = site
+    FakeOllama.queue = [FALSCH, RICHTIG]
+    msgs = ask(url, "Wie lasse ich das Display blinken?")
+    korr = next(m for m in msgs if "korrektur" in m)["korrektur"]
+    assert any("lcdlib.blink" in k for k in korr)
+    assert {"korrigiert": True} in msgs
+    assert not [m for m in msgs if "antwort_check" in m]       # zweite Fassung ist richtig
+    zweite = FakeOllama.seen[-1]["messages"]
+    assert zweite[-2]["role"] == "assistant" and "lcdlib.blink" in zweite[-2]["content"]
+    assert "AUTOMATISCHE PRÜFUNG DEINER ANTWORT" in zweite[-1]["content"]
+    # Text nach der Korrektur ist die neue Antwort
+    i = next(k for k, m in enumerate(msgs) if "korrektur" in m)
+    assert "".join(m.get("text", "") for m in msgs[i:]) == RICHTIG[0]
+    assert msgs[-1] == {"fertig": True}
+    # beide Durchgänge werden abgerechnet
+    assert next(m for m in msgs if "kosten" in m)["kosten"] > support.kosten(
+        "Wie lasse ich das Display blinken?", 100, "normal", 0, support.DEFAULTS)
+
+
+def test_keine_korrektur_bei_richtiger_antwort(site):
+    url, _ = site
+    FakeOllama.parts = RICHTIG
+    msgs = ask(url, "Wie lasse ich den Cursor blinken?")
+    assert not [m for m in msgs if "korrektur" in m]
+    assert len(FakeOllama.seen) == 1
+
+
+def test_selbstkorrektur_kann_man_ausschalten():
+    ollama = start(FakeOllama)
+    cfg = dict(support.DEFAULTS, port=0, selbstkorrektur=False,
+               ollama="http://127.0.0.1:{}".format(ollama.server_port))
+    srv = support.make_server(cfg)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        FakeOllama.seen, FakeOllama.queue, FakeOllama.parts = [], [], FALSCH
+        msgs = ask("http://127.0.0.1:{}".format(srv.server_port), "blinken?")
+        assert [m for m in msgs if "antwort_check" in m] and len(FakeOllama.seen) == 1
+    finally:
+        srv.shutdown()
+        ollama.shutdown()
+        FakeOllama.parts = ("Nimm ", "`Zurück=False`", ".")
+
+
+@pytest.mark.parametrize("text, antwort", [
+    ("Hallo", "Hallo"),
+    ("<denken>\n- Frage: Menü\n</denken>\nNimm `Zurück=False`.", "Nimm `Zurück=False`."),
+    ("  <denken>nur gedacht, Ende vergessen", "nur gedacht, Ende vergessen"),
+    ("Text mit <denken> mitten drin", "Text mit <denken> mitten drin"),
+])
+def test_ohne_denken(text, antwort):
+    assert support.ohne_denken(text) == antwort
+
+
+def test_gruendlich_denkt_zuerst_nach(site, kb):
+    found = kb.search("Menü", 2000)
+    system = support.build_messages("x", [], found, support.DEFAULTS, "gruendlich")[0]["content"]
+    assert "<denken>" in system and "</denken>" in system
+    for stufe in ("schnell", "normal"):
+        assert "<denken>" not in support.build_messages("x", [], found, support.DEFAULTS, stufe)[0]["content"]
+    url, _ = site
+    FakeOllama.parts = ("<denken>\n- Gefragt: lcdlib.blink?\n</denken>\n",) + RICHTIG
+    msgs = ask(url, "Wie blinkt der Cursor?", stufe="gruendlich")
+    assert any("denke erst nach" in s for s in schritte(msgs))
+    # erfundener Befehl NUR im Nachdenken zählt nicht als Fehler der Antwort
+    assert not [m for m in msgs if "korrektur" in m or "antwort_check" in m]
+
+
+def test_bild_text_wird_abgeschrieben_und_geprueft(site):
+    url, _ = site
+    FakeOllama.queue = [("```\nTraceback (most recent call last):\n  File \"<stdin>\", line 4\n"
+                         "NameError: name 'zeit' isn't defined\n```",), ("Antwort",)]
+    msgs = ask(url, "", bilder=[JPEG], stufe="normal")
+    erste, zweite = FakeOllama.seen[0], FakeOllama.seen[1]
+    assert erste["messages"][-1]["images"] == [JPEG]
+    assert erste["messages"][-1]["content"] == support.BILD_ABSCHREIBEN
+    assert erste["options"]["num_predict"] == 700
+    system = zweite["messages"][0]["content"]
+    assert "TEXT AUF DEM BILD" in system and "NameError" in system
+    assert "AUTOMATISCHE FEHLERANALYSE" in system            # sicher erkannt
+    s = schritte(msgs)
+    assert any("Auf dem Bild steht Text" in x for x in s) and any("NameError" in x for x in s)
+    assert "".join(m.get("text", "") for m in msgs) == "Antwort"
+
+
+def test_bild_mit_tippfehler_im_code(site):
+    url, _ = site
+    FakeOllama.queue = [("import lcdlib\nlcdlib.init()\nlcdlib.mesage('Hi', seconds=2)",), ("ok",)]
+    msgs = ask(url, "warum geht das nicht?", bilder=[JPEG])
+    tipp = next(m for m in msgs if "tippfehler" in m)["tippfehler"]
+    assert tipp[0]["richtig"] == "lcdlib.message"
+    assert "lcdlib.message('Hi', seconds=2)" == tipp[0]["zeile_neu"]
+
+
+def test_bild_ohne_text(site):
+    url, _ = site
+    FakeOllama.queue = [("KEIN TEXT",), ("Ich sehe ein Steckbrett.",)]
+    msgs = ask(url, "Ist das richtig verkabelt?", bilder=[JPEG])
+    system = FakeOllama.seen[1]["messages"][0]["content"]
+    assert "TEXT AUF DEM BILD" not in system and "SDA→GPIO 21" in system
+    assert not any("Auf dem Bild steht Text" in x for x in schritte(msgs))
+
+
+def test_schnell_schreibt_bild_nicht_ab(site):
+    url, _ = site
+    ask(url, "Was siehst du?", bilder=[JPEG], stufe="schnell")
+    assert len(FakeOllama.seen) == 1
+
+
+def test_webseite_kann_denken_und_korrektur():
+    html = open(os.path.join(os.path.dirname(support.__file__), "index.html"), encoding="utf-8").read()
+    for teil in ("function teileDenken", "m.korrektur", "m.korrigiert", "m.korrektur_abbruch",
+                 "details class=\\\"denken\\\"".replace("\\\\", "\\")):
+        assert teil.replace('\\"', '"') in html or teil in html, teil
+
+
+# ---------------------------------------------------------------------------
+# Kaputte Anfragen dürfen den Server nie zum Absturz bringen
+# ---------------------------------------------------------------------------
+def roh(url, path, data):
+    req = urllib.request.Request(url + path, data=data, headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, r.read().decode()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode()
+
+
+@pytest.mark.parametrize("stufe", [[], {}, ["gruendlich"], {"a": 1}, 5, None, "quatsch"])
+def test_stufe_mit_falschem_typ(site, stufe):
+    url, _ = site
+    msgs = ask(url, "Wie mache ich ein Menü?", stufe=stufe)
+    assert msgs[-1] == {"fertig": True}
+
+
+def test_kaputte_unicode_zeichen(site):
+    url, _ = site
+    st, txt = roh(url, "/api/frage", b'{"frage": "lcdlib.mesage(\\ud800)"}')
+    assert st == 200 and '"fertig"' in txt
+    st, txt = roh(url, "/api/pruefen", b'{"code": "lcdlib.mesage(\\ud800)"}')
+    assert st == 200 and json.loads(txt)["tippfehler"][0]["richtig"] == "lcdlib.message"
+
+
+def test_zu_tief_verschachtelt(site):
+    url, _ = site
+    tief = b"[" * 100000 + b"]" * 100000
+    for path in ("/api/frage", "/api/pruefen"):
+        st, _ = roh(url, path, tief)
+        assert st == 400
+
+
+@pytest.mark.parametrize("feld, wert", [
+    ("verlauf", [{"role": "user", "content": 5}, None, [], "x", {"role": "system", "content": "x"}]),
+    ("verlauf", {"a": 1}), ("pc", 5), ("pc", ["x"]), ("bilder", {"a": 1}), ("bilder", [5]),
+    ("frage", ["Menü"]), ("frage", 12), ("frage", {"x": 1}),
+])
+def test_felder_mit_falschem_typ(site, feld, wert):
+    url, _ = site
+    st, txt = roh(url, "/api/frage", json.dumps({"frage": "Menü?", feld: wert}).encode())
+    assert st in (200, 400)
+    if st == 200:
+        assert '"fertig"' in txt or '"fehler"' in txt
