@@ -101,7 +101,7 @@ True (Standard): Menüs, Tastaturen usw. gehen erst beim Loslassen einer Taste w
 
 ### lcdlib.button_pressed(name)
 
-True, wenn seit der letzten Abfrage gedrückt (bei step_on_release(True) erst nach dem Loslassen)
+True, wenn seit der letzten Abfrage gedrückt (bei step_on_release(True) erst nach dem Loslassen). Jeder Druck zählt nur einmal: Was ein Menü schon benutzt hat, meldet button_pressed() nicht noch einmal – und umgekehrt
 
 ### lcdlib.button_released(name)
 

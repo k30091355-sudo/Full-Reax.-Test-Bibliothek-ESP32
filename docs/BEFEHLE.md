@@ -87,6 +87,10 @@ Tasten heißen immer `"up"`, `"down"`, `"left"`, `"right"`, `"ok"`.
 | `hold()` / `release()` | Ausgaben sammeln und gemeinsam senden |
 | `reinit()` | Controller neu starten (z. B. nach Wackelkontakt), Inhalt wiederherstellen |
 
+**Sonderzeichen direkt im Text:** `ä ö ü ß ° µ → ←` kommen aus dem LCD,
+`Ä Ö Ü ↑ ↓ ♥ ✓` erzeugt lcdlib automatisch als eigene Zeichen
+(z. B. `lcdlib.print_at(0, 3, "↑Essen ↓Bett")`).
+
 **Eingebaute Symbole** (`write_glyph` / `icon`): `heart`, `bell`, `lock`,
 `check`, `wifi`, `thermo`, `deg`, `up`, `down`, `bat0`…`bat5`, `bar1`…`bar4`,
 `space`, `bs_l`/`bs_r` (Rücktaste), `Ä`, `Ö`, `Ü`.
@@ -97,7 +101,7 @@ Tasten heißen immer `"up"`, `"down"`, `"left"`, `"right"`, `"ok"`.
 
 | Befehl | Aufgabe |
 |---|---|
-| `button_pressed(name)` | `True`, wenn seit der letzten Abfrage gedrückt (bei `step_on_release(True)` erst nach dem Loslassen) |
+| `button_pressed(name)` | `True`, wenn seit der letzten Abfrage gedrückt (bei `step_on_release(True)` erst nach dem Loslassen). Jeder Druck zählt nur **einmal**: Was ein Menü schon benutzt hat, meldet `button_pressed()` nicht noch einmal – und umgekehrt |
 | `button_released(name)` | `True`, wenn losgelassen |
 | `button_held(name, ms=None)` | `True`, solange gedrückt (optional mindestens `ms`) |
 | `button_repeat(name)` | `True` beim Drücken und bei jeder Wiederholung (Wiederholung nur bei `step_on_release(False)`) |

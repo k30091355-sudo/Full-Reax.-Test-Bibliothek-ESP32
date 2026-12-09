@@ -56,6 +56,7 @@ class Rig:
         self.steps = 0
         self.max_steps = 20000
         self.gmap = glyph_map()
+        self.on_sleep = None        # Funktion(ms) nach jedem simulierten Warten
 
     def screen(self):
         return self.emu.screen_text(self.gmap)
@@ -74,6 +75,8 @@ class Rig:
         self.steps += 1
         if self.steps > self.max_steps:
             raise RuntimeError("Endlosschleife? Skript: {}\n{}".format(self.script[:3], self.show()))
+        if self.on_sleep is not None:
+            self.on_sleep(ms)
         nav = state.nav
         active = (nav is not None and nav.running) or state.buttons.waiting
         if not active or not self.script:

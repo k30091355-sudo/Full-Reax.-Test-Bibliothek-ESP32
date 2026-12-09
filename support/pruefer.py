@@ -912,11 +912,26 @@ class Checker:
                 if target is not None:
                     yield n, target
 
+    @staticmethod
+    def _returns_function(fdef):
+        """True, wenn die Funktion eine Funktion zurückgibt (Funktions-Fabrik,
+        z. B. def abspielen(name): def spielen(): …; return spielen).
+        Dann ist menu.add(text, abspielen(name)) richtig."""
+        inner = {n.name for n in fdef.body if isinstance(n, ast.FunctionDef)}
+        for n in ast.walk(fdef):
+            if isinstance(n, ast.Return) and n.value is not None:
+                if isinstance(n.value, ast.Lambda):
+                    return True
+                if isinstance(n.value, ast.Name) and n.value.id in inner:
+                    return True
+        return False
+
     def _check_menu_targets(self):
         for scope, fname in self._scopes():
             for call, target in self._menu_adds(scope, self._walk(scope)):
                 if isinstance(target, ast.Call) and isinstance(target.func, ast.Name) \
-                        and target.func.id in self.funcs:
+                        and target.func.id in self.funcs \
+                        and not self._returns_function(self.funcs[target.func.id]):
                     g = target.func.id
                     self.add("fehler", call, "Bei {}(…, {}()) die Klammern weglassen: {}. "
                              "Mit () wird {} sofort beim Bauen des Menüs ausgeführt statt beim "

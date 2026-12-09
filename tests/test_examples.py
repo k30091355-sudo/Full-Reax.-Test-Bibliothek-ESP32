@@ -9,11 +9,11 @@ from lcdlib import state
 from lcdlib.input.cursor import CHAR, NEXT
 
 EX = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "examples")
-FOLDERS = ("einfach", "schwer", os.path.join("einfach", "ton"))
+FOLDERS = ("einfach", "mittel", "schwer", os.path.join("einfach", "ton"))
 
 
 def path(name):
-    """Beispiel in examples/einfach, examples/schwer oder examples/einfach/ton finden."""
+    """Beispiel in examples/einfach, mittel, schwer oder einfach/ton finden."""
     for folder in FOLDERS:
         p = os.path.join(EX, folder, name)
         if os.path.exists(p):
@@ -298,3 +298,27 @@ def test_ton_7_klingel(rig, monkeypatch):
     finally:
         fake_machine.Pin._levels[27] = 1
         sound.deinit()
+
+
+def test_jedes_beispiel_wird_ausgefuehrt():
+    """Jedes Beispielprogramm muss in einem Test wirklich laufen (nicht nur kompilieren)."""
+    tests = os.path.dirname(os.path.abspath(__file__))
+    text = ""
+    for f in os.listdir(tests):
+        if f.startswith("test_") and f.endswith(".py"):
+            text += open(os.path.join(tests, f), encoding="utf-8").read()
+    fehlt = []
+    for ordner, _, dateien in os.walk(EX):
+        for f in dateien:
+            if f.endswith(".py") and '"{}"'.format(f) not in text:
+                fehlt.append(f)
+    assert not fehlt, "Beispiele ohne Test: {}".format(fehlt)
+
+
+def test_drei_stufen_je_etwa_zwanzig():
+    def zahl(ordner):
+        n = 0
+        for _, _, dateien in os.walk(os.path.join(EX, ordner)):
+            n += len([f for f in dateien if f.endswith(".py")])
+        return n
+    assert zahl("einfach") >= 20 and zahl("mittel") >= 20 and zahl("schwer") >= 20

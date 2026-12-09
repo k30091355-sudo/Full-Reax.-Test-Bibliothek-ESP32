@@ -177,6 +177,21 @@ def test_charset_modes(rig):
     assert rig.screen()[2].startswith("a\\b~")
 
 
+def test_arrows_heart_check_in_text(rig):
+    # ↑ ↓ ♥ ✓ gibt es nicht im LCD-ROM: werden eigene Zeichen (wie Ä Ö Ü)
+    lcdlib.print_at(0, 0, "↑Essen ↓Bett ♥ ✓ ←→")
+    assert rig.screen()[0].startswith("↑Essen ↓Bett ♥ ✓ ")
+    assert rig.emu.codes(0)[0] < 8 and rig.emu.codes(0)[7] < 8
+    assert rig.emu.codes(0)[17:19] == bytes([0x7F, 0x7E])     # ← → aus dem ROM
+    lcdlib.set_charset("ROM")
+    lcdlib.print_at(0, 1, "↑↓♥✓")
+    assert rig.emu.codes(1)[:4] == b"^v*+"
+    lcdlib.set_charset("ASCII")
+    lcdlib.print_at(0, 2, "↑↓")
+    assert rig.emu.codes(2)[:2] == b"^v"
+    lcdlib.set_charset("GERMAN")
+
+
 def test_raw_command_and_redraw(rig):
     lcdlib.print_at(0, 0, "HALLO")
     lcdlib.command(0x01)            # direktes Löschen am Puffer vorbei

@@ -337,7 +337,13 @@ Details: [docs/VERGLEICH.md](docs/VERGLEICH.md)
 
 ## Beispiele
 
-**`examples/einfach/`** – zum Anfangen:
+Rund 20 fertige Programme je Stufe – zum Ausprobieren und als **Vorlage** für
+eigene Projekte (Pins oben im Programm anpassen). Jedes Beispiel wird in den
+automatischen Tests wirklich ausgeführt (mit simulierten Tasten, Sensoren und Uhr).
+Pins wie überall: LCD/Uhr/OLED an SDA 21 · SCL 22, Tasten ↑32 ↓33 ←25 →26 OK 27,
+Piezo/Lautsprecher an 4, LED an 16, Poti/Sensor an 34.
+
+**`examples/einfach/`** – zum Anfangen (meist nur ein Bauteil):
 
 | Datei | Inhalt |
 |---|---|
@@ -352,6 +358,39 @@ Details: [docs/VERGLEICH.md](docs/VERGLEICH.md)
 | `ton/1_piep.py` … `ton/7_klingel.py` | **Ton ganz einfach, ohne LCD:** Piep, an/aus, tief/hoch, Tonleiter, Sirene, Melodie, Klingel mit Taster – nur `tone()` und `noTone()` |
 | `20_abspann.py` | Text läuft von unten nach oben (`credits`) |
 | `21_reaktionstest.py` | Kleiner Reaktionstest mit LED, Frühstart und Bestzeit |
+| `22_oled_text.py` … `24_oled_lauftext.py` | OLED: Text, Emojis, Lauftext |
+| `26_uhrzeit_konsole.py` | Uhrzeit vom Uhrzeitmodul in der Konsole (ohne LCD) |
+| `27_taster_konsole.py` | Taster abfragen, Anzeige in der Konsole |
+| `28_led_blinken.py` | LED blinken lassen |
+| `29_piezo_piep.py` | Piezo: piepen, Alarm, Melodie – ohne Verzögerung |
+| `30_lcd_zaehler.py` | Auf dem LCD zählen |
+| `31_poti_konsole.py` | Drehregler (Poti) lesen |
+| `32_uhr_lcd.py` | Datum und Uhrzeit auf dem LCD |
+
+**`examples/mittel/`** – zwei, drei Bauteile zusammen:
+
+| Datei | Inhalt |
+|---|---|
+| `40_taster_ton_lcd.py` | Mini-Klavier: Taste halten = Ton, LCD zeigt die Note |
+| `41_uhr_umschalten.py` | Uhr mit drei Ansichten (Uhrzeit, Datum, Temperatur) |
+| `42_wecker.py` | Weckzeit mit den Tasten stellen, Piezo weckt |
+| `43_stoppuhr.py` | Stoppuhr mit Zehntelsekunden |
+| `44_kuechentimer.py` | Küchentimer mit Balken und Melodie |
+| `45_besucherzaehler.py` | Zähler, jeder Besuch mit Uhrzeit gespeichert (Excel) |
+| `46_wuerfel.py` | Würfel mit Augen auf dem LCD und Klackern |
+| `47_quiz.py` | Quiz mit Auswahl-Antworten und Punkten |
+| `48_zahlenschloss.py` | PIN-Schloss: LED/Relais, Sperre nach 3 Fehlern |
+| `49_menue_steuerung.py` | Menü steuert LED-Helligkeit und Piezo |
+| `50_thermometer.py` | Temperatur mit Min/Max (Sensor im DS3231) |
+| `51_poti_ton.py` | Poti als Tonregler mit Balken |
+| `52_ampel.py` | Fußgängerampel mit drei LEDs und Taster |
+| `53_oled_uhr.py` | Große Uhr auf dem OLED |
+| `54_oled_gesicht.py` | Gesicht auf dem OLED mit den Tasten steuern |
+| `55_metronom.py` | Metronom, Tempo mit ↑/↓ |
+| `56_messwerte_liste.py` | 10 Messwerte speichern und auswerten |
+| `57_lauftext.py` | Eigenen Text eintippen, als Lauftext zeigen |
+| `58_jukebox.py` | Lieder im Menü auswählen |
+| `59_nachtlicht.py` | Lichtsensor schaltet LED, Schwelle einstellbar |
 
 **`examples/schwer/`** – für mehr:
 
@@ -369,6 +408,14 @@ Details: [docs/VERGLEICH.md](docs/VERGLEICH.md)
 | `15_einstellungen.py` | Werte direkt im Menü, Energiesparmodus |
 | `16_ton.py` | Piep, Melodien, eingebaute Töne, WAV, Tastenklicks |
 | `17_uhr.py` | Uhrzeitmodul: Uhr anzeigen und stellen, Temperatur |
+| `25_oled_stimmung.py` | Reaktionstest mit LCD-Menü und zwei OLEDs als Gesicht |
+| `60_wecker_komplett.py` | Wecker mit Menü, Schlummern, Weckzeit bleibt gespeichert |
+| `61_merkspiel.py` | Merkspiel: Töne und Pfeile nachdrücken, Rekord |
+| `62_datenlogger.py` | Messwerte mit Datum/Uhrzeit als CSV auf die SD-Karte |
+| `63_haustier.py` | Kleines Haustier: füttern, spielen, schlafen (OLED + LCD) |
+| `64_rundenzeiten.py` | Rundenzeiten stoppen, beste Runde gespeichert |
+| `65_zahlenraten.py` | Zahlenraten mit drei Stufen und Rekord |
+| `66_lerntimer.py` | Lern-Timer: Lernen und Pause im Wechsel |
 
 ## Aufbau des Repositorys
 
@@ -388,7 +435,7 @@ lcdlib/
 └── sound/             notes (Melodien), player (PWM/I2S), wav
 pc/                    receiver.py, receiver_config.json, send_test.py
 support/               KI-Support-Webseite (server.py, index.html, wissen.md)
-examples/              Beispielprogramme: einfach/ und schwer/
+examples/              Beispielprogramme: einfach/, mittel/ und schwer/
 docs/                  ANLEITUNG, ANLEITUNG_CMD, SKIZZEN, BEFEHLE, FEHLER, HARDWARE, CODE, VERGLEICH
 tests/                 automatische Tests (pytest) mit LCD-Emulator
 tools/                 simulator, fake_machine (Emulator), fake_network, benchmark, skizzen, anleitung_bilder, fehler_doku,

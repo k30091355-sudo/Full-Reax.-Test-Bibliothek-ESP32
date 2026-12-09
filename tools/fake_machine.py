@@ -190,6 +190,46 @@ class Pin:
         cls._levels[num] = level
 
 
+class ADC:
+    """ADC-Nachbau (Poti, Lichtsensor ...). Wert setzen: ADC.set_value(34, 0..65535)
+    oder eine Funktion ADC.set_value(34, lambda: ...)."""
+    ATTN_0DB = 0
+    ATTN_2_5DB = 1
+    ATTN_6DB = 2
+    ATTN_11DB = 3
+    WIDTH_9BIT = 0
+    WIDTH_10BIT = 1
+    WIDTH_11BIT = 2
+    WIDTH_12BIT = 3
+    values = {}
+
+    def __init__(self, pin, atten=None):
+        self.num = pin.num if isinstance(pin, Pin) else pin
+        if self.num not in (32, 33, 34, 35, 36, 37, 38, 39):
+            raise ValueError("invalid Pin for ADC")
+
+    @classmethod
+    def set_value(cls, num, u16):
+        cls.values[num] = u16
+
+    def atten(self, a):
+        pass
+
+    def width(self, w):
+        pass
+
+    def read_u16(self):
+        v = ADC.values.get(self.num, 32768)
+        v = v() if callable(v) else v
+        return max(0, min(65535, int(v)))
+
+    def read(self):
+        return self.read_u16() >> 4
+
+    def read_uv(self):
+        return self.read_u16() * 3300000 // 65535
+
+
 class _I2CBase:
     devices = {}        # Adresse -> HD44780Emu (vom Test gesetzt)
 
@@ -475,6 +515,7 @@ def attach_lcd(cols=20, rows=4, address=0x27, pin_map=None, backlight_active_low
 def reset():
     _I2CBase.devices = {}
     Pin._levels = {}
+    ADC.values = {}
     PWM.log = []
     PWM.active = {}
     I2S.instances = []
