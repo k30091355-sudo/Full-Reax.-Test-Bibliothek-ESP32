@@ -59,6 +59,7 @@ def init(pin=None, bclk=None, lrc=None, din=None, volume=7, i2s_id=0):
     clash = _conflict(pins)
     if clash:
         return report(clash)
+    _piezo_freigeben(pins)
     try:
         out = I2SOut(bclk, lrc, din, i2s_id) if i2s else PWMOut(pin)
     except Exception as e:
@@ -87,6 +88,24 @@ def kind():
     """"pwm", "i2s" oder None."""
     p = _s["player"]
     return p.out.kind if p else None
+
+
+def _piezo_freigeben(pins):
+    """Benutzt lcdlib.piezo einen dieser Pins, wird er dort freigegeben."""
+    import sys
+    pz = sys.modules.get("lcdlib.piezo")
+    if pz is None:
+        return
+    for p in pins:
+        obj = pz._pwm.pop(p, None)
+        pz._hz.pop(p, None)
+        pz._aktiv.pop(p, None)
+        if obj is not None:
+            try:
+                obj.duty_u16(0)
+                obj.deinit()
+            except Exception:
+                pass
 
 
 def _conflict(pins):

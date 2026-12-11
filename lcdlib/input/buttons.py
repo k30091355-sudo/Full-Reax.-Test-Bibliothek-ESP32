@@ -193,10 +193,24 @@ class Buttons:
             h(now)
 
     def event(self):
-        """Nächstes Ereignis (name, art) aus der Warteschlange oder None."""
-        if self.queue:
-            return self.queue.pop(0)
-        return None
+        """Nächstes Ereignis (name, art) aus der Warteschlange oder None.
+        Das Ereignis ist damit verbraucht: button_pressed() & Co. melden es
+        danach nicht noch einmal (z. B. ← im Menü und danach eine eigene
+        Schleife in einer Menüfunktion, die auf ← reagiert)."""
+        if not self.queue:
+            return None
+        name, kind = self.queue.pop(0)
+        b = self.buttons.get(name)
+        if b is not None:
+            if kind == PRESS:
+                b.f_pressed = False
+            elif kind == RELEASE:
+                b.f_released = False
+            elif kind == REPEAT:
+                b.f_repeat = False
+            elif kind == HOLD:
+                b.f_hold = False
+        return name, kind
 
     def ignore_held(self):
         """Tasten, die JETZT gedrückt sind, bis zum Loslassen ignorieren.
@@ -224,12 +238,23 @@ class Buttons:
             report("Taste '{}' ist nicht definiert. Erst lcdlib.buttons(...) aufrufen.".format(name))
         return b
 
+    def _drop(self, name, kinds):
+        """Ein mit button_pressed() & Co. abgefragtes Ereignis auch aus der
+        Warteschlange nehmen – sonst führt ein Menü es später noch einmal aus
+        (z. B. OK in einer eigenen Schleife innerhalb einer Menüfunktion)."""
+        q = self.queue
+        for i in range(len(q)):
+            if q[i][0] == name and q[i][1] in kinds:
+                q.pop(i)
+                return
+
     def pressed(self, name):
         """True, wenn die Taste seit der letzten Abfrage gedrückt wurde."""
         self.update()
         b = self._get(name)
         if b and b.f_pressed:
             b.f_pressed = False
+            self._drop(name, (PRESS,))
             return True
         return False
 
@@ -238,6 +263,7 @@ class Buttons:
         b = self._get(name)
         if b and b.f_released:
             b.f_released = False
+            self._drop(name, (RELEASE,))
             return True
         return False
 
@@ -258,6 +284,7 @@ class Buttons:
         if b and (b.f_repeat or b.f_pressed):
             b.f_repeat = False
             b.f_pressed = False
+            self._drop(name, (PRESS, REPEAT))
             return True
         return False
 

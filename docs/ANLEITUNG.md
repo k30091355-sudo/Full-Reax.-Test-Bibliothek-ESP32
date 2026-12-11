@@ -447,6 +447,7 @@ Was jedes Beispiel auf dem LCD zeigt, steht mit Bildern in
 | einfach | `06_zahlen.py` | Zahlentastatur |
 | einfach | `18_uhr_einfach.py` | Uhrzeitmodul mit sechs Befehlen |
 | einfach | `19_ton_ohne_lcd.py` | Ton ganz ohne LCD |
+| einfach/ton | `1_piep.py` … `7_klingel.py` | Ton in winzigen Schritten: Piep, an/aus, Tonleiter, Sirene, Melodie, Klingel |
 | einfach | `20_abspann.py` | Text läuft von unten nach oben |
 | einfach | `21_reaktionstest.py` | kleiner Reaktionstest mit LED und Frühstart |
 | schwer | `05_tastatur.py` | Buchstabentastatur |
@@ -647,7 +648,7 @@ sound.play("C4 D4 E4 F4 G4:2")        # Melodie, läuft im Hintergrund weiter
 sound.play_wav("/sd/ding.wav")        # WAV-Datei von der SD-Karte (nur MAX98357A)
 sound.feedback()                      # Klick bei jedem Tastendruck
 ```
-Alle Befehle und wie man Melodien schreibt: [BEFEHLE.md → Ton](BEFEHLE.md#13-ton--from-lcdlib-import-sound).
+Alle Befehle und wie man Melodien schreibt: [BEFEHLE.md → Ton](BEFEHLE.md#13-ton--from-lcdlib-import-sound-und-piezo).
 
 > Melodien laufen weiter, solange dein Programm Menüs, `lcdlib.update()` oder
 > `lcdlib.sleep_ms()` benutzt. Mit `time.sleep()` stockt der Ton – dann

@@ -811,6 +811,7 @@ def scroll_text(text, row=0, loops=1, speed_ms=300):
 #   bei einem Absturz steht in der Kommandozeile, was man ändern muss.
 #   (lcdlib.run steht oben bei den Ansichten und ruft _run_safe auf.)
 def _run_safe(main, names=None):
+    state.in_run += 1
     try:
         return main()
     except KeyboardInterrupt:
@@ -828,13 +829,37 @@ def _run_safe(main, names=None):
                   "docs/FEHLER.md.".format(type(e).__name__, e))
             return None
         hilfe.crash(e, names)
+    finally:
+        state.in_run -= 1
     return None
 
 
 def explain(error, names=None):
-    """Erklärung zu einer Ausnahme als Text (z. B. in try/except: print(...))."""
+    """Erklärung zu einer Ausnahme als Text (z. B. in try/except: print(...)).
+    Geht auch mit dem Text einer Fehlermeldung."""
     from . import hilfe
-    return hilfe.explain(error, names)
+    if isinstance(error, BaseException):
+        return hilfe.explain(error, names)
+    return hilfe.explain_str(str(error), names)
+
+
+def erklaere(fehler=None, names=None):
+    """Fehler auf Deutsch erklären (ausgeben). Drei Arten:
+    lcdlib.erklaere()                     den letzten Fehler (aus Menü/run)
+    lcdlib.erklaere("NameError: ...")     eine eingefügte rote Meldung
+    except Exception as e: lcdlib.erklaere(e)   in eigenem try/except"""
+    from . import hilfe
+    return hilfe.erklaere(fehler, names)
+
+
+def warum():
+    """Warum ist das Programm abgestürzt? Erklärt den letzten Fehler."""
+    return erklaere()
+
+
+def fehlerhilfe(an=True):
+    """Fehler in Menü- und Tastenfunktionen automatisch erklären (Standard: an)."""
+    state.fehlerhilfe = bool(an)
 
 
 def credits(lines, speed=0.7, center=True, loops=1, skip=True):

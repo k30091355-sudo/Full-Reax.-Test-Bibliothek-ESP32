@@ -11,6 +11,10 @@ lcds = []               # alle LCDs: lcdlib.init(...) + lcdlib.add_lcd(...)
 buttons = Buttons()
 nav = None
 sound_event = None      # vom Modul lcdlib.sound gesetzt: f("fehler") usw.
+fehlerhilfe = True      # Fehler in Menü-/Tastenfunktionen sofort erklären
+erklaert = None         # zuletzt erklärter Fehler (nicht doppelt erklären)
+letzter = None          # letzter Fehler, den lcdlib gesehen hat (lcdlib.warum())
+in_run = 0              # > 0: lcdlib.run(...) erklärt selbst (mit ganzem Traceback)
 _warned = [False]
 
 

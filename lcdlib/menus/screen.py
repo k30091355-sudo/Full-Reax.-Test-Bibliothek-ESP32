@@ -15,6 +15,24 @@ from ..input.buttons import PRESS, REPEAT
 EXIT = "__exit__"       # Rückgabewert einer Menüfunktion: Menü schließen
 
 
+def _fehlerhilfe(e):
+    """Fehler in einer eigenen Funktion (Menü, Taste, Seite …): sofort auf
+    Deutsch erklären – auch ohne lcdlib.run(). Danach geht der Fehler ganz
+    normal weiter (Thonny zeigt ihn wie immer darunter)."""
+    from .. import state
+    state.letzter = e
+    if not state.fehlerhilfe or state.in_run or state.erklaert is e:
+        return
+    state.erklaert = e
+    try:
+        import gc
+        gc.collect()
+        from .. import hilfe
+        hilfe.auto(e)
+    except Exception:           # z. B. zu wenig RAM: dann nur Thonnys Meldung
+        pass
+
+
 class Screen:
     """Basisklasse. Eigene Ansichten überschreiben draw() und handle()."""
 
@@ -234,6 +252,13 @@ class Navigator:
 
     def step(self):
         """Ein Durchlauf: Tasten lesen, Ereignisse verteilen, zeichnen."""
+        try:
+            self._step()
+        except Exception as e:
+            _fehlerhilfe(e)
+            raise
+
+    def _step(self):
         self.buttons.update()
         while True:
             ev = self.buttons.event()

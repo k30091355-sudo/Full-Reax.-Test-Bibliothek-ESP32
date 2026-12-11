@@ -10,7 +10,8 @@
 # ("d", form_a, form_b)         form_a ohne form_b
 # Alle Werte im Quadrat 0..1 (x nach rechts, y nach unten).
 
-from .emoji_data import SMILEYS, SYMBOLS, ORDER, ALL, ALIASES, SCALE  # noqa: F401
+from .emoji_data import (SMILEYS, SYMBOLS, ORDER, ALL, ALIASES, SCALE,  # noqa: F401
+                         ANIMATIONS, ANIM_ALIASES)
 
 
 def norm(name):
@@ -25,6 +26,16 @@ def norm(name):
 
 def exists(name):
     return norm(name) in ALL
+
+
+def anim_norm(name):
+    n = str(name).strip().lower().replace(" ", "_").replace("-", "_")
+    for a, b in (("ae", "ä"), ("oe", "ö"), ("ue", "ü")):
+        cand = n.replace(a, b)
+        if cand in ANIMATIONS or cand in ANIM_ALIASES:
+            n = cand
+            break
+    return ANIM_ALIASES.get(n, n)
 
 
 # ================================================================ Formen lesen
@@ -142,7 +153,7 @@ def spans(s, u):
 from math import ceil as _ceil, floor as _floor  # noqa: E402
 
 _cache = {}
-_CACHE_MAX = 4               # fertig gezeichnete Emojis merken (für Animationen)
+_CACHE_MAX = 6               # fertig gezeichnete Emojis merken (für Animationen)
 
 
 def render(name, size):

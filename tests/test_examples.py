@@ -9,11 +9,11 @@ from lcdlib import state
 from lcdlib.input.cursor import CHAR, NEXT
 
 EX = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "examples")
-FOLDERS = ("einfach", "schwer")
+FOLDERS = ("einfach", "mittel", "schwer", os.path.join("einfach", "ton"))
 
 
 def path(name):
-    """Beispiel in examples/einfach oder examples/schwer finden."""
+    """Beispiel in examples/einfach, mittel, schwer oder einfach/ton finden."""
     for folder in FOLDERS:
         p = os.path.join(EX, folder, name)
         if os.path.exists(p):
@@ -51,6 +51,12 @@ SCRIPTS = {
                             "down", "down", "ok"],
     "18_uhr_einfach.py": [],
     "19_ton_ohne_lcd.py": [],
+    "1_piep.py": [],
+    "2_an_und_aus.py": [],
+    "3_tief_und_hoch.py": [],
+    "4_tonleiter.py": [],
+    "5_sirene.py": [],
+    "6_melodie.py": [],
     "22_oled_text.py": [],
     "23_oled_emojis.py": [],
     "24_oled_lauftext.py": [],
@@ -215,4 +221,104 @@ def test_example_17_uhr(rig, monkeypatch):
     assert seen[0][0].startswith("FREITAG")
     assert seen[0][1].strip() == "02.01.2026"
     assert seen[0][3].endswith("21.5°C     OK=MENÜ")
-    assert chip.current().date().isoformat() == "2026-01-02"
+    assert chip.current().tupel()[:3] == (2026, 1, 2)
+
+
+TON_ORDNER = os.path.join(EX, "einfach", "ton")
+
+
+def test_ton_beispiele_ohne_lcd_und_ganz_einfach():
+    """Die einfachen Ton-Beispiele: kein LCD, nur tone/noTone, kurz."""
+    for f in sorted(os.listdir(TON_ORDNER)):
+        if not f.endswith(".py"):
+            continue
+        text = open(os.path.join(TON_ORDNER, f), encoding="utf-8").read()
+        code = [z for z in text.splitlines() if z.strip() and not z.strip().startswith("#")]
+        assert "lcdlib.init" not in text and "import lcdlib\n" not in text, f
+        assert "sound." not in text, f
+        assert len(code) <= 30, (f, len(code))
+        assert "def " not in text, f                      # keine eigenen Funktionen
+
+
+def _toene(pin=4):
+    from tools import fake_machine
+    return [(f, d) for _, p, f, d in fake_machine.PWM.log if p == pin]
+
+
+@pytest.mark.parametrize("name, frequenzen", [
+    ("1_piep.py", [1000]),
+    ("2_an_und_aus.py", [440]),
+    ("3_tief_und_hoch.py", [200, 2000]),
+    ("4_tonleiter.py", [262, 294, 330, 349, 392, 440, 494, 523]),
+    ("5_sirene.py", [600, 800]),
+    ("6_melodie.py", [262, 294, 330, 349, 392, 440]),
+])
+def test_ton_beispiele_spielen_die_richtigen_toene(name, frequenzen, rig, monkeypatch):
+    from lcdlib.utils import timing
+    from tools import fake_machine
+    from lcdlib import sound
+    monkeypatch.setattr(time, "sleep", lambda s: timing.sleep_ms(int(s * 1000)))
+    fake_machine.PWM.log.clear()
+    try:
+        runpy.run_path(path(name), run_name="__main__")
+        gespielt = sorted({f for f, d in _toene() if d > 0})
+        assert gespielt == sorted(set(frequenzen)), gespielt
+        assert _toene()[-1][1] == 0                       # am Ende ist Ruhe
+    finally:
+        sound.deinit()
+
+
+def test_ton_7_klingel(rig, monkeypatch):
+    """Taster an Pin 27 drücken -> Ton, loslassen -> Ruhe."""
+    from tools import fake_machine
+    from lcdlib import sound
+
+    class Fertig(Exception):
+        pass
+
+    schritte = {"n": 0}
+
+    def sleep(s):
+        schritte["n"] += 1
+        n = schritte["n"]
+        if n == 5:
+            fake_machine.Pin._levels[27] = 0            # drücken
+        if n == 15:
+            assert any(d > 0 and f == 1000 for f, d in _toene()[-1:]), _toene()[-3:]
+            fake_machine.Pin._levels[27] = 1            # loslassen
+        if n == 20:
+            raise Fertig
+
+    monkeypatch.setattr(time, "sleep", sleep)
+    fake_machine.PWM.log.clear()
+    try:
+        with pytest.raises(Fertig):
+            runpy.run_path(path("7_klingel.py"), run_name="__main__")
+        assert _toene()[-1][1] == 0
+    finally:
+        fake_machine.Pin._levels[27] = 1
+        sound.deinit()
+
+
+def test_jedes_beispiel_wird_ausgefuehrt():
+    """Jedes Beispielprogramm muss in einem Test wirklich laufen (nicht nur kompilieren)."""
+    tests = os.path.dirname(os.path.abspath(__file__))
+    text = ""
+    for f in os.listdir(tests):
+        if f.startswith("test_") and f.endswith(".py"):
+            text += open(os.path.join(tests, f), encoding="utf-8").read()
+    fehlt = []
+    for ordner, _, dateien in os.walk(EX):
+        for f in dateien:
+            if f.endswith(".py") and '"{}"'.format(f) not in text:
+                fehlt.append(f)
+    assert not fehlt, "Beispiele ohne Test: {}".format(fehlt)
+
+
+def test_drei_stufen_je_etwa_zwanzig():
+    def zahl(ordner):
+        n = 0
+        for _, _, dateien in os.walk(os.path.join(EX, ordner)):
+            n += len([f for f in dateien if f.endswith(".py")])
+        return n
+    assert zahl("einfach") >= 20 and zahl("mittel") >= 20 and zahl("schwer") >= 20

@@ -68,13 +68,21 @@ vom Aufbau, vom LCD oder einen Screenshot von Thonny mitschicken – bis zu 4
 pro Frage. Die Bilder werden vorher automatisch verkleinert. Das Modell muss
 Bilder können: `gemma3:4b` kann es, `gemma3:1b` nicht.
 
+Bei „Normal“ und „Gründlich“ **schreibt die KI zuerst den Text auf dem Bild
+ab** (Fehlermeldung, Code, LCD-Text). Diesen Text prüft dann das Programm
+sicher – genau wie eingetippten Code: Fehlermeldungen werden erkannt,
+Tippfehler in Befehlen gefunden. Danach geht die KI ein Foto vom Aufbau Kabel
+für Kabel durch (GND, VCC, SDA 21, SCL 22, Taster, Piezo) und sagt ehrlich,
+was sie nicht sicher erkennt. Abschalten (schneller, aber ungenauer):
+`python server.py --ohne-abschreiben`.
+
 **Aufwand** (über dem Eingabefeld, wird gemerkt):
 
 | Stufe | Antwort | kostet |
 |---|---|---|
 | ⚡ Schnell | sehr kurz, weniger Doku – am schnellsten | ×1 |
 | Normal | wie bisher | ×1,5 |
-| 🔍 Gründlich | prüft den Code Zeile für Zeile, erklärt Schritt für Schritt, mehr Doku – dauert länger | ×2,5 |
+| 🔍 Gründlich | denkt zuerst nach (aufklappbar: „💭 So habe ich nachgedacht“), prüft den Code Zeile für Zeile, erklärt Schritt für Schritt, mehr Doku – dauert länger | ×2,5 |
 
 Für „Schnell“ oder „Gründlich“ kann auch ein anderes Modell benutzt werden:
 `python server.py --model-schnell gemma3:1b --model-gruendlich qwen2.5-coder:7b`
@@ -100,19 +108,71 @@ python server.py --lokal-begrenzt      (auch der eigene PC zählt – zum Auspro
 
 ## Über das Internet erreichbar (Cloudflare-Link)
 
-Erst `start_support.bat` starten, dann in einer **zweiten**
-Eingabeaufforderung:
+So bekommen andere einen Link zu deinem Support (ohne Cloudflare-Konto).
+
+**Einmalig:** `cloudflared` für Windows herunterladen
+(<https://github.com/cloudflare/cloudflared/releases>, Datei
+`cloudflared-windows-amd64.exe`). Sie landet meist im Ordner „Downloads“.
+
+**Jedes Mal:**
+
+1. `support\start_support.bat` doppelklicken – dieses Fenster offen lassen.
+2. **PowerShell** öffnen (Startmenü → „PowerShell“) und in den Ordner mit
+   der Datei wechseln:
+   ```
+   cd $HOME\Downloads
+   ```
+3. Den Tunnel starten:
+   ```
+   .\cloudflared-windows-amd64.exe tunnel --url http://127.0.0.1:8080
+   ```
+   Tipp: `.\cloudf` tippen und die **Tab-Taste** drücken – PowerShell
+   ergänzt den Namen.
+4. Nach ein paar Sekunden steht ein Kasten im Fenster:
+   ```
+   |  Your quick Tunnel has been created! Visit it at ...  |
+   |  https://irgendwas-irgendwas-irgendwas.trycloudflare.com  |
+   ```
+   **Diesen Link** öffnen bzw. weitergeben. `Registered tunnel connection`
+   darunter heißt: die Verbindung steht. Der Link kann bis zu einer Minute
+   brauchen, bis er geht – bei „Server nicht gefunden“ kurz warten und neu
+   laden.
+
+**Wichtig:**
+
+- **Beide Fenster offen lassen** (Support und PowerShell). Strg+C oder
+  Schließen beendet den Link. Außerdem müssen PC und Ollama laufen.
+- **Jeder Start gibt einen neuen Link.** Der alte geht danach nicht mehr –
+  den neuen weitergeben.
+- **`127.0.0.1` schreiben, nicht `localhost`.** Mit `localhost` versucht
+  cloudflared `[::1]:8080`, der Support hört dort nicht → Fehler
+  „connectex … actively refused“.
+- Wird `start_support.bat` neu gestartet (z. B. nach einem Update), läuft
+  der Tunnel weiter – Link einfach neu laden.
+- Jeder mit dem Link kann fragen – dafür gibt es das Token-Guthaben.
+
+Kürzer geht es, wenn du die Datei einmal umbenennst:
+`Rename-Item cloudflared-windows-amd64.exe cloudflared.exe` – danach reicht
+`.\cloudflared.exe tunnel --url http://127.0.0.1:8080`.
+
+## Was die KI gerade macht
+
+Über jeder Antwort steht in kleiner Schrift, was der Support gerade tut –
+der aktuelle Schritt dreht sich, fertige bekommen ein ✓:
 
 ```
-cloudflared tunnel --url http://127.0.0.1:8080
+✓ Ich lese deine Frage …
+✓ Ich schaue mir die Fehlermeldung an: NameError
+✓ Ich prüfe deinen Code (12 Zeilen) …
+✓ Code geprüft: 1 Fehler, 2 Hinweis(e)
+✓ Ich habe in der Doku nachgeschaut: „Ton – sound“ · „Lautsprecher“
+◌ Ich schreibe die Antwort …
 ```
 
-Wichtig: `127.0.0.1` schreiben, nicht `localhost` – sonst kommt
-„connectex: No connection could be made …“. Der Link
-`https://….trycloudflare.com` steht im Fenster und ändert sich bei jedem
-Start. Er geht nur, solange PC, Ollama, der Support und das
-cloudflared-Fenster laufen. Jeder mit dem Link kann fragen – dafür gibt es
-das Token-Guthaben.
+Die Suche in der Doku verzeiht Tippfehler („lautsprechr“, „lauftxet“) und
+kennt andere Wörter fürs selbe Thema (Buzzer → Ton, Smiley → Emoji,
+Knopf → Taster). Füllwörter wie „hi“, „also“, „welchen Code brauche ich“
+zählen dabei nicht mit.
 
 ## Code-Prüfung (ohne KI)
 
@@ -136,10 +196,19 @@ werden z. B.:
   `menu.run()` läuft nie
 - Syntaxfehler wie `break` außerhalb einer Schleife
 
+**Tippfehler in Befehlen** (`lcdlib.print_cenntral`, `menu.ad`,
+`piezo.pieps`) erkennt das Programm sicher und zeigt sie in einem **grünen
+Kasten „✔ Tippfehler sicher erkannt (ohne KI)“** – mit deiner Zeile
+(durchgestrichen) und der richtigen Zeile darunter. Ist der Vorschlag nicht
+ganz sicher, erscheint kein grüner Kasten; dann hilft die KI.
+
 **Auch die KI wird geprüft:** Benutzt sie in ihrer Antwort einen Befehl oder
-Parameter, den es nicht gibt (z. B. `lcdlib.blink()`), erscheint unter der
-Antwort ein roter Kasten „⚠ Achtung – hier hat sich die KI vertan“ mit der
-richtigen Schreibweise.
+Parameter, den es nicht gibt (z. B. `lcdlib.blink()`), **schreibt sie die
+Antwort automatisch neu** – mit der Liste der falschen Befehle. Über der
+Antwort steht dann „🔧 Automatisch korrigiert“. Ist auch die zweite Fassung
+falsch, erscheint unter der Antwort ein roter Kasten „⚠ Achtung – hier hat
+sich die KI vertan“ mit der richtigen Schreibweise. Abschalten:
+`python server.py --ohne-korrektur`.
 
 **🔎 Nur prüfen** (über dem Eingabefeld) prüft sofort, ganz ohne KI – das
 kostet **keine Tokens**. Die Zeilennummern stimmen mit Thonny überein, wenn
@@ -169,7 +238,9 @@ erfinden.
   `server.py` kennt die KI sie.
 - Welche Dateien benutzt werden, steht in `server.py` in der Liste `SOURCES`.
 - Nach Änderungen an der Bibliothek: `python tools/api_doku.py` (aktualisiert
-  docs/API.md) und `python tools/fehler_doku.py` (docs/FEHLER.md).
+  docs/API.md) und `python tools/fehler_doku.py` (docs/FEHLER.md und docs/fehlerliste.html).
+  Die Fehlerliste zum Suchen gibt es auch über den Server: Knopf **🔎 Fehlerliste** oben
+  auf der Support-Seite (Adresse `/fehler`, ohne KI, kostet keine Tokens).
 
 ## Wenn es nicht klappt
 
@@ -177,9 +248,12 @@ erfinden.
 |---|---|
 | „Ollama läuft nicht“ | Ollama starten (Startmenü → Ollama) |
 | „Das Modell … ist nicht installiert“ | `ollama pull gemma3:4b` ausführen |
+| Seite zeigt alten Stand (z. B. weniger Doku-Abschnitte als das Fenster, keine 📷-Taste) | Ein alter Support läuft noch im Hintergrund: alle Support-Fenster schließen; in PowerShell `netstat -ano \| findstr :8080`, dann `taskkill /PID <Nummer> /F`; neu starten, im Browser Strg+F5 |
 | „Port 8080 ist schon belegt“ | `python server.py --port 8081` und <http://localhost:8081> öffnen |
 | Antworten sehr langsam | Stufe „⚡ Schnell“, kleineres Modell (`gemma3:1b`) oder PC mit Grafikkarte |
 | „… kann keine Bilder ansehen“ | Modell mit Bildern nehmen: `gemma3:4b` |
 | „Deine Tokens sind aufgebraucht“ | warten bis zur angezeigten Uhrzeit, oder `--tokens` erhöhen |
-| cloudflared: „connectex … refused“ | `--url http://127.0.0.1:8080` statt `localhost`; läuft `start_support.bat`? |
+| cloudflared: „connectex … refused“ / `dial tcp [::1]:8080` | `--url http://127.0.0.1:8080` statt `localhost`; läuft `start_support.bat`? |
+| PowerShell: „.\cloudflared.exe … wurde nicht als Name … erkannt“ | Datei heißt anders: `dir *cloudflare*` zeigt den Namen, meist `.\cloudflared-windows-amd64.exe`; in den richtigen Ordner wechseln (`cd $HOME\Downloads`) |
+| Browser: „Server nicht gefunden“ bei `….trycloudflare.com` | Link ist alt (Tunnel wurde beendet/neu gestartet) → neuen Link aus dem PowerShell-Fenster nehmen; oder kurz warten, neue Links brauchen bis zu einer Minute |
 | Antwort erfindet Befehle | größeres Modell nehmen; Frage genauer stellen; fehlendes Wissen in `wissen.md` ergänzen |

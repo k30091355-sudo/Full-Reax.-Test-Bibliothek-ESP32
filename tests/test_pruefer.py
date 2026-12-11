@@ -118,6 +118,15 @@ def test_menuefunktion_mit_klammern_oder_parametern():
     assert "lcdlib.run(H, globals())" in t
 
 
+def test_menuefunktion_aus_fabrik_ist_richtig():
+    # abspielen(name) gibt eine Funktion zurück -> menu.add(name, abspielen(name)) ist ok
+    code = KOPF + ("def abspielen(name):\n    def spielen():\n        print(name)\n"
+                   "    return spielen\n\ndef mit_lambda(n):\n    return lambda: print(n)\n\n"
+                   "menu = lcdlib.Menu('M')\nmenu.add('a', abspielen('a'))\n"
+                   "menu.add('b', mit_lambda('b'))\nmenu.run()\n")
+    assert not [t for t in texte(code, "fehler") if "Klammern" in t]
+
+
 def test_menue_kreis_wie_im_reaktionstest():
     code = KOPF + '''
 def Training():
@@ -317,6 +326,8 @@ def test_nur_pruefen_ohne_ki(site):
     res = json.loads(post(site, "/api/pruefen", {"code": KOPF + "lcdlib.mesage('x')\n"}))
     assert res["code_gefunden"] and "Meintest du: message" in res["befunde"][0]["text"]
     assert FakeOllama.seen == []                    # keine KI gefragt
+    assert res["tippfehler"][0]["richtig"] == "lcdlib.message"
+    assert res["tippfehler"][0]["zeile_neu"] == "lcdlib.message('x')"
     res = json.loads(post(site, "/api/pruefen", {"code": "gibt es lcdlib.blink?"}))
     assert res["fehlen"] == [{"name": "lcdlib.blink", "aehnlich": ["cursor_blink"]}]
 

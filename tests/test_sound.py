@@ -420,3 +420,19 @@ def test_arduino_tone_notone(snd):
     sound.tone(440)
     sound.noTone(5)
     assert PWM.sounding() == 0
+
+
+def test_i2s_ton_startet_sofort(snd):
+    """Der Ton muss gleich beim Befehl in den Verstärker – nicht erst beim
+    nächsten Tasten-Einlesen (sonst hörbare Verzögerung)."""
+    sound.init(bclk=14, lrc=13, din=15)
+    dev = i2s()
+    n = len(dev.data)
+    sound.tone(1000)
+    assert len(dev.data) > n
+    sound.stop()
+    dev = i2s()                     # stop() startet I2S neu
+    n = len(dev.data)
+    sound.play("C4 E4")
+    assert len(i2s().data) > n
+    sound.stop()

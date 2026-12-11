@@ -6,11 +6,13 @@ Quellen (damit die Liste nie veraltet):
   * lcdlib/hilfe.py   – Python-Fehler (NameError, TypeError …) mit Erklärung
   * lcdlib/**/*.py    – alle Meldungen der Bibliothek (report/LCDError)
 
-    python tools/fehler_doku.py           -> schreibt docs/FEHLER.md
-    python tools/fehler_doku.py --check   -> nur prüfen, ob sie aktuell ist
+    python tools/fehler_doku.py           -> schreibt docs/FEHLER.md und
+                                             docs/fehlerliste.html (mit Suchfeld)
+    python tools/fehler_doku.py --check   -> nur prüfen, ob beide aktuell sind
 """
 
 import ast
+import json
 import os
 import sys
 
@@ -20,6 +22,9 @@ sys.path.insert(0, ROOT)
 from lcdlib import hilfe  # noqa: E402
 
 OUT = os.path.join(ROOT, "docs", "FEHLER.md")
+OUT_HTML = os.path.join(ROOT, "docs", "fehlerliste.html")
+VORLAGE = os.path.join(ROOT, "tools", "fehlerliste_vorlage.html")
+MP_MELDUNGEN = os.path.join(ROOT, "tests", "daten", "micropython_fehler.tsv")
 
 # Andere Schreibweisen derselben Fehler (PC-Python, ältere Versionen) –
 # damit Suche und KI-Support sie auch finden.
@@ -143,7 +148,15 @@ def build():
          "",
          "**Tipp:** Ganz unten im Programm `lcdlib.run(An, globals())` statt `An()`",
          "schreiben. Dann steht bei einem Absturz in der Kommandozeile automatisch,",
-         "in welcher Zeile der Fehler ist und was du ändern musst.",
+         "in welcher Zeile der Fehler ist und was du ändern musst. Fehler in Menü-",
+         "und Tastenfunktionen erklärt lcdlib sogar ohne `run` automatisch.",
+         "",
+         "**Fehler ohne Erklärung?** Die rote Meldung kopieren und in der",
+         "Kommandozeile `lcdlib.erklaere(\"NameError: name 'zeit' isn't defined\")`",
+         "eintippen – oder `lcdlib.warum()` für den letzten Fehler.",
+         "",
+         "**Suchen:** Strg+F – oder die Fehlerliste mit Suchfeld öffnen:",
+         "[fehlerliste.html](fehlerliste.html) (im Browser).",
          "",
          "So liest du eine Fehlermeldung in Thonny:",
          "",
@@ -198,18 +211,81 @@ def build():
     return "\n".join(L).rstrip() + "\n"
 
 
+def _teile(lines):
+    """explain_text-Zeilen -> (Bedeutet, [Lösungen])."""
+    bedeutet, loes = "", []
+    for line in lines:
+        if line.startswith("Bedeutet: "):
+            bedeutet = line[10:]
+        elif line == "So behebst du es:":
+            continue
+        elif line.startswith("          "):
+            bedeutet += " " + line.strip()
+        elif line.startswith("  → "):
+            loes.append(line[4:])
+        else:
+            loes.append(line.strip().split(". ", 1)[-1])
+    return bedeutet, loes
+
+
+def echte_meldungen():
+    """Echte MicroPython-Meldungen (tests/daten) je Regel – für die Suche."""
+    out = {}
+    if not os.path.exists(MP_MELDUNGEN):
+        return out
+    with open(MP_MELDUNGEN, encoding="utf-8") as f:
+        for line in f:
+            if line.startswith("#") or not line.strip():
+                continue
+            _, kind, msg = (line.rstrip("\n").split("\t") + [""])[:3]
+            rule = hilfe.find_rule(kind, msg)
+            if rule is None:
+                continue
+            text = "{}: {}".format(kind, msg) if msg else kind
+            lst = out.setdefault(rule[0], [])
+            if text not in lst and text != rule[3]:
+                lst.append(text)
+    return out
+
+
+def build_html():
+    echt = echte_meldungen()
+    regeln = []
+    for rule in hilfe.RULES:
+        kind, _, msg = rule[3].partition(": ")
+        bedeutet, loes = _teile(hilfe.explain_text(kind, msg))
+        auch = list(ALIASES.get(rule[0], []))
+        auch += [a for a in echt.get(rule[0], []) if a not in auch][:8]
+        regeln.append({"id": rule[0], "arten": list(rule[1]),
+                       "teile": [list(alt) for alt in rule[2]],
+                       "beispiel": rule[3], "auch": auch,
+                       "bedeutet": bedeutet, "loesungen": loes})
+    meldungen = [{"gruppe": g, "zeilen": [t.strip() for t in text.split("\n") if t.strip()]}
+                 for g, text in library_messages()]
+    daten = {"regeln": regeln, "meldungen": meldungen, "alias": dict(hilfe._ALIAS)}
+    js = json.dumps(daten, ensure_ascii=False, indent=0).replace("</", "<\\/")
+    vorlage = open(VORLAGE, encoding="utf-8").read()
+    return vorlage.replace("__DATEN__", js)
+
+
 def main():
-    text = build()
+    dateien = [(OUT, build()), (OUT_HTML, build_html())]
     if "--check" in sys.argv:
-        old = open(OUT, encoding="utf-8").read() if os.path.exists(OUT) else ""
-        if old != text:
-            print("docs/FEHLER.md ist veraltet: python tools/fehler_doku.py")
+        alt = False
+        for pfad, text in dateien:
+            old = open(pfad, encoding="utf-8").read() if os.path.exists(pfad) else ""
+            if old != text:
+                print("{} ist veraltet: python tools/fehler_doku.py".format(
+                    os.path.relpath(pfad, ROOT).replace(os.sep, "/")))
+                alt = True
+        if alt:
             sys.exit(1)
-        print("docs/FEHLER.md ist aktuell.")
+        print("docs/FEHLER.md und docs/fehlerliste.html sind aktuell.")
         return
-    with open(OUT, "w", encoding="utf-8") as f:
-        f.write(text)
-    print("geschrieben:", os.path.relpath(OUT, ROOT))
+    for pfad, text in dateien:
+        with open(pfad, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        print("geschrieben:", os.path.relpath(pfad, ROOT).replace(os.sep, "/"))
 
 
 if __name__ == "__main__":

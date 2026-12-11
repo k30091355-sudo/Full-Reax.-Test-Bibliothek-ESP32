@@ -55,3 +55,53 @@ def test_queue_keeps_newest_events(rig):
     b.inject("ok")
     assert len(b.queue) <= b.max_queue
     assert b.queue[-1] == ("ok", "press")
+
+
+def test_menu_keys_not_seen_by_loop_inside_menu_function(rig):
+    # ← im Menü (Wert verstellen), dann eigene Schleife in einer Menüfunktion:
+    # das alte ← darf dort nicht als neuer Druck zählen
+    seen = []
+
+    def messen():
+        seen.append(lcdlib.button_pressed("left"))
+        return lcdlib.EXIT
+
+    m = lcdlib.Menu("M")
+    m.add("START", messen)
+    m.add_range("ANZAHL", 10, 1, 20)
+    rig.keys("down", "left", "left", "up", "ok")
+    m.run()
+    assert seen == [False]
+    assert m.get_value("ANZAHL") == 8
+
+
+def test_press_read_in_menu_function_is_not_repeated_by_menu(rig):
+    # OK in einer eigenen Schleife (innerhalb einer Menüfunktion) gelesen:
+    # zurück im Menü darf derselbe Druck nicht noch einmal auswählen
+    runs = []
+
+    def schleife():
+        runs.append(1)
+        state.buttons.inject("ok")              # Druck während der eigenen Schleife
+        assert lcdlib.button_pressed("ok")
+        start = rig.clock.t
+        lcdlib.message("FERTIG", seconds=None)  # wartet auf einen NEUEN Druck
+        runs.append(rig.clock.t - start)
+
+    m = lcdlib.Menu("M")
+    m.add("LOS", schleife)
+    m.add("ENDE", lambda: lcdlib.EXIT)
+    rig.keys("ok", ("wait", 500), "ok", "down", "ok")
+    m.run()
+    assert runs[0] == 1 and runs[1] >= 500      # Meldung blieb stehen
+    assert len(runs) == 2                       # LOS nicht noch einmal
+
+
+def test_released_and_repeat_also_consume(rig):
+    state.buttons.inject("ok")
+    assert lcdlib.button_pressed("ok") is True
+    assert state.buttons.queue == []
+    state.buttons.inject("ok", lcdlib.RELEASE)
+    assert lcdlib.button_released("ok") is True and state.buttons.queue == []
+    state.buttons.inject("up")
+    assert lcdlib.button_repeat("up") is True and state.buttons.queue == []

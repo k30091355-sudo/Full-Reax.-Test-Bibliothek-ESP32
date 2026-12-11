@@ -572,3 +572,186 @@ def test_emoji_bild_aktuell():
     r = subprocess.run([sys.executable, os.path.join(root, "tools", "oled_bild.py"), "--check"],
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+# ================================================================ Bewegung + Animationen
+def punkte(cv, x0, x1, y0=0, y1=None):
+    """Anzahl leuchtender Punkte im Bereich."""
+    y1 = cv.h if y1 is None else y1
+    return sum(cv.get(x, y) for x in range(x0, x1) for y in range(y0, y1))
+
+
+def test_alle_animationen_laufen_auf_zwei_oleds(two):
+    names = oled.animationen(show=False)
+    assert {"blinzeln", "zwinkern", "kneifen", "weinen", "lachen", "herz"} <= set(names)
+    for n in names:
+        assert oled.animation(n) is True, n
+        assert same(two)
+    oled.clear()
+
+
+@pytest.mark.parametrize("n", ["weinen", "kneifen", "blinzeln", "herz", "nicken", "wütend"])
+def test_animation_auf_einem_oled_und_display(one, n):
+    assert oled.animation(n, mal=2, size=32) is True
+    assert same([one])
+
+
+def test_animation_display_2_zeichnet_nur_rechts(two):
+    oled.animation("weinen", display=2)
+    cv = canvas()
+    assert punkte(cv, 0, 128) == 0 and punkte(cv, 128, 256) > 500
+
+
+def test_animation_wartet_und_tempo(two, clock):
+    t0 = clock.t
+    oled.animation("zwinkern")
+    dauer = clock.t - t0
+    assert dauer >= sum(s[1] for s in em.ANIMATIONS["zwinkern"])
+    t0 = clock.t
+    oled.animation("zwinkern", tempo=200)
+    assert clock.t - t0 < dauer
+
+
+def test_animation_endet_mit_letztem_bild(two):
+    oled.animation("weinen")
+    cv = canvas()
+    bild = [cv.get(x, y) for x in range(256) for y in range(64)]
+    oled.clear()
+    last = em.ANIMATIONS["weinen"][-1]
+    steps = em.ANIMATIONS["weinen"]
+    pad = max(abs(s[3]) for s in steps)
+    size = int(64 * 100 / (100 + 2 * pad))
+    oled.emoji(last[0], size=size)
+    assert bild == [cv.get(x, y) for x in range(256) for y in range(64)]
+
+
+def test_weinen_traene_bewegt_sich(two):
+    """Die drei Tränen-Bilder sind verschieden (die Träne läuft nach unten)."""
+    bilder = [tuple(em.render(n, 64)) for n in ("_träne1", "_träne2", "_träne3")]
+    assert len(set(bilder)) == 3
+
+
+def test_kneifen_ist_auch_ein_emoji(two):
+    assert "kneifen" in oled.emojis(show=False)
+    assert oled.emoji("kneifen") is True
+
+
+def test_animation_namen_und_aliase(two, capsys):
+    assert oled.animation("herzschlag") is True
+    assert oled.animation("Augen kneifen") is True
+    assert oled.animation("Ueberrascht") is True
+    assert oled.animation("weinn") is False
+    out = capsys.readouterr().out
+    assert "OLED-FEHLER" in out and "weinen" in out
+
+
+def test_animation_falsche_werte(two, capsys):
+    assert oled.animation("weinen", mal="oft") is False
+    assert oled.animation("weinen", mal=0) is False
+    assert oled.animation("weinen", size=3) is False
+    assert oled.animation("weinen", display=3) is False
+    assert oled.animation("weinen", tempo=0) is False
+    assert capsys.readouterr().out.count("OLED-FEHLER") == 5
+
+
+def test_animationen_verdecken_text_daneben_nicht(two):
+    oled.print_at(0, 0, "A")
+    oled.animation("weinen", size=32)
+    assert canvas().get(0, 0) or canvas().get(1, 1) or punkte(canvas(), 0, 8, 0, 8) > 0
+
+
+@pytest.mark.parametrize("richtung", ["rechts", "links", "hoch", "runter", "Right", "unten"])
+def test_emoji_lauf_alle_richtungen(two, richtung):
+    assert oled.emoji_lauf("herz", richtung=richtung, size=32, step=8) is True
+    assert same(two)
+    assert punkte(canvas(), 0, 256) == 0          # ganz hinausgelaufen
+
+
+def test_emoji_lauf_geht_ueber_beide_oleds(two):
+    seen = set()
+    show = oled._s["scr"].show
+
+    def spy():
+        cv = canvas()
+        if punkte(cv, 0, 128) and not punkte(cv, 128, 256):
+            seen.add("links")
+        if punkte(cv, 128, 256) and not punkte(cv, 0, 128):
+            seen.add("rechts")
+        if punkte(cv, 120, 128) and punkte(cv, 128, 136):
+            seen.add("mitte")
+        return show()
+    oled._s["scr"].show = spy
+    try:
+        oled.emoji_lauf("glücklich", size=48, step=4)
+    finally:
+        oled._s["scr"].show = show
+    assert seen == {"links", "rechts", "mitte"}
+
+
+def test_emoji_lauf_fehler(two, capsys):
+    assert oled.emoji_lauf("hertz") is False
+    assert "herz" in capsys.readouterr().out
+    assert oled.emoji_lauf("herz", richtung="schräg") is False
+    assert "richtung" in capsys.readouterr().out
+    assert oled.emoji_lauf("herz", size=100) is False
+    assert oled.emoji_lauf("herz", step=0) is False
+
+
+@pytest.mark.parametrize("richtung", ["hoch", "runter", "rechts", "links"])
+def test_lauftext_richtungen(two, richtung):
+    assert oled.scroll_text("Hallo {herz} Welt", richtung=richtung, step=8) is True
+    assert same(two)
+    assert punkte(canvas(), 0, 256) == 0
+
+
+def test_lauftext_hoch_mehrere_zeilen_ein_oled(one):
+    text = "Das ist ein langer Abspann mit vielen Wörtern"
+    assert oled.scroll_text(text, size=1, richtung="hoch", step=4) is True
+    assert same([one])
+
+
+def test_hin_und_her(two, clock):
+    assert oled.hin_und_her("Hi {herz}", mal=1, step=16) is True
+    cv = canvas()
+    assert punkte(cv, 0, 40) > 0                    # endet wieder links
+    assert oled.hin_und_her("Ein sehr sehr langer Text der nicht passt", mal=1,
+                            step=32, size=2) is True
+    assert same(two)
+
+
+def test_huepfen_und_wackeln(two):
+    assert oled.huepfen("glücklich", mal=2) is True
+    assert same(two)
+    assert oled.huepfen("herz", hoehe=20, size=32) is True
+    assert oled.wackeln("wütend", mal=2) is True
+    assert same(two)
+
+
+def test_huepfen_fehler(two, capsys):
+    assert oled.huepfen("hertz") is False
+    assert oled.huepfen("herz", hoehe="hoch") is False
+    assert oled.huepfen("herz", size=500) is False
+    assert oled.wackeln("herz", mal=-1) is False
+
+
+def test_blinken(two, clock):
+    t0 = clock.t
+    assert oled.blinken(mal=2, ms=100) is True
+    assert clock.t - t0 >= 400
+    assert oled.blinken(mal="x") is False
+
+
+def test_alle_frames_gerendert_in_allen_groessen(clock):
+    for steps in em.ANIMATIONS.values():
+        for bild, ms, dx, dy, g in steps:
+            for size in (8, 16, 32, 64):
+                cols = em.render(bild, size)
+                assert cols is not None and len(cols) == size
+                assert any(cols)
+
+
+def test_animationen_ohne_oled_melden_einmal(clock, capsys):
+    assert oled.animation("weinen") is False
+    assert oled.emoji_lauf("herz") is False
+    out = capsys.readouterr().out
+    assert out.count("OLED-FEHLER") == 1

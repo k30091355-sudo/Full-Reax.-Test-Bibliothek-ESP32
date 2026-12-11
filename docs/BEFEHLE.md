@@ -87,6 +87,10 @@ Tasten heißen immer `"up"`, `"down"`, `"left"`, `"right"`, `"ok"`.
 | `hold()` / `release()` | Ausgaben sammeln und gemeinsam senden |
 | `reinit()` | Controller neu starten (z. B. nach Wackelkontakt), Inhalt wiederherstellen |
 
+**Sonderzeichen direkt im Text:** `ä ö ü ß ° µ → ←` kommen aus dem LCD,
+`Ä Ö Ü ↑ ↓ ♥ ✓` erzeugt lcdlib automatisch als eigene Zeichen
+(z. B. `lcdlib.print_at(0, 3, "↑Essen ↓Bett")`).
+
 **Eingebaute Symbole** (`write_glyph` / `icon`): `heart`, `bell`, `lock`,
 `check`, `wifi`, `thermo`, `deg`, `up`, `down`, `bat0`…`bat5`, `bar1`…`bar4`,
 `space`, `bs_l`/`bs_r` (Rücktaste), `Ä`, `Ö`, `Ü`.
@@ -97,7 +101,7 @@ Tasten heißen immer `"up"`, `"down"`, `"left"`, `"right"`, `"ok"`.
 
 | Befehl | Aufgabe |
 |---|---|
-| `button_pressed(name)` | `True`, wenn seit der letzten Abfrage gedrückt (bei `step_on_release(True)` erst nach dem Loslassen) |
+| `button_pressed(name)` | `True`, wenn seit der letzten Abfrage gedrückt (bei `step_on_release(True)` erst nach dem Loslassen). Jeder Druck zählt nur **einmal**: Was ein Menü schon benutzt hat, meldet `button_pressed()` nicht noch einmal – und umgekehrt |
 | `button_released(name)` | `True`, wenn losgelassen |
 | `button_held(name, ms=None)` | `True`, solange gedrückt (optional mindestens `ms`) |
 | `button_repeat(name)` | `True` beim Drücken und bei jeder Wiederholung (Wiederholung nur bei `step_on_release(False)`) |
@@ -430,9 +434,9 @@ Danach funktionieren zusätzlich alle lcdlib-Befehle.
 
 ---
 
-## 13. Ton – `from lcdlib import sound`
+## 13. Ton – `from lcdlib import sound` und `piezo`
 
-Verkabelung: [HARDWARE.md → Ton](HARDWARE.md#ton-lautsprecher). Beispiele: `examples/einfach/19_ton_ohne_lcd.py`, `examples/schwer/16_ton.py`.
+Verkabelung: [HARDWARE.md → Ton](HARDWARE.md#ton-lautsprecher). Beispiele: `examples/einfach/ton/` (7 ganz kleine Programme nur mit `tone`/`noTone`), `examples/einfach/19_ton_ohne_lcd.py`, `examples/schwer/16_ton.py`.
 
 **Kein LCD nötig:** Für Ton (und Tasten, Listen, Uhr) muss kein LCD
 angeschlossen sein – `lcdlib.init(...)` einfach weglassen. Soll dasselbe
@@ -456,6 +460,50 @@ tone(LAUTSPRECHER, 1000, 200)     # 1000 Hz für 200 ms
 | `tone(pin, frequenz)` | Dauerton mit der Frequenz in Hz, bis `noTone(pin)` |
 | `tone(pin, frequenz, dauer)` | Ton für `dauer` Millisekunden. Das Programm wartet so lange, danach ist der Ton aus |
 | `noTone(pin)` | Ton am Pin sofort aus (auch `no_tone(pin)` oder `sound.noTone()`) |
+
+### Piezo ohne Verzögerung – `from lcdlib import piezo`
+
+Für **Piezo-Summer**, wenn der Ton **sofort** da sein muss (Reaktionstest,
+Startsignal). Ein Lautsprecher mit Verstärker puffert den Ton kurz vorher –
+der Piezo hängt direkt am Pin, `piezo.an()` schaltet ihn ohne jedes Warten ein.
+Kein `init` und kein LCD nötig. Anschluss: Piezo **+** an den Pin, **−** an GND.
+
+```python
+from lcdlib import piezo
+
+PIEZO = 4
+
+piezo.an(PIEZO)            # Ton an – sofort
+piezo.aus(PIEZO)           # Ton aus
+piezo.piep(PIEZO)          # kurzer Piep (100 ms)
+piezo.ton(PIEZO, 440, 500) # 440 Hz, 500 ms lang
+```
+
+| Befehl | Aufgabe |
+|---|---|
+| `piezo.an(pin)` / `piezo.an(pin, hz)` | Ton an (Standard 2000 Hz, da sind Piezos am lautesten). Kehrt sofort zurück |
+| `piezo.aus(pin)` / `piezo.aus()` | Ton aus / alle Piezos aus |
+| `piezo.piep(pin, ms=100, hz=2000)` | Kurzer Piep (wartet) |
+| `piezo.ton(pin, hz, ms)` | Ton mit Länge (wartet). Ohne `ms`: Dauerton |
+| `piezo.alarm(pin, mal=3)` | Mehrmals schnell piepen |
+| `piezo.melodie(pin, "C4 E4 G4 C5:2")` | Melodie (Notenschrift wie unten) oder Liste `[(Hz, ms), ...]` |
+| `piezo.pause(ms)` | Warten |
+| `piezo.lautstaerke(0..10)` | Lautstärke (ohne Zahl: abfragen) |
+| `piezo.bereit(pin)` | Optional: Pin vorher vorbereiten – dann ist auch der allererste Ton sofort da |
+| `piezo.aktiv(pin)` | Für einen **aktiven** Summer (piept von selbst): danach nur an/aus |
+| `piezo.ist_an(pin)` | Läuft gerade ein Ton? |
+| `piezo.ende()` | Alles aus, Pins freigeben |
+
+Englische Namen gehen auch: `on`, `off`, `beep`, `tone`, `melody`, `volume`.
+
+**Welches nehmen?**
+
+| | `piezo` | `tone()` / `sound` |
+|---|---|---|
+| Ton kommt | sofort | Piezo: sofort · I2S-Verstärker: kurz verzögert (Puffer) |
+| Melodie im Hintergrund | nein (wartet) | ja |
+| WAV-Dateien, guter Klang | nein | ja (mit I2S-Verstärker) |
+| Am besten für | Reaktionstest, Signale, Piepen | Musik, Effekte, Menü-Klicks |
 
 **Optional – alle Ton-Befehle:**
 
@@ -580,6 +628,13 @@ bis `24_oled_lauftext.py`, `examples/schwer/25_oled_stimmung.py`.
 | `oled.scroll_text(text)` | Lauftext über beide OLEDs; `size`, `y`, `loops`, `step` | `oled.scroll_text("Top {herz}")` |
 | `oled.clear()` | alles löschen (`display=1`/`2`: nur ein OLED) | `oled.clear()` |
 | `oled.emojis()` | alle Emoji-Namen anzeigen | `oled.emojis()` |
+| `oled.animation(name)` | Smiley-Animation: `"weinen"`, `"kneifen"`, `"blinzeln"`, `"zwinkern"`, `"lachen"`, `"herz"` … | `oled.animation("weinen")` |
+| `oled.animationen()` | alle Animationen anzeigen | `oled.animationen()` |
+| `oled.emoji_lauf(name)` | Emoji läuft über beide OLEDs; `richtung="links"`/`"hoch"`/`"runter"` | `oled.emoji_lauf("herz")` |
+| `oled.huepfen(name)` / `oled.wackeln(name)` | Emoji hüpft / wackelt | `oled.huepfen("glücklich")` |
+| `oled.hin_und_her(text)` | Text prallt hin und her | `oled.hin_und_her("Bereit?")` |
+| `oled.scroll_text(text, richtung="hoch")` | Lauftext nach oben (wie ein Abspann) | |
+| `oled.blinken()` | ganzes Bild blinkt | `oled.blinken(mal=3)` |
 
 `{name}` im Text wird zum Emoji: `oled.print("Ich {herz} dich")`. Bei `.format()`
 doppelte Klammern: `"{{herz}} {} ms".format(zeit)`.
@@ -619,13 +674,26 @@ So behebst du es:
 | Befehl | Aufgabe |
 |---|---|
 | `run(funktion, globals())` | Funktion starten; bei Absturz: Zeile, Bedeutung, Lösung, bei Tippfehlern „Meintest du …?“. Ton geht aus, das LCD zeigt „FEHLER / Zeile …“. Mit STOP beendet = kein Fehler |
-| `explain(fehler, globals())` | Dieselbe Erklärung als Text, z. B. `except Exception as e: print(lcdlib.explain(e))` |
+| `explain(fehler, globals())` | Dieselbe Erklärung als Text, z. B. `except Exception as e: print(lcdlib.explain(e))` – geht auch mit dem Text einer Meldung |
+| `erklaere(fehler)` | Erklärung **ausgeben**: Fehler aus `try/except` oder die eingefügte rote Meldung als Text, z. B. `lcdlib.erklaere("NameError: name 'zeit' isn't defined")` |
+| `warum()` | In der Kommandozeile eintippen: erklärt den **letzten** Fehler noch einmal |
+| `fehlerhilfe(False)` | Automatische Erklärung in Menüs/Tasten ausschalten (Standard: an) |
 
+- **Auch ohne `run`:** Stürzt eine Funktion ab, die ein Menü, eine Seite oder
+  eine Taste (`on_button`) gestartet hat, erklärt lcdlib den Fehler sofort
+  automatisch. Darunter zeigt Thonny wie immer die Original-Meldung.
+- **Jeder Fehler hat eine Erklärung** – alle Fehlerarten von MicroPython,
+  auch `OSError` mit Nummer (z. B. `OSError: 116` = Zeitüberschreitung) und die
+  typischen ESP32-Meldungen (Pins, PWM, I²C, WLAN, SD).
+- Fehler ganz ohne Menü und ohne `run` (z. B. ein Tippfehler oben im
+  Programm): die rote Meldung kopieren und `lcdlib.erklaere("…")` eintippen –
+  oder in den KI-Support einfügen.
 - Das Hilfe-Modul wird **erst beim Absturz** geladen – es kostet vorher
   keinen RAM.
 - Fehler, bei denen das Programm gar nicht erst startet (`SyntaxError`,
   `IndentationError`), kann `run` nicht abfangen. Sie stehen mit Lösung in
   [FEHLER.md](FEHLER.md).
-- Alle Fehlermeldungen mit Lösung: [FEHLER.md](FEHLER.md).
+- Alle Fehlermeldungen mit Lösung: [FEHLER.md](FEHLER.md) – oder zum Suchen
+  [fehlerliste.html](fehlerliste.html) im Browser öffnen und die Meldung einfügen.
 - Jeder Befehl mit allen Parametern (automatisch erzeugt): [API.md](API.md).
 

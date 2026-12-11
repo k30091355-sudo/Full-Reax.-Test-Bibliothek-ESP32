@@ -60,6 +60,8 @@ DEFAULTS = {
     "ip_faktor": 5,             # ein Internetanschluss zusammen höchstens 5 × tokens
     "lokal_begrenzt": False,    # True: auch der eigene PC hat nur das Guthaben
     "max_bilder": 4,            # Bilder pro Frage
+    "selbstkorrektur": True,    # erfundene Befehle in der Antwort: KI schreibt sie neu
+    "bild_abschreiben": True,   # Text auf Bildern erst abschreiben und sicher prüfen
 }
 
 # So viel Code bekommt die KI höchstens (längere Programme werden klug gekürzt;
@@ -84,7 +86,13 @@ STUFEN = {
         "name": "Gründlich", "faktor": 2.5, "doku": 1.6, "num_ctx": 12288, "num_predict": 2000,
         "hinweis": "AUFWAND GRÜNDLICH: Lies den Code der Person Zeile für Zeile. Prüfe "
                    "jede Stelle, die mit der Frage zu tun hat, und kontrolliere deine "
-                   "Lösung, bevor du antwortest. Erkläre Schritt für Schritt, warum.",
+                   "Lösung, bevor du antwortest. Erkläre Schritt für Schritt, warum.\n"
+                   "Denke ZUERST nach und schreib das kurz zwischen <denken> und "
+                   "</denken> (höchstens 6 kurze Stichpunkte): Was genau wird gefragt? "
+                   "Welche Zeile bzw. welcher Befehl ist betroffen? Was sagen die "
+                   "DOKU-AUSZÜGE und die automatische Prüfung dazu? Stimmt meine Lösung "
+                   "wirklich (Befehl vorhanden, Werte richtig, Einrückung)? Danach "
+                   "</denken> und dann die eigentliche Antwort.",
     },
 }
 
@@ -127,6 +135,9 @@ oder Aufzählungen nur, wenn es mehrere Punkte gibt.
 Erfinde keine Befehle. Steht etwas nicht in den Auszügen, sag ehrlich, \
 dass du es nicht sicher weißt.
 9. Code in ```python-Blöcken mit 4 Leerzeichen Einrückung.
+10. Sagt die Person, die letzte Antwort sei falsch oder ergebe keinen Sinn: \
+höchstens ein kurzer Satz Entschuldigung, dann die URSPRÜNGLICHE Frage neu \
+und richtig beantworten – nur mit den DOKU-AUSZÜGEN.
 
 WICHTIGES WISSEN:
 - Taster mit Pin.PULL_UP: losgelassen = 1, gedrückt = 0.
@@ -145,6 +156,11 @@ Menüfunktion lcdlib.EXIT zurück, schließt sich das Menü. Untermenüs liegen 
 übereinander: return in einer Funktion führt ins Menü darunter zurück.
 - Menüfunktionen werden OHNE Werte aufgerufen: def Funktion(): mit leeren Klammern, \
 und bei menu.add die Funktion OHNE () übergeben.
+- lcdlib KANN: LCD, Tasten, Menüs, Listen, Ton/Lautsprecher/Buzzer \
+(`from lcdlib import tone, noTone`, `from lcdlib import piezo` = Piezo ohne \
+Verzögerung, oder `from lcdlib import sound`), OLED \
+(`from lcdlib import oled`), Uhrzeitmodul, SD-Karte, WLAN-Übertragung. \
+Behaupte NIE, lcdlib könne etwas davon nicht – schau in die Auszüge.
 - Für Ton, Tasten, Listen und Uhr ist kein LCD nötig.
 - OLED (`from lcdlib import oled`): nur Text, Emojis, Lauftext und Zeichnen – \
 KEINE Menüs, message() oder Tastaturen auf dem OLED (die bleiben auf dem LCD). \
@@ -176,7 +192,49 @@ wie was wo wann warum wer mit ohne für fur von zu zum zur im in am an auf aus \
 bei den dem des es ich du er sie wir ihr man mein dein mir dir mich dich nicht \
 kein keine auch noch schon dann wenn als so da hier dort mal nur sich sein \
 kann muss soll will geht gibt hat habe haben wird werden mache machen bitte \
+hi hallo hey moin servus danke ok okay ja nein also welch welche welchen welcher \
+welches brauche brauchst braucht benötige genau eigentlich einfach irgendwie \
+antwort antworten sinn macht ergibt stimmt quatsch unsinn nochmal verstehe \
 the a an of to is""".split())
+
+
+# Wörter, die in fast jeder Frage vorkommen („welchen Code brauche ich“):
+# zählen nur wenig, damit das eigentliche Thema (z. B. Lautsprecher) entscheidet
+_ALLGEMEIN = set("""code codes programm programme befehl befehle beispiel beispiele \
+funktioniert funktionier geht problem frage hilfe""".split())
+
+
+# Andere Wörter für dasselbe Thema → Wörter, die in der Doku stehen
+SYNONYME = {
+    "buzzer": "lautsprecher ton", "summer": "lautsprecher ton", "piezo": "lautsprecher ton piezo",
+    "latenz": "verzögerung piezo", "verzoegerung": "verzögerung piezo",
+    "verzögert": "verzögerung piezo", "spät": "verzögerung piezo",
+    "speaker": "lautsprecher ton", "boxe": "lautsprecher", "box": "lautsprecher",
+    "melodie": "ton melody", "musik": "ton melody", "sound": "ton",
+    "smiley": "emoji", "smileys": "emoji", "smily": "emoji", "gesicht": "emoji",
+    "emojis": "emoji", "lauftext": "scroll_text", "laufschrift": "lauftext scroll_text",
+    "display": "lcd oled", "bildschirm": "lcd", "anzeige": "lcd",
+    "knopf": "taster", "knöpfe": "taster", "button": "taster", "buttons": "taster",
+    "schalter": "taster", "uhr": "uhrzeit rtc", "datum": "uhrzeit rtc",
+    "speichern": "json datei", "abstürzen": "fehler", "absturz": "fehler",
+    "wlan": "wifi", "internet": "wifi", "excel": "csv",
+}
+
+
+def _nah(a, b, grenze):
+    """True, wenn a und b höchstens `grenze` Tippfehler auseinander sind
+    (Buchstabe fehlt/zu viel/falsch – Levenshtein-Abstand)."""
+    if abs(len(a) - len(b)) > grenze:
+        return False
+    vorher = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        jetzt = [i]
+        for j, cb in enumerate(b, 1):
+            jetzt.append(min(vorher[j] + 1, jetzt[j - 1] + 1, vorher[j - 1] + (ca != cb)))
+        if min(jetzt) > grenze:
+            return False
+        vorher = jetzt
+    return vorher[-1] <= grenze
 
 
 def tokens(text):
@@ -276,13 +334,24 @@ class Knowledge:
         """Suchwörter mit Gewicht. Unbekannte zusammengesetzte Wörter
         (z. B. „Ladebalken“) werden über enthaltene Wörter („balken“) gesucht."""
         weights = {}
+        for t in list(q):
+            for w in SYNONYME.get(t, "").split():
+                if w in self.df and w not in q:
+                    weights[w] = max(weights.get(w, 0), 0.8)
         for t in q:
             if t in self.df:
-                weights[t] = 1.0
+                weights[t] = 0.3 if t in _ALLGEMEIN else 1.0
                 continue
+            # vertipptes Füllwort („wiie“, „ichh“) ignorieren
+            if len(t) <= 6 and any(_nah(t, w, 1) for w in _STOP if len(w) >= 3):
+                continue
+            grenze = 1 if len(t) < 8 else 2
             for v in self.df:
                 if len(v) >= 5 and len(t) >= 5 and (v in t or t in v):
                     weights[v] = max(weights.get(v, 0), 0.6)
+                elif len(t) >= 5 and len(v) >= 5 and _nah(t, v, grenze):
+                    # Tippfehler: „lautsprechr“ → „lautsprecher“
+                    weights[v] = max(weights.get(v, 0), 0.9)
         return weights
 
     def search(self, question, max_chars=7000):
@@ -431,12 +500,141 @@ def pruefung_text(befunde, befehle, fehlen):
     return "\n".join(out)
 
 
+_WORT = re.compile(r"(?<![\w.])([A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+|[a-z][a-z0-9]{4,})\b(\s*\()?")
+_PY_NAMEN = set(dir(__builtins__) if isinstance(__builtins__, dict) is False else __builtins__) | {
+    "sleep", "sleep_ms", "ticks_ms", "ticks_diff", "randint", "range", "print", "input",
+    "value", "append", "format", "global", "return", "while", "elif", "import", "lambda",
+    "class", "break", "continue", "false", "true", "none", "pass", "yield", "async", "await",
+    "finally", "except", "raise", "assert", "nonlocal", "split", "strip", "lower", "upper",
+    "items", "keys", "values", "dumps", "loads", "write", "close", "flush", "machine"}
+
+
+def _bis_klammer_zu(text, start, auf):
+    """Text von start bis zur passenden schließenden Klammer (auf = nach „(“)."""
+    tiefe, i, zeichen = 1, auf, None
+    while i < len(text) and text[i] != "\n":
+        c = text[i]
+        if zeichen:
+            if c == zeichen:
+                zeichen = None
+        elif c in "\"'":
+            zeichen = c
+        elif c == "(":
+            tiefe += 1
+        elif c == ")":
+            tiefe -= 1
+            if tiefe == 0:
+                return text[start:i + 1]
+        i += 1
+    return ""
+
+
+def _sicher(falsch, vorschlaege):
+    """Ist der erste Vorschlag sicher genug, um ihn ohne KI zu zeigen?
+    Ganz nah (höchstens 2 Buchstaben anders) oder langer gleicher Anfang –
+    und kein zweiter Vorschlag, der genauso gut passt."""
+    if not vorschlaege:
+        return False
+    a, b = falsch.lower(), vorschlaege[0].lower()
+    d = HILFE._distance(a, b)
+    if falsch[:1].isupper() != vorschlaege[0][:1].isupper() and d > 0:
+        return False        # Button → buttons: Klasse/Funktion verwechselt, nicht sicher
+    if len(vorschlaege) > 1 and HILFE._distance(a, vorschlaege[1].lower()) <= d:
+        return False
+    if d <= 2:
+        return True
+    gleich = 0
+    while gleich < min(len(a), len(b)) and a[gleich] == b[gleich]:
+        gleich += 1
+    return gleich * 3 >= len(b) * 2
+
+
+def tippfehler(question, fehlen, befunde=()):
+    """Falsch geschriebene Befehle mit sicherem Vorschlag.
+    Liste von dicts: falsch, richtig, befehl (mit Werten), zeile_alt, zeile_neu."""
+    if pruefer is None or HILFE is None:
+        return []
+    lib = pruefer.library()
+    out, seen = [], set()
+
+    def add(falsch, richtig, beschreibung=True):
+        if falsch in seen:
+            return
+        seen.add(falsch)
+        e = lib.lookup(richtig) if beschreibung else None
+        befehl = pruefer.beschreibe(e) if e is not None else richtig
+        alt = neu = ""
+        kurz = falsch.split(".")[-1]
+        m = re.search(r"[\w.]*\b" + re.escape(kurz) + r"\s*\(", question)
+        if m:
+            alt = _bis_klammer_zu(question, m.start(), m.end())
+            if alt:
+                neu = re.sub(r"\b" + re.escape(kurz) + r"\b", richtig.split(".")[-1], alt)
+        out.append({"falsch": falsch, "richtig": richtig, "befehl": befehl,
+                    "zeile_alt": alt, "zeile_neu": neu})
+
+    # Methoden von eigenen Objekten, z. B. menu.ad → menu.add (vom Code-Prüfer)
+    for b in befunde:
+        if b.get("falsch") and _sicher(b["falsch"].split(".")[-1], b.get("vorschlaege")):
+            add(b["falsch"], b["falsch"].rsplit(".", 1)[0] + "." + b["vorschlaege"][0],
+                beschreibung=False)
+    for name, aehnlich in fehlen:
+        if _sicher(name.rsplit(".", 1)[-1], aehnlich):
+            base = name.rsplit(".", 1)[0]
+            add(name, base + "." + aehnlich[0])
+    # Namen ohne „lcdlib.“ davor, z. B. „warum geht print_cenntral nicht“
+    eigene = set(re.findall(r"\bdef\s+(\w+)|\b(\w+)\s*=(?!=)", question))
+    eigene = {a or b for a, b in eigene}
+    kandidaten = [n for n, e in lib.lcdlib.members.items()
+                  if e.kind in ("func", "class") and not n.startswith("_")]
+    for wort, klammer in _WORT.findall(question):
+        if (wort in lib.lcdlib.members or wort in eigene or wort.lower() in _PY_NAMEN
+                or any(wort == f.split(".")[-1] for f in seen)):
+            continue
+        if "_" not in wort and not klammer:
+            continue                    # normales deutsches Wort
+        sim = HILFE.similar(wort, kandidaten)
+        if sim and sim[0] != wort and _sicher(wort, sim):
+            add(wort, "lcdlib." + sim[0])
+    return out[:4]
+
+
+def tippfehler_text(liste):
+    """Teil des Systemprompts: sicher erkannte Tippfehler."""
+    if not liste:
+        return ""
+    out = ["TIPPFEHLER (vom Programm SICHER erkannt – das ist die Antwort auf die Frage). "
+           "Sag klar: Der Befehl ist falsch geschrieben, und zeig die korrigierte Zeile. "
+           "Erfinde KEINE andere Ursache (z. B. fehlende Klammern), wenn sie nicht stimmt:"]
+    for t in liste:
+        z = "- `{}` gibt es nicht. Richtig: `{}`".format(t["falsch"], t["befehl"])
+        if t["zeile_neu"] and t["zeile_neu"] != t["zeile_alt"]:
+            z += ". Korrigierte Zeile: `{}`".format(t["zeile_neu"])
+        out.append(z)
+    return "\n".join(out)
+
+
 _BLOCK = re.compile(r"```[ \t]*(?:python|py|micropython)?[ \t]*\n(.*?)```", re.S | re.I)
 
 
-def antwort_pruefen(antwort, limit=5):
+_BESCHWERDE = re.compile(
+    r"(kein(en|e)?|null)\s*sinn\b|stimmt\s+(doch\s+)?nicht|ist\s+(doch\s+)?falsch|"
+    r"falsche\s+antwort|quatsch|unsinn|versteh\w*\s+(ich\s+)?nicht|"
+    r"noch\s*mal|bitte\s+richtig|passt\s+nicht|hat\s+nichts\s+mit|"
+    r"das\s+geht\s+(doch\s+)?(nicht|ja)|war\s+nicht\s+(die|meine)\s+frage", re.I)
+
+
+def ist_beschwerde(frage):
+    """Kurze Nachfrage wie „die Antwort macht keinen Sinn“ – gemeint ist die
+    Frage davor, die nochmal (richtig) beantwortet werden soll."""
+    return len(frage) < 200 and "\n" not in frage.strip() and bool(_BESCHWERDE.search(frage))
+
+
+def antwort_pruefen(antwort, limit=5, frage=""):
     """KI-Antwort gegen die echte Bibliothek prüfen: Befehle oder Parameter,
-    die es nicht gibt (die KI hat sich vertan). Liste kurzer Texte."""
+    die es nicht gibt (die KI hat sich vertan). Liste kurzer Texte.
+    Zitiert die KI nur die falsche Zeile aus der Frage („Bei lcdlib.mesage
+    fehlt ein s“), ist das kein Fehler der KI."""
     if pruefer is None or not antwort:
         return []
     meldungen = []
@@ -449,6 +647,8 @@ def antwort_pruefen(antwort, limit=5):
             continue
         for b in befunde:
             if b["art"] == "fehler":
+                if b["code"] and b["code"] in frage:
+                    continue
                 t = (b["code"] + ": " if b["code"] else "") + b["text"]
                 if t not in meldungen:
                     meldungen.append(t)
@@ -457,14 +657,80 @@ def antwort_pruefen(antwort, limit=5):
     except Exception:
         fehlen = []
     for name, aehnlich in fehlen:
-        if any(name in m for m in meldungen):
+        if any(name in m for m in meldungen) or (frage and name in frage):
             continue
         meldungen.append("{} gibt es nicht.{}".format(
             name, " Meintest du: " + ", ".join(aehnlich[:3]) + " ?" if aehnlich else ""))
     return meldungen[:limit]
 
 
-def build_messages(question, history, found, cfg, stufe="normal", bilder=None, extra=None):
+BILD_PROMPT = """BILD: Die Person hat {} Bild(er) mitgeschickt. So gehst du vor:
+1. Sag in EINEM Satz, was du siehst (z. B. „Ich sehe einen ESP32 mit einem 20x4-LCD \
+und zwei Tastern auf einem Steckbrett.“).
+2. Je nach Bild:
+- Verkabelung/Aufbau: Geh die Kabel einzeln durch. LCD: GND→GND, VCC→5V (VIN), \
+SDA→GPIO 21, SCL→GPIO 22 (oder die Pins aus dem Code). OLED: VCC→3V3, sonst wie \
+das LCD. Taster: ein Bein an den GPIO, das andere an GND (Pin.PULL_UP). Piezo/\
+Lautsprecher: Plus an den GPIO, Minus an GND – ein echter Lautsprecher nie direkt, \
+nur über Verstärker/Transistor. GPIO 34–39 sind nur Eingänge. Nenne nur Kabel, die \
+du WIRKLICH siehst.
+- Foto vom LCD: nur helle Kästchen in der oberen Zeile = Kontrast am blauen Poti \
+drehen oder lcdlib.init() lief nicht; gar nichts zu sehen = Kontrast/Licht; wirre \
+Zeichen = pin_map="ALT" oder Wackelkontakt.
+- Screenshot (Thonny, Fehlermeldung): Zitiere die LETZTE Zeile der Fehlermeldung \
+und die Zeilennummer wörtlich und erkläre dann genau diesen Fehler.
+3. Was du nicht sicher erkennst (verdeckt, unscharf, Kabelfarbe unklar), sag ehrlich \
+– rate nicht. Sag dann, was die Person prüfen oder neu fotografieren soll."""
+
+BILD_ABSCHREIBEN = ("Schreib GENAU ab, was auf dem Bild an Text zu lesen ist: Programmcode, "
+                    "Fehlermeldungen (Traceback) und Text auf einem Display. Nur abschreiben – "
+                    "nichts erklären, nichts ergänzen, nichts verbessern, keine Einleitung. "
+                    "Zeilen und Einrückung so lassen, wie sie sind. Ist kein Text zu lesen, "
+                    "antworte nur: KEIN TEXT")
+
+
+def bild_abschreiben(cfg, bilder, stufe="normal"):
+    """Text auf den Bildern von der KI abschreiben lassen ("" = kein Text).
+    Wirft RuntimeError wie ollama_stream."""
+    msgs = [{"role": "user", "content": BILD_ABSCHREIBEN, "images": list(bilder)}]
+    text = "".join(ollama_stream(cfg, msgs, {}, stufe, num_predict=700)).strip()
+    # ```-Zäune weg, die das Modell gern drumherum schreibt
+    text = re.sub(r"^```[\w-]*[ \t]*\n?|\n?```$", "", text).strip()
+    if len(text) < 4 or re.match(r"^\W*kein(en)?\s+text", text, re.I):
+        return ""
+    return text[:6000]
+
+
+def bild_text_prompt(text):
+    """Teil des Systemprompts: abgeschriebener Text vom Bild."""
+    return ("TEXT AUF DEM BILD (von der KI abgeschrieben – einzelne Zeichen können "
+            "falsch gelesen sein; die automatische Prüfung unten bezieht sich auf diesen "
+            "Text):\n```\n" + text + "\n```")
+
+
+def ohne_denken(text):
+    """Antwort ohne den Nachdenk-Teil <denken>…</denken> am Anfang.
+    Fehlt das Ende-Zeichen, gilt alles als Antwort."""
+    m = re.match(r"\s*<denken>", text)
+    if not m:
+        return text
+    rest = text[m.end():]
+    i = rest.find("</denken>")
+    return rest if i < 0 else rest[i + len("</denken>"):].lstrip()
+
+
+def korrektur_prompt(check):
+    """Nachricht an die KI: Diese Teile deiner Antwort gibt es nicht."""
+    return ("AUTOMATISCHE PRÜFUNG DEINER ANTWORT (sicher, vom Programm): Diese Teile gibt "
+            "es in lcdlib NICHT:\n" + "\n".join("- " + c for c in check) +
+            "\nSchreib die GANZE Antwort noch einmal, diesmal richtig – nur mit Befehlen "
+            "und Parametern aus den DOKU-AUSZÜGEN (nimm den Vorschlag hinter „Meintest "
+            "du“, wenn er passt). Ohne <denken>, ohne Entschuldigung, ohne die Prüfung "
+            "zu erwähnen.")
+
+
+def build_messages(question, history, found, cfg, stufe="normal", bilder=None, extra=None,
+                   analyse_text=None):
     docs = "\n\n".join("### {} ({})\n{}".format(c.title, c.source, c.text) for c in found)
     system = SYSTEM_PROMPT
     if extra is None:
@@ -474,12 +740,8 @@ def build_messages(question, history, found, cfg, stufe="normal", bilder=None, e
     if STUFEN.get(stufe, STUFEN["normal"])["hinweis"]:
         system += "\n\n" + STUFEN[stufe]["hinweis"]
     if bilder:
-        system += ("\n\nBILD: Die Person hat {} Bild(er) mitgeschickt (z. B. Foto vom "
-                   "Aufbau/der Verkabelung, Foto vom LCD oder Screenshot von Thonny). "
-                   "Sag zuerst in einem Satz, was du darauf erkennst (Pins, Kabel, "
-                   "Text, Fehlermeldung), und beantworte dann die Frage. Kannst du "
-                   "etwas nicht sicher erkennen, sag das ehrlich.".format(len(bilder)))
-    info = analyse(question)
+        system += "\n\n" + BILD_PROMPT.format(len(bilder))
+    info = analyse(analyse_text if analyse_text is not None else question)
     if info:
         system += ("\n\nAUTOMATISCHE FEHLERANALYSE (vom Programm sicher erkannt – nimm sie "
                    "als Grundlage, nenne die Stelle und wende die Lösung auf den Code der "
@@ -579,7 +841,7 @@ def pruefe_bilder(liste, max_bilder=4):
 
 
 # ------------------------------------------------------------ Ollama
-def ollama_stream(cfg, messages, stats=None, stufe="normal"):
+def ollama_stream(cfg, messages, stats=None, stufe="normal", num_predict=None):
     """Antwort von Ollama Stück für Stück liefern (Generator von Texten).
     Wirft RuntimeError mit verständlicher Meldung bei Problemen.
     stats (dict) bekommt am Ende "antwort_tokens" (Länge der Antwort)."""
@@ -591,7 +853,7 @@ def ollama_stream(cfg, messages, stats=None, stufe="normal"):
         "messages": messages,
         "stream": True,
         "options": {"num_ctx": st["num_ctx"],
-                    "num_predict": st["num_predict"],
+                    "num_predict": num_predict or st["num_predict"],
                     "temperature": cfg["temperature"]},
     }).encode("utf-8")
     req = urllib.request.Request(cfg["ollama"].rstrip("/") + "/api/chat", data=body,
@@ -638,6 +900,20 @@ def _ollama_fehler(msg, bild, model):
 
 
 # ------------------------------------------------------------ Webserver
+def _sauber(obj, tiefe=0):
+    """Kaputte Unicode-Zeichen (einzelne Surrogate, z. B. "\\ud800") durch ?
+    ersetzen – sonst stürzt das Zurückschicken der Antwort ab."""
+    if isinstance(obj, str):
+        return obj.encode("utf-8", "replace").decode("utf-8")
+    if tiefe > 20:
+        return None
+    if isinstance(obj, list):
+        return [_sauber(x, tiefe + 1) for x in obj]
+    if isinstance(obj, dict):
+        return {_sauber(k, tiefe + 1): _sauber(v, tiefe + 1) for k, v in obj.items()}
+    return obj
+
+
 _PC_ID = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 
 
@@ -689,6 +965,14 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/", "/index.html"):
             with open(os.path.join(HERE, "index.html"), "rb") as f:
                 self._send(200, "text/html; charset=utf-8", f.read())
+        elif path in ("/fehler", "/fehlerliste.html"):
+            # durchsuchbare Fehlerliste (docs/fehlerliste.html) – ohne KI, kostet nichts
+            try:
+                with open(os.path.join(ROOT, "docs", "fehlerliste.html"), "rb") as f:
+                    self._send(200, "text/html; charset=utf-8", f.read())
+            except OSError:
+                self._send(404, "text/plain; charset=utf-8",
+                           "Fehlerliste fehlt: python tools/fehler_doku.py".encode("utf-8"))
         elif path == "/api/info":
             query = self.path.split("?", 1)[1] if "?" in self.path else ""
             pc_id = dict(p.split("=", 1) for p in query.split("&") if "=" in p).get("pc", "")
@@ -710,7 +994,7 @@ class Handler(BaseHTTPRequestHandler):
             n = int(self.headers.get("Content-Length", 0))
             if n <= 0 or n > 16 * 1024 * 1024:
                 raise ValueError
-            data = json.loads(self.rfile.read(n).decode("utf-8"))
+            data = _sauber(json.loads(self.rfile.read(n).decode("utf-8")))
             if not isinstance(data, dict):
                 raise ValueError
             # nur hinten kürzen: Leerzeilen vorne gehören zur Datei (Zeilennummern!)
@@ -721,9 +1005,11 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(history, list):
                 history = []
             history = [m for m in history if isinstance(m, dict)]
-            stufe = data.get("stufe") if data.get("stufe") in STUFEN else "normal"
+            stufe = data.get("stufe")
+            if not isinstance(stufe, str) or stufe not in STUFEN:
+                stufe = "normal"            # auch bei Listen o. Ä. (nicht abstürzen)
             pc_id = data.get("pc", "")
-        except (ValueError, UnicodeDecodeError):
+        except (ValueError, UnicodeDecodeError, RecursionError):
             return self._send(400, "text/plain; charset=utf-8", "Ungültige Anfrage".encode("utf-8"))
         try:
             bilder = pruefe_bilder(data.get("bilder"), self.cfg["max_bilder"])
@@ -737,8 +1023,14 @@ class Handler(BaseHTTPRequestHandler):
         # Für die Suche auch die letzte eigene Frage berücksichtigen
         # (Nachfragen wie „und mittig?“ haben sonst kaum Suchwörter).
         prev = [str(m.get("content", "")) for m in history if m.get("role") == "user"][-1:]
-        found = self.kb.search(" ".join(prev + [question]),
-                               int(self.cfg["context_chars"] * STUFEN[stufe]["doku"]))
+        nochmal = bool(prev) and ist_beschwerde(question)
+        if nochmal:
+            # „Macht keinen Sinn“: die falsche Antwort nicht weiter mitschicken
+            # und für die Suche nur die eigentliche Frage nehmen
+            while history and history[-1].get("role") == "assistant":
+                history = history[:-1]
+            if history and history[-1].get("role") == "user":
+                history = history[:-1]
         eigener = self._eigener_pc()
         pc, ip = self._keys(pc_id)
 
@@ -767,11 +1059,110 @@ class Handler(BaseHTTPRequestHandler):
                 out({"fehler": text})
                 return
 
-        befunde, befehle, fehlen = pruefung(question)
-        if befunde:
-            out({"pruefung": befunde})
+        # Kleine Schritte anzeigen, damit man sieht, dass gearbeitet wird
+        def schritt(text):
+            out({"schritt": text})
+
+        try:
+            self._antworten(question, history, prev, nochmal, stufe, bilder,
+                            eigener, pc, ip, pc_id, out, schritt)
+        except (BrokenPipeError, ConnectionResetError):
+            pass                    # Browser geschlossen
+
+    def _antworten(self, question, history, prev, nochmal, stufe, bilder,
+                   eigener, pc, ip, pc_id, out, schritt):
+        if nochmal:
+            schritt("Okay, ich beantworte deine Frage davor nochmal: „{}“".format(
+                prev[0] if len(prev[0]) <= 60 else prev[0][:58] + "…"))
         stats, antwort = {}, []
         ki_frage = question
+        # Bilder: zuerst den Text darauf abschreiben lassen (Fehlermeldung,
+        # Code, LCD-Text). Den prüft das Programm dann SICHER – wie getippten Code.
+        bild_text = ""
+        if bilder:
+            schritt("Ich sehe mir {} an …".format(
+                "dein Bild" if len(bilder) == 1 else "deine {} Bilder".format(len(bilder))))
+            if stufe != "schnell" and self.cfg.get("bild_abschreiben", True):
+                schritt("Ich lese den Text auf dem Bild …")
+                try:
+                    bild_text = bild_abschreiben(self.cfg, bilder, stufe)
+                except RuntimeError as e:
+                    out({"fehler": str(e)})
+                    return
+                if bild_text:
+                    schritt("Auf dem Bild steht Text ({} Zeilen) – den prüfe ich mit.".format(
+                        len([z for z in bild_text.splitlines() if z.strip()])))
+        frage_hat_code = False
+        if pruefer is not None:
+            try:
+                frage_hat_code = pruefer.looks_like_code(pruefer.extract_code(question)[0])
+            except Exception:
+                frage_hat_code = False
+        # Text für die sichere Prüfung: Frage + (wenn die Frage keinen Code hat)
+        # der Code vom Bild. Fehlermeldungen vom Bild zählen immer.
+        pruef_text = question if (frage_hat_code or not bild_text) else (
+            question + "\n\n" + bild_text)
+        fehler_text = question + ("\n\n" + bild_text if bild_text else "")
+
+        # Sichere Prüfung zuerst (ohne KI): so können erkannte Tippfehler
+        # auch die Doku-Suche verbessern (richtiger Befehl statt Tippfehler).
+        befunde, befehle, fehlen = pruefung(pruef_text)
+        try:
+            tipp = tippfehler(pruef_text, fehlen, befunde)
+        except Exception:           # darf den Support nie stoppen
+            tipp = []
+        suche = prev if nochmal else prev + [question]
+        suche = suche + [t["richtig"].replace(".", " ") for t in tipp]
+        if bild_text:
+            suche.append(bild_text[-600:])  # letzte Zeilen: dort steht die Fehlermeldung
+        found = self.kb.search(" ".join(suche),
+                               int(self.cfg["context_chars"] * STUFEN[stufe]["doku"]))
+
+        err = find_error(fehler_text)
+        if err:
+            schritt("Ich schaue mir die Fehlermeldung an: {}".format(
+                "Meldung der Bibliothek" if err[0] == "LCDError" else err[0]))
+        code_zeilen = 0
+        if pruefer is not None:
+            try:
+                code, _ = pruefer.extract_code(pruef_text)
+                if pruefer.looks_like_code(code):
+                    code_zeilen = len([z for z in code.splitlines() if z.strip()])
+            except Exception:
+                code_zeilen = 0
+        if code_zeilen:
+            schritt("Ich prüfe {}Code ({} Zeilen) …".format(
+                "den " if pruef_text is not question else "deinen ", code_zeilen))
+        for t in tipp:
+            schritt("Mir ist ein Tippfehler aufgefallen: {} → {}".format(
+                t["falsch"].split(".")[-1], t["richtig"].split(".")[-1]))
+        if tipp:
+            out({"tippfehler": tipp})
+        if code_zeilen:
+            zahl = {}
+            for b in befunde:
+                zahl[b["art"]] = zahl.get(b["art"], 0) + 1
+            teile = ["{} {}".format(n, {"fehler": "Fehler", "warnung": "Warnung(en)",
+                                        "hinweis": "Hinweis(e)", "tipp": "Tipp(s)"}[a])
+                     for a, n in sorted(zahl.items(), key=lambda x: ["fehler", "warnung",
+                                                                     "hinweis", "tipp"].index(x[0]))]
+            schritt("Code geprüft: " + (", ".join(teile) if teile else "nichts Falsches gefunden"))
+        if befunde:
+            out({"pruefung": befunde})
+        if found:
+            titel = []
+            for c in found:
+                t = c.title.split(" › ")[-1]
+                if t not in titel:
+                    titel.append(t)
+            schritt("Ich habe in der Doku nachgeschaut: " + " · ".join(
+                "„{}“".format(t if len(t) <= 45 else t[:43] + "…") for t in titel[:2]))
+        elif tokens(question):
+            schritt("Dazu steht nichts Passendes in der Doku – ich antworte aus meinem Wissen.")
+        if STUFEN[stufe]["hinweis"].find("<denken>") >= 0:
+            schritt("Ich denke erst nach, dann schreibe ich die Antwort …")
+        else:
+            schritt("Ich schreibe die Antwort …")
         try:
             quellen = []
             for c in found:
@@ -782,20 +1173,52 @@ class Handler(BaseHTTPRequestHandler):
             ki_frage = question
             if pruefer is not None:
                 try:
-                    ki_frage = pruefer.frage_fuer_ki(question, befunde, MAX_CODE[stufe])
+                    ki_frage = pruefer.frage_fuer_ki(question, befunde if pruef_text is question
+                                                     else [], MAX_CODE[stufe])
                 except Exception:
                     ki_frage = question[:MAX_CODE[stufe] + 2000]
-            msgs = build_messages(ki_frage, history, found, self.cfg, stufe, bilder,
-                                  pruefung_text(befunde, befehle, fehlen))
+            if nochmal:
+                ki_frage = ("{}\n\n(Meine Frage war: „{}“ – die vorige Antwort war falsch "
+                            "oder hat nicht gepasst. Bitte beantworte genau diese Frage neu "
+                            "und richtig, nur mit den Doku-Auszügen.)".format(question, prev[0]))
+            extra = pruefung_text(befunde, befehle, fehlen)
+            if tipp:
+                extra = tippfehler_text(tipp) + ("\n" + extra if extra else "")
+            if bild_text:
+                extra = bild_text_prompt(bild_text) + ("\n\n" + extra if extra else "")
+            msgs = build_messages(ki_frage, history, found, self.cfg, stufe, bilder, extra,
+                                  analyse_text=fehler_text)
             for text in ollama_stream(self.cfg, msgs, stats, stufe):
                 antwort.append(text)
                 out({"text": text})
             preis = self._abrechnen(eigener, pc, ip, ki_frage, stats, antwort, stufe, bilder)
+            erste = ohne_denken("".join(antwort))
+            antwort, stats = [], {}         # ist abgerechnet
+            vergleich = question + "\n" + bild_text
+            check = self._check(erste, vergleich)
+
+            # Selbstkorrektur: Hat die KI Befehle erfunden, schreibt sie die
+            # Antwort mit der sicheren Liste der Fehler noch einmal.
+            if check and self.cfg.get("selbstkorrektur", True) and (
+                    eigener or self.budget.status(pc, ip)["rest"] > 0):
+                out({"korrektur": check})
+                msgs2 = msgs + [{"role": "assistant", "content": erste},
+                                {"role": "user", "content": korrektur_prompt(check)}]
+                try:
+                    for text in ollama_stream(self.cfg, msgs2, stats, stufe):
+                        antwort.append(text)
+                        out({"text": text})
+                except RuntimeError:
+                    antwort = []
+                preis += self._abrechnen(eigener, pc, ip, "", stats, antwort, stufe, [])
+                zweite = ohne_denken("".join(antwort))
+                antwort, stats = [], {}
+                if zweite.strip():
+                    check = self._check(zweite, vergleich)
+                    out({"korrigiert": True})
+                else:
+                    out({"korrektur_abbruch": erste})
             out({"kosten": preis, "tokens": self._tokens(pc_id)})
-            try:
-                check = antwort_pruefen("".join(antwort))
-            except Exception:
-                check = []
             if check:
                 out({"antwort_check": check})
             out({"fertig": True})
@@ -806,18 +1229,30 @@ class Handler(BaseHTTPRequestHandler):
             # Browser geschlossen: bis dahin erzeugte Antwort trotzdem abrechnen
             self._abrechnen(eigener, pc, ip, ki_frage, stats, antwort, stufe, bilder)
 
+    @staticmethod
+    def _check(text, frage):
+        try:
+            return antwort_pruefen(text, frage=frage)
+        except Exception:           # Prüfung darf den Support nie stoppen
+            return []
+
     def _pruefen(self):
         """Code nur prüfen, ohne KI – sofort und kostenlos."""
         try:
             n = int(self.headers.get("Content-Length", 0))
             if n <= 0 or n > 400000:
                 raise ValueError
-            data = json.loads(self.rfile.read(n).decode("utf-8"))
+            data = _sauber(json.loads(self.rfile.read(n).decode("utf-8")))
             code = str(data.get("code", ""))
-        except (ValueError, UnicodeDecodeError, AttributeError):
+        except (ValueError, UnicodeDecodeError, AttributeError, RecursionError):
             return self._send(400, "text/plain; charset=utf-8", "Ungültige Anfrage".encode("utf-8"))
         befunde, befehle, fehlen = pruefung(code)
+        try:
+            tipp = tippfehler(code, fehlen, befunde)
+        except Exception:
+            tipp = []
         res = {"befunde": befunde,
+               "tippfehler": tipp,
                "befehle": [pruefer.beschreibe(e) for e in befehle] if pruefer else [],
                "fehlen": [{"name": n_, "aehnlich": s_} for n_, s_ in fehlen],
                "code_gefunden": bool(pruefer and pruefer.looks_like_code(
@@ -846,11 +1281,23 @@ def local_ip():
         s.close()
 
 
+class _Server(ThreadingHTTPServer):
+    # Unter Windows erlaubt SO_REUSEADDR, dass ZWEI Server denselben Port
+    # belegen – dann antwortet womöglich noch ein alter Support im Hintergrund.
+    # Darum dort exklusiv binden: ein zweiter Start meldet „Port belegt“.
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self):
+        if os.name == "nt" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def make_server(cfg, host="127.0.0.1"):
     Handler.cfg = cfg
     Handler.kb = Knowledge()
     Handler.budget = Budget(cfg)
-    return ThreadingHTTPServer((host, cfg["port"]), Handler)
+    return _Server((host, cfg["port"]), Handler)
 
 
 def main(argv=None):
@@ -870,16 +1317,23 @@ def main(argv=None):
                    help="Guthaben auch für den eigenen PC (zum Ausprobieren)")
     p.add_argument("--model-schnell", default="", help="anderes Modell für „Schnell“")
     p.add_argument("--model-gruendlich", default="", help="anderes Modell für „Gründlich“")
+    p.add_argument("--ohne-korrektur", action="store_true",
+                   help="erfundene Befehle in der Antwort NICHT automatisch neu schreiben lassen")
+    p.add_argument("--ohne-abschreiben", action="store_true",
+                   help="Text auf Bildern nicht erst abschreiben (schneller, aber ungenauer)")
     a = p.parse_args(argv)
     cfg = dict(DEFAULTS, model=a.model, port=a.port, ollama=a.ollama, tokens=a.tokens,
                periode_min=a.minuten, bild_kosten=a.bild_kosten,
                lokal_begrenzt=a.lokal_begrenzt,
+               selbstkorrektur=not a.ohne_korrektur, bild_abschreiben=not a.ohne_abschreiben,
                modelle={"schnell": a.model_schnell, "gruendlich": a.model_gruendlich})
     host = "0.0.0.0" if a.lan else "127.0.0.1"
     try:
         srv = make_server(cfg, host)
     except OSError:
-        print("Port {} ist schon belegt. Anderen Port wählen: --port 8081".format(cfg["port"]))
+        print("Port {} ist schon belegt.".format(cfg["port"]))
+        print("Meist läuft der Support schon in einem anderen Fenster (alte Version?).")
+        print("Alle Support-Fenster schließen und neu starten – oder anderen Port: --port 8081")
         return 1
     print("lcdlib-Support läuft ({} Doku-Abschnitte, Modell {}).".format(
         len(Handler.kb.chunks), cfg["model"]))

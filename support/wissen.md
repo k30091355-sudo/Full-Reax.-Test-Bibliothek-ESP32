@@ -29,6 +29,14 @@ Stürzt es ab, steht in der Kommandozeile zusätzlich, in welcher Zeile der
 Fehler ist, was er bedeutet und was man ändern muss (bei Tippfehlern mit
 „Meintest du …?“). Alle Fehler mit Lösung: docs/FEHLER.md.
 
+Auch ohne `lcdlib.run`: Stürzt eine Funktion ab, die ein Menü, eine Seite oder
+eine Taste (`lcdlib.on_button`) gestartet hat, erklärt lcdlib den Fehler sofort
+automatisch in der Kommandozeile. Für jeden anderen Fehler: die rote Meldung
+kopieren und in der Kommandozeile eintippen:
+`lcdlib.erklaere("NameError: name 'zeit' isn't defined")` – oder `lcdlib.warum()`
+für den letzten Fehler. In eigenem try/except: `except Exception as e: lcdlib.erklaere(e)`.
+Ausschalten der automatischen Erklärung: `lcdlib.fehlerhilfe(False)`.
+
 Nur importieren, was man wirklich benutzt: `from lcdlib import sd` und
 `from lcdlib import transfer` kosten RAM, auch wenn man sie nicht benutzt.
 
@@ -330,6 +338,72 @@ LED.off()
 D und C dürfen an dieselben Pins wie SDA/SCL vom LCD (I²C-Bus).
 Test: `I2C(0, sda=Pin(21), scl=Pin(22)).scan()` zeigt 0x68 (Uhr) und 0x27 (LCD).
 
+## Lautsprecher / Buzzer anschließen – welchen Code brauche ich?
+
+lcdlib KANN Ton: `from lcdlib import tone, noTone` (ganz einfach, wie
+Arduino), `from lcdlib import piezo` (Piezo, Ton kommt ohne Verzögerung)
+oder `from lcdlib import sound` (Melodien, Lautstärke, WAV).
+Ein LCD ist dafür nicht nötig.
+
+Anschluss: Passiver Piezo-Summer (Buzzer): + an GPIO 4, − an GND (darf
+direkt). Normaler Lautsprecher (4–8 Ω) NIE direkt an einen Pin, sondern über
+PAM8403-Modul/Transistor (GPIO 4) oder I2S-Verstärker MAX98357A
+(BCLK 14, LRC 13, DIN 4). Details: docs/HARDWARE.md → Ton.
+
+Ganz einfach:
+```python
+from lcdlib import tone, noTone
+
+LAUTSPRECHER = 4               # Pin, an dem Buzzer/Verstärker hängt
+tone(LAUTSPRECHER, 1000, 200)  # 1000 Hz für 200 ms
+tone(LAUTSPRECHER, 440)        # Dauerton ...
+noTone(LAUTSPRECHER)           # ... wieder aus
+```
+
+Fertige Mini-Programme (ohne LCD, nur tone/noTone): examples/einfach/ton/
+1_piep, 2_an_und_aus, 3_tief_und_hoch, 4_tonleiter, 5_sirene, 6_melodie
+(Alle meine Entchen), 7_klingel (Taster an Pin 27 → Ton).
+
+Mit Melodien und Lautstärke:
+```python
+from lcdlib import sound
+
+sound.init(pin=4, volume=7)    # Buzzer oder PAM8403/Transistor
+# sound.init(bclk=14, lrc=13, din=4)   # stattdessen: MAX98357A (auch WAV)
+sound.beep()                   # kurzer Piep
+sound.play("C4 E4 G4 C5:2", wait=True)  # Melodie
+sound.effect("fertig")         # eingebauter Ton, Namen: sound.effects()
+sound.volume(5)                # 0 bis 10
+```
+
+## Piezo ohne Verzögerung (Reaktionstest, Startsignal) – piezo
+
+Wenn der Ton SOFORT kommen muss (z. B. beim Reaktionstest das Signal
+„jetzt!“), `from lcdlib import piezo` nehmen. Ein Lautsprecher mit
+Verstärker (I2S/MAX98357A) puffert den Ton vorher, dadurch kommt er etwas zu
+spät. Der Piezo hängt direkt am Pin: piezo.an() schaltet ohne Warten.
+Kein init, kein LCD nötig. Piezo + an GPIO 4, − an GND.
+
+```python
+from lcdlib import piezo
+
+PIEZO = 4
+piezo.bereit(PIEZO)          # optional: vorbereiten, dann ist schon der 1. Ton sofort da
+piezo.an(PIEZO)              # Ton an (2000 Hz) – kehrt sofort zurück
+piezo.aus(PIEZO)             # Ton aus
+piezo.piep(PIEZO)            # kurzer Piep (100 ms, wartet)
+piezo.ton(PIEZO, 440, 500)   # 440 Hz, 500 ms (wartet)
+piezo.an(PIEZO, 1000)        # Dauerton mit 1000 Hz
+piezo.alarm(PIEZO, mal=3)    # dreimal schnell piepen
+piezo.melodie(PIEZO, "C4 E4 G4 C5:2")
+piezo.lautstaerke(5)         # 0 bis 10
+piezo.aktiv(PIEZO)           # nur bei AKTIVEM Summer (piept von selbst)
+```
+
+Im Reaktionstest: `startzeit = ticks_ms()` und direkt danach `piezo.an(T)`,
+beim Drücken `piezo.aus(T)`. Bei einem Frühstart auch `piezo.aus(T)`.
+Englische Namen gehen auch: piezo.on, piezo.off, piezo.beep, piezo.tone.
+
 ## Ton ohne LCD
 
 Für Ton ist kein LCD nötig – `lcdlib.init(...)` einfach weglassen:
@@ -424,22 +498,43 @@ zwei OLEDs nahtlos vom rechten aufs linke. Optionen: `size=` (Standard 2),
 ist. Anderer Name: `oled.lauftext(...)`. Feste Überschrift + Lauftext:
 erst `oled.print_line(0, "News")`, dann `oled.scroll_text("...", y=24)`.
 
-## OLED Emoji-Animation (zwinkern, Herz schlagen)
+## OLED Animation: Smiley weint, kneift die Augen, blinzelt, zwinkert
 
-Zwei Bilder abwechselnd zeigen:
+Fertige Animationen mit EINEM Befehl (wartet, bis sie fertig ist):
 ```python
-from time import sleep
 from lcdlib import oled
-for _ in range(3):
-    oled.emoji("glücklich")
-    sleep(0.6)
-    oled.emoji("zwinkern")
-    sleep(0.3)
+oled.animation("weinen")            # Tränen laufen über die Wangen
+oled.animation("kneifen")           # Augen zusammenkneifen  >  <
+oled.animation("blinzeln", mal=3)   # dreimal blinzeln
+oled.animation("zwinkern")
+oled.animation("lachen")            # lacht und hüpft
+oled.animation("herz")              # Herzschlag
+oled.animation("schlafen")          # Zzz
+oled.animation("verliebt")          # Herzaugen pochen
+oled.animation("wütend")            # schüttelt sich
+oled.animation("überrascht")        # springt hoch
+oled.animation("staunen")           # Mund geht auf
+oled.animation("nicken")            # ja
+oled.animation("kopfschütteln")     # nein
+oled.animationen()                  # alle Namen in Thonny anzeigen
 ```
-Herz schlagen: `oled.emoji("herz", size=48)` und `oled.emoji("herz", size=64)`
-abwechseln (vorher `oled.clear()`, weil das kleinere das größere nicht
-ganz überdeckt). Ein Emoji je OLED: `oled.emoji("daumen_hoch", display=1)`
-und `oled.emoji("pokal", display=2)`.
+Optionen: mal=3 (wie oft), size=48 (Größe), display=1 oder 2 (nur linkes/
+rechtes OLED), tempo=200 (doppelt so schnell). "kneifen" gibt es auch als
+normales Emoji: oled.emoji("kneifen").
+
+## OLED bewegen: Emoji laufen lassen, hüpfen, wackeln, Text nach oben
+
+```python
+oled.emoji_lauf("herz")                       # läuft über BEIDE OLEDs
+oled.emoji_lauf("pokal", richtung="hoch")     # "rechts", "links", "hoch", "runter"
+oled.huepfen("glücklich", mal=3)
+oled.wackeln("wütend")
+oled.scroll_text("Danke {herz}", richtung="hoch")   # Lauftext nach oben
+oled.hin_und_her("Bereit?")                   # Text prallt hin und her
+oled.blinken(mal=3)                           # ganzes Bild blinkt
+```
+Selbst gemacht geht auch: zwei Emojis abwechseln, z. B. oled.emoji("glücklich"),
+sleep(0.6), oled.emoji("zwinkern"), sleep(0.3).
 
 ## OLED zusammen mit LCD-Menü
 

@@ -160,7 +160,51 @@ def pair_svg():
         fake_machine._I2CBase.devices = saved
 
 
-FILES = {"oled_emojis.svg": emoji_svg, "oled_mitte.svg": pair_svg}
+def anim_svg(size=40, cell=3):
+    """Alle Animationen: jede Zeile ein Name, daneben die Bilder nacheinander."""
+    from lcdlib.oled import emoji_draw as em
+    names = list(em.ANIMATIONS)
+    box = size * cell
+    most = max(len(em.ANIMATIONS[n]) for n in names)
+    lw, cw, ch = 150, box + 16, box + 16
+    W, H = lw + most * cw + 10, len(names) * ch + 10
+    out = ['<svg xmlns="http://www.w3.org/2000/svg" width="{}" height="{}" viewBox="0 0 {} {}">'
+           .format(W, H, W, H),
+           '<rect width="{}" height="{}" fill="#14141a"/>'.format(W, H)]
+    for r, n in enumerate(names):
+        y0 = 8 + r * ch + 4
+        out.append('<text x="10" y="{}" fill="#e6edf3" font-family="Consolas, monospace" '
+                   'font-size="16">{}</text>'.format(y0 + box // 2 + 5, n))
+        for c, (bild, ms, dx, dy, g) in enumerate(em.ANIMATIONS[n]):
+            x0 = lw + c * cw
+            out.append('<rect x="{}" y="{}" width="{}" height="{}" fill="#000"/>'.format(
+                x0 - 4, y0 - 4, box + 8, box + 8))
+            s2 = max(8, size * g // 100)
+            ox = x0 + ((size - s2) // 2 + size * dx // 100) * cell
+            oy = y0 + ((size - s2) // 2 + size * dy // 100) * cell
+            d = []
+            for x, bits in enumerate(em.render(bild, s2)):
+                y = 0
+                while y < s2:
+                    if (bits >> y) & 1:
+                        y1 = y
+                        while y1 + 1 < s2 and (bits >> (y1 + 1)) & 1:
+                            y1 += 1
+                        d.append("M{} {}h{}v{}h-{}z".format(ox + x * cell, oy + y * cell, cell,
+                                                            (y1 - y + 1) * cell, cell))
+                        y = y1 + 1
+                    else:
+                        y += 1
+            out.append('<path fill="#82d7ff" d="{}"/>'.format("".join(d)))
+            out.append('<text x="{}" y="{}" fill="#8b949e" font-family="Consolas, monospace" '
+                       'font-size="11" text-anchor="end">{} ms</text>'.format(
+                           x0 + box + 2, y0 + box + 2, ms))
+    out.append("</svg>")
+    return "\n".join(out) + "\n"
+
+
+FILES = {"oled_emojis.svg": emoji_svg, "oled_mitte.svg": pair_svg,
+         "oled_animationen.svg": anim_svg}
 
 
 def main():

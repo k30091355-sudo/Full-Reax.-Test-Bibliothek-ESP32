@@ -118,6 +118,8 @@ hoch: Zeile 0 beginnt bei y = 0, Zeile 1 bei y = 8, und so weiter bis Zeile 7.
 | `oled.print_line(zeile, text)` | Eine Zeile neu schreiben (Rest der Zeile wird gelöscht) | `oled.print_line(0, "Punkte: 7")` |
 | `oled.emoji(name)` | Emoji groß in der Mitte | `oled.emoji("herz")` |
 | `oled.scroll_text(text)` | Lauftext von rechts nach links (über beide OLEDs) | `oled.scroll_text("Gewonnen {pokal}")` |
+| `oled.animation(name)` | Smiley-Animation, z. B. weinen oder Augen kneifen | `oled.animation("weinen")` |
+| `oled.emoji_lauf(name)` | Emoji läuft über beide OLEDs | `oled.emoji_lauf("herz")` |
 | `oled.clear()` | Alles löschen | `oled.clear()` |
 | `oled.emojis()` | Alle Emoji-Namen in Thonny anzeigen | `oled.emojis()` |
 
@@ -129,7 +131,13 @@ hoch: Zeile 0 beginnt bei y = 0, Zeile 1 bei y = 8, und so weiter bis Zeile 7.
 | `oled.print_line(zeile, text, align="center", size=1, display=None, invert=False)` | `align`: `"left"`, `"center"`, `"right"`; `display=1` nur linkes, `display=2` nur rechtes OLED; `invert=True`: dunkle Schrift auf hellem Balken |
 | `oled.print_at(x, y, text, size=1, display=None, invert=False)` | Text an eine genaue Stelle (in Punkten); `x=None`: waagrecht in die Mitte, `y=None`: senkrecht in die Mitte |
 | `oled.emoji(name, x=None, y=None, size=None, display=None, invert=False)` | `size`: Größe in Punkten (8 bis 128; weglassen = 64); `x`, `y`: linke obere Ecke; `display=1`/`2`: Mitte des linken/rechten OLEDs |
-| `oled.scroll_text(text, y=None, size=2, loops=1, speed_ms=20, step=2, display=None, invert=False)` | `y`: obere Kante (weglassen = Mitte); `loops`: wie oft; `step`: Punkte pro Schritt (größer = schneller); auch `oled.lauftext(...)` |
+| `oled.scroll_text(text, y=None, size=2, loops=1, speed_ms=20, step=2, display=None, invert=False, richtung="links")` | `y`: obere Kante (weglassen = Mitte); `loops`: wie oft; `step`: Punkte pro Schritt (größer = schneller); `richtung`: `"links"`, `"rechts"`, `"hoch"` (wie ein Abspann), `"runter"`; auch `oled.lauftext(...)` |
+| `oled.animation(name, mal=1, size=None, display=None, tempo=100)` | fertige Animation; `mal`: wie oft; `tempo=200` doppelt so schnell; Namen: `oled.animationen()` |
+| `oled.emoji_lauf(name, richtung="rechts", size=None, y=None, loops=1, step=2)` | Emoji läuft durchs Bild (`"rechts"`, `"links"`, `"hoch"`, `"runter"`) |
+| `oled.huepfen(name, mal=3, size=None, hoehe=None)` | Emoji hüpft |
+| `oled.wackeln(name, mal=3, size=None)` | Emoji wackelt hin und her |
+| `oled.hin_und_her(text, mal=2, size=2)` | Text wandert hin und her und prallt an den Rändern ab |
+| `oled.blinken(mal=3, ms=300)` | das ganze Bild blinkt |
 | `oled.clear(display=1)` | nur das linke (oder `2`: rechte) OLED löschen |
 | `oled.emoji_demo(pause_ms=1500)` | alle Emojis nacheinander mit Namen zeigen, zum Aussuchen |
 | `oled.text_width(text, size=1)` | wie breit ein Text ist (in Punkten) |
@@ -184,7 +192,9 @@ oled.scroll_text("Bestzeit {pokal} {} ms".format(zeit))       # FALSCH: KeyError
 
 Der Code-Prüfer im KI-Support findet diesen Fehler auch.
 
-- **Zwinkern als Bewegung:** zwei Emojis schnell abwechseln:
+- **Zwinkern als Bewegung:** dafür gibt es fertige Animationen (siehe
+  unten): `oled.animation("zwinkern")`. Selbst gemacht geht es auch, indem
+  man zwei Emojis schnell abwechselt:
 
 ```python
 from time import sleep
@@ -210,6 +220,51 @@ oled.scroll_text("Bestzeit 231 ms", y=24, size=3)      # unter einer festen Zeil
 Bei zwei OLEDs läuft der Text **nahtlos** vom rechten aufs linke OLED.
 `scroll_text` wartet, bis der Text durchgelaufen ist. Eine Melodie von
 `lcdlib.sound` spielt dabei weiter.
+
+### Animationen – Smileys, die sich bewegen
+
+```python
+oled.animation("weinen")              # Tränen laufen herunter
+oled.animation("kneifen")             # Augen zusammenkneifen  >  <
+oled.animation("blinzeln", mal=3)     # dreimal blinzeln
+oled.animation("herz", display=2)     # Herzschlag nur auf dem rechten OLED
+oled.animationen()                    # alle Namen in Thonny anzeigen
+```
+
+![Alle Animationen Bild für Bild](bilder/oled_animationen.svg)
+
+| Name | Was passiert |
+|---|---|
+| `blinzeln` | Augen gehen kurz zu und wieder auf |
+| `zwinkern` | ein Auge zwinkert |
+| `kneifen` | Augen werden zusammengekniffen (> <), breites Lachen |
+| `weinen` | Tränen laufen über beide Wangen |
+| `lachen` | lacht und hüpft dabei |
+| `schlafen` | Zzz steigen auf |
+| `verliebt` | Herzaugen pochen |
+| `herz` | Herzschlag |
+| `wütend` | schüttelt sich vor Wut |
+| `überrascht` | springt vor Schreck hoch |
+| `staunen` | Mund geht auf |
+| `nicken` / `kopfschütteln` | ja / nein |
+
+Andere Namen gehen auch: `"augen kneifen"`, `"heulen"`, `"herzschlag"`,
+`"ja"`, `"nein"` … Die Animation **wartet**, bis sie fertig ist, und lässt das
+letzte Bild stehen. Text, der daneben steht, bleibt erhalten.
+
+### Bewegen: Emojis und Text laufen lassen
+
+```python
+oled.emoji_lauf("herz")                         # von links nach rechts über BEIDE OLEDs
+oled.emoji_lauf("pokal", richtung="hoch", size=32)
+oled.huepfen("glücklich", mal=3)                # hüpft
+oled.wackeln("wütend")                          # wackelt
+oled.scroll_text("Danke {herz}", richtung="hoch")  # Text läuft nach oben
+oled.hin_und_her("Bereit?")                     # Text prallt hin und her
+oled.blinken()                                  # alles blinkt dreimal
+```
+
+Bei zwei OLEDs läuft alles **nahtlos** über beide hinweg.
 
 ---
 

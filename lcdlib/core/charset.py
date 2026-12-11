@@ -4,7 +4,8 @@
 # Ein LCD-Controller hat einen festen Zeichensatz im ROM. Die meisten
 # I²C-LCDs haben das ROM "A00" (Japanisch/Standard). Dort gibt es
 #   ä ö ü ß ° µ → ←  ... aber KEINE großen Umlaute Ä Ö Ü.
-# Die großen Umlaute werden deshalb als eigene Zeichen erzeugt.
+# Die großen Umlaute werden deshalb als eigene Zeichen erzeugt,
+# ebenso ↑ ↓ ♥ ✓.
 #
 # Zellwerte:
 #   int  -> fester ROM-Zeichencode (0..255)
@@ -30,7 +31,12 @@ ROM_A00 = {
 _ASCII_FALLBACK = {
     "Ä": "A", "Ö": "O", "Ü": "U", "ä": "a", "ö": "o", "ü": "u", "ß": "s",
     "°": "o", "µ": "u", "→": ">", "←": "<", "█": "#",
+    "↑": "^", "↓": "v", "♥": "*", "✓": "+",
 }
+
+# Zeichen, die es im ROM nicht gibt: werden als eigene Zeichen erzeugt
+# (wie Ä Ö Ü). Im Modus "ROM" stattdessen das einfache Ersatzzeichen.
+_GLYPH_CHARS = {"↑": "up", "↓": "down", "♥": "heart", "✓": "check"}
 
 QUESTION = 0x3F
 
@@ -68,6 +74,10 @@ class Charset:
                 return o
             fb = _ASCII_FALLBACK.get(ch)
             return ord(fb) if fb else QUESTION
+        if ch in _GLYPH_CHARS:
+            if self.mode == "ROM":
+                return ord(_ASCII_FALLBACK[ch])
+            return _GLYPH_CHARS[ch]
         if self.rom == "A02":
             # A02 ist weitgehend Latin-1: Umlaute an ihrer Unicode-Stelle.
             if 0x20 <= o <= 0x7E or 0xA0 <= o <= 0xFF:

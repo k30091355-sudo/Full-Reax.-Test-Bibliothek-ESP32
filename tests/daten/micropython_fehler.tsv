@@ -1,0 +1,144 @@
+# Echte Meldungen von MicroPython 1.24 (Fehlertexte wie auf dem ESP32), Fall-Nr<TAB>Art<TAB>Meldung
+0	NameError	name 'undefiniert' isn't defined
+1	TypeError	function takes 2 positional arguments but 1 were given
+2	TypeError	function takes 1 positional arguments but 2 were given
+3	TypeError	function takes 0 positional arguments but 1 were given
+4	TypeError	unexpected keyword argument 'b'
+5	TypeError	unsupported types for __add__: 'str', 'int'
+6	TypeError	unsupported types for __add__: 'int', 'str'
+7	TypeError	unsupported types for __add__: 'NoneType', 'int'
+8	AttributeError	'NoneType' object has no attribute 'append'
+9	TypeError	'NoneType' object isn't subscriptable
+10	TypeError	object of type 'NoneType' has no len()
+11	TypeError	'NoneType' object isn't iterable
+12	TypeError	'int' object isn't iterable
+13	TypeError	'int' object isn't callable
+14	TypeError	'str' object doesn't support item assignment
+15	TypeError	'tuple' object doesn't support item assignment
+16	TypeError	'int' object isn't subscriptable
+17	TypeError	object of type 'int' has no len()
+18	ValueError	invalid syntax for integer with base 10
+19	ValueError	invalid syntax for integer with base 10
+20	ValueError	invalid syntax for number
+21	TypeError	can't convert NoneType to int
+22	ValueError	too many values to unpack (expected 2)
+23	ValueError	need more than 2 values to unpack
+24	ValueError	math domain error
+25	ZeroDivisionError	divide by zero
+26	ZeroDivisionError	divide by zero
+27	ZeroDivisionError	divide by zero
+28	IndexError	list index out of range
+29	IndexError	string index out of range
+30	IndexError	pop from empty list
+31	KeyError	x
+32	KeyError	b
+33	KeyError	1
+34	ImportError	no module named 'gibtsnicht'
+35	ImportError	can't import name gibtsnicht
+36	AttributeError	'module' object has no attribute 'sleep_mss'
+37	AttributeError	'str' object has no attribute 'foo'
+38	AttributeError	'list' object has no attribute 'add'
+39	AttributeError	'int' object has no attribute 'value'
+40	AttributeError	'A' object has no attribute 'b'
+41	RuntimeError	maximum recursion depth exceeded
+42	NameError	local variable referenced before assignment
+43	NameError	local variable referenced before assignment
+44	KeyboardInterrupt	
+45	MemoryError	
+46	OSError	[Errno 2] ENOENT
+47	OSError	[Errno 19] ENODEV
+48	OSError	[Errno 110] ETIMEDOUT
+49	OSError	116
+50	OSError	[Errno 5] EIO
+51	OSError	28
+52	OSError	[Errno 12] ENOMEM
+53	OSError	[Errno 13] EACCES
+54	OSError	[Errno 17] EEXIST
+55	OSError	[Errno 21] EISDIR
+56	OSError	[Errno 22] EINVAL
+57	OSError	[Errno 113] EHOSTUNREACH
+58	OSError	118
+59	OSError	-202
+60	OSError	[Errno 2] ENOENT
+61	AssertionError	
+62	AssertionError	Wert falsch
+63	NotImplementedError	
+64	RuntimeError	irgendwas
+65	StopIteration	
+66	StopIteration	
+67	SystemExit	
+68	ValueError	eigene Meldung
+69	Exception	eigene Meldung
+70	IndexError	
+71	ValueError	object not in sequence
+72	ValueError	object not in sequence
+73	ValueError	substring not found
+74	ValueError	chr() arg not in range(0x110000)
+75	ValueError	zero step
+76	TypeError	can't convert str to float
+77	TypeError	unsupported type for __abs__: 'str'
+78	ValueError	arg is an empty sequence
+79	ValueError	arg is an empty sequence
+80	TypeError	unsupported types for __add__: 'int', 'str'
+81	TypeError	unsupported types for __lt__: 'int', 'str'
+82	TypeError	unsupported types for __lt__: 'int', 'str'
+83	TypeError	unsupported types for __gt__: 'NoneType', 'int'
+84	TypeError	unsupported types for __mul__: 'str', 'str'
+85	TypeError	unsupported types for __sub__: 'list', 'list'
+86	TypeError	'set' object isn't subscriptable
+87	TypeError	unsupported type for __hash__: 'list'
+88	TypeError	unsupported type for __hash__: 'list'
+89	TypeError	unsupported type for __hash__: 'list'
+90	TypeError	'int' object isn't iterable
+91	TypeError	can't convert str to int
+92	IndexError	tuple index out of range
+93	KeyError	a
+94	IndexError	tuple index out of range
+95	NameError	name 'undefiniert' isn't defined
+96	ValueError	int() arg 2 must be >= 2 and <= 36
+97	TypeError	string argument without an encoding
+99	UnicodeError	
+100	TypeError	'int' object isn't iterable
+101	TypeError	'int' object isn't iterable
+102	OverflowError	buffer too small
+104	AttributeError	'int' object has no attribute 'x'
+105	AttributeError	'int' object has no attribute 'x'
+106	KeyError	undefiniert
+107	IndexError	list index out of range
+108	TypeError	'int' object isn't iterable
+109	TypeError	function takes 2 positional arguments but 1 were given
+110	TypeError	function takes 1 positional arguments but 2 were given
+111	TypeError	function takes 2 positional arguments but 1 were given
+112	TypeError	function takes 2 positional arguments but 0 were given
+113	NameError	name 'global_var' isn't defined
+114	SyntaxError	invalid syntax
+115	SyntaxError	invalid syntax
+116	SyntaxError	invalid syntax
+117	SyntaxError	invalid syntax
+118	SyntaxError	invalid syntax
+119	SyntaxError	invalid syntax
+120	SyntaxError	'break'/'continue' outside loop
+121	SyntaxError	'return' outside function
+122	IndentationError	unexpected indent
+123	IndentationError	unexpected indent
+124	SyntaxError	identifier redefined as global
+125	SyntaxError	can't assign to expression
+126	SyntaxError	invalid syntax
+127	SyntaxError	invalid syntax
+128	SyntaxError	invalid syntax
+129	SyntaxError	invalid syntax
+130	SyntaxError	non-default argument follows default argument
+131	SyntaxError	positional arg after keyword arg
+133	SyntaxError	'break'/'continue' outside loop
+134	SyntaxError	invalid syntax
+135	SyntaxError	invalid syntax
+136	SyntaxError	invalid syntax
+137	SyntaxError	invalid syntax
+138	SyntaxError	invalid syntax
+139	SyntaxError	invalid syntax
+140	SyntaxError	can't declare nonlocal in outer code
+141	AttributeError	'module' object has no attribute 'Pin'
+142	AttributeError	'module' object has no attribute 'Pin'
+143	AttributeError	'module' object has no attribute 'PWM'
+144	AttributeError	'module' object has no attribute 'I2C'
+145	AttributeError	'module' object has no attribute 'ADC'
