@@ -7,6 +7,7 @@ import time
 
 import pytest
 
+import aufnahme
 from lcdlib import state
 from lcdlib.input.cursor import CHAR, NEXT
 
@@ -31,7 +32,7 @@ def druck(pin, ab, dauer=120):
 
 
 def sel(v, kind=CHAR):
-    return lambda: state.nav.current().cursor.select(v, kind)
+    return aufnahme.Sel(v, kind)
 
 
 def fertig():
@@ -125,12 +126,16 @@ def starten(rig, monkeypatch, name, keys=(), plan=(), ablauf=(), ende_ms=None, u
 
     rig.on_sleep = tick
     rig.max_steps = 400000
+    pfad = finden(name)
+    aufnahme.beginn(rig, pfad, dict(uhr=uhr, rtc_chip=rtc_chip, oleds=oleds))
+    beendet = None
     try:
-        runpy.run_path(finden(name), run_name="__main__")
+        runpy.run_path(pfad, run_name="__main__")
         beendet = True
     except Ende:
         beendet = False
     finally:
+        aufnahme.ende(rig, beendet)
         rig.on_sleep = None
         from lcdlib import lists, oled, piezo, rtc, sound
         sound.deinit()
@@ -551,8 +556,7 @@ def test_62_datenlogger_csv(rig, monkeypatch, tmp_path):
     zeilen = [z for z in zeilen if z.strip()]
     assert "Wert" in zeilen[0] and "Datum" in zeilen[0]
     assert len(zeilen) == 4 and all(z.endswith("100") for z in zeilen[1:])
-    import re
-    assert re.match(r"\d\d\.\d\d\.\d{4};\d\d:\d\d:\d\d;100$", zeilen[1]), zeilen[1]
+    assert zeilen[1].startswith("03.12.2026;14:30:") and zeilen[1].endswith(";100")
     sd.deinit()
 
 

@@ -107,15 +107,16 @@ def rig(request):
     emu = fake_machine.attach_lcd(cols, rows, 0x27)
     clock = Clock()
     r = Rig(emu, clock)
-    old = (timing.ticks_ms, timing.ticks_diff, timing.sleep_ms)
+    old = (timing.ticks_ms, timing.ticks_diff, timing.sleep_ms, timing.localtime)
     timing.ticks_ms = clock.ticks_ms
     timing.ticks_diff = lambda a, b: a - b
     timing.sleep_ms = r.fake_sleep
+    timing.localtime = fake_machine.systemzeit       # Systemuhr wie auf dem ESP32
     state.buttons.__init__()
     lcdlib.init(cols=cols, rows=rows, address=0x27, sda=21, scl=22, errors="print")
     lcdlib.buttons(up=32, down=33, left=25, right=26, ok=27)
     yield r
-    timing.ticks_ms, timing.ticks_diff, timing.sleep_ms = old
+    timing.ticks_ms, timing.ticks_diff, timing.sleep_ms, timing.localtime = old
     lcdlib.deinit(clear=False)
 
 

@@ -221,7 +221,7 @@ def test_example_17_uhr(rig, monkeypatch):
     assert seen[0][0].startswith("FREITAG")
     assert seen[0][1].strip() == "02.01.2026"
     assert seen[0][3].endswith("21.5°C     OK=MENÜ")
-    assert chip.current().date().isoformat() == "2026-01-02"
+    assert chip.current().tupel()[:3] == (2026, 1, 2)
 
 
 TON_ORDNER = os.path.join(EX, "einfach", "ton")

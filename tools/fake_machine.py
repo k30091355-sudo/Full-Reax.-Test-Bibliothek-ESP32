@@ -407,12 +407,72 @@ def _unbcd(b):
     return (b >> 4) * 10 + (b & 0x0F)
 
 
+def _tage(y, m, d):
+    """Tage seit 1970-01-01 (ohne datetime, läuft auch unter MicroPython)."""
+    y -= m <= 2
+    era = (y if y >= 0 else y - 399) // 400
+    yoe = y - era * 400
+    doy = (153 * (m + (-3 if m > 2 else 9)) + 2) // 5 + d - 1
+    doe = yoe * 365 + yoe // 4 - yoe // 100 + doy
+    return era * 146097 + doe - 719468
+
+
+def _datum(z):
+    """Umkehrung von _tage: (Jahr, Monat, Tag)."""
+    z += 719468
+    era = (z if z >= 0 else z - 146096) // 146097
+    doe = z - era * 146097
+    yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365
+    y = yoe + era * 400
+    doy = doe - (365 * yoe + yoe // 4 - yoe // 100)
+    mp = (5 * doy + 2) // 153
+    d = doy - (153 * mp + 2) // 5 + 1
+    m = mp + (3 if mp < 10 else -9)
+    return y + (m <= 2), m, d
+
+
+class _Zeit:
+    """Kleiner Ersatz für datetime.datetime (Jahr … Sekunde, weekday())."""
+
+    def __init__(self, year, month, day, hour=0, minute=0, second=0):
+        self.sek = _tage(year, month, day) * 86400 + hour * 3600 + minute * 60 + second
+        self._teile()
+
+    def _teile(self):
+        tage, rest = divmod(self.sek, 86400)
+        self.year, self.month, self.day = _datum(tage)
+        self.hour, rest = divmod(rest, 3600)
+        self.minute, self.second = divmod(rest, 60)
+        self._wt = (tage + 3) % 7                  # 1970-01-01 war ein Donnerstag
+
+    def weekday(self):
+        return self._wt
+
+    def tupel(self):
+        return (self.year, self.month, self.day, self.hour, self.minute, self.second)
+
+    def __eq__(self, other):            # auch mit datetime.datetime vergleichbar
+        try:
+            return self.tupel() == (other.year, other.month, other.day,
+                                    other.hour, other.minute, other.second)
+        except AttributeError:
+            return False
+
+    def __repr__(self):
+        return "_Zeit({}, {}, {}, {}, {}, {})".format(*self.tupel())
+
+    def plus(self, sekunden):
+        z = _Zeit(1970, 1, 1)
+        z.sek = self.sek + int(sekunden)
+        z._teile()
+        return z
+
+
 class RTCChipEmu:
     """DS3231, DS1307 oder PCF8563 mit echten Registern. Die Zeit läuft mit
     der (simulierten) Uhr der Tests weiter."""
 
     def __init__(self, kind="DS3231", time=(2026, 12, 3, 14, 30, 0), lost_power=False):
-        import datetime
         self.kind = kind
         self.size = {"DS3231": 0x13, "DS1307": 0x40, "PCF8563": 0x10}[kind]
         self.regs = bytearray(self.size)
@@ -423,23 +483,22 @@ class RTCChipEmu:
             self.regs[0x0E] = 0x1C
             self.regs[0x11] = 21
             self.regs[0x12] = 0x80                          # 21,5 °C
-        self.base = datetime.datetime(*time)
+        self.base = _Zeit(*time)
         self.t0 = _now()
         self.running = True
         self.fail = False
         self.reads = 0
         self.lost = lost_power
         if lost_power:
-            self.base = datetime.datetime(2000, 1, 1)
+            self.base = _Zeit(2000, 1, 1)
             if kind == "DS3231":
                 self.regs[0x0F] = 0x80
             self.running = kind != "DS1307"
 
     def current(self):
-        import datetime
         if not self.running:
             return self.base
-        return self.base + datetime.timedelta(seconds=(_now() - self.t0) // 1000)
+        return self.base.plus((_now() - self.t0) // 1000)
 
     def _time_regs(self):
         t = self.current()
@@ -464,7 +523,6 @@ class RTCChipEmu:
         return bytes(out)
 
     def write_mem(self, reg, data):
-        import datetime
         if self.fail:
             raise OSError(5)
         for i, b in enumerate(data):
@@ -479,7 +537,7 @@ class RTCChipEmu:
                 self.running = not (self.kind == "DS1307" and r[0] & 0x80)
                 vals = (r[6], r[5] & 0x1F, r[4], r[2] & 0x3F, r[1], r[0] & 0x7F)
             y, mo, d, h, mi, s = [_unbcd(v) for v in vals]
-            self.base = datetime.datetime(2000 + y, mo, d, h, mi, s)
+            self.base = _Zeit(2000 + y, mo, d, h, mi, s)
             self.t0 = _now()
 
 
@@ -491,13 +549,31 @@ def attach_rtc(kind="DS3231", time=(2026, 12, 3, 14, 30, 0), lost_power=False):
 
 
 class RTC:
-    """machine.RTC: Systemuhr des ESP32."""
+    """machine.RTC: Systemuhr des ESP32. Läuft wie dort mit der (simulierten) Uhr weiter."""
     value = None
+    gesetzt = 0             # _now() beim Stellen
 
     def datetime(self, t=None):
         if t is None:
-            return RTC.value
+            if RTC.value is None:
+                return None
+            y, mo, d, h, mi, s = systemzeit()
+            z = _Zeit(y, mo, d, h, mi, s)
+            return (y, mo, d, z.weekday(), h, mi, s, 0)
         RTC.value = tuple(t)
+        RTC.gesetzt = _now()
+
+
+def systemzeit():
+    """(Jahr, Monat, Tag, Stunde, Minute, Sekunde) der Systemuhr – wie time.localtime()
+    auf dem ESP32: nach machine.RTC().datetime(...) die gestellte Zeit, sonst ab
+    1.1.2000 0:00 (so startet ein ESP32 ohne gestellte Uhr)."""
+    if RTC.value is None:
+        z = _Zeit(2000, 1, 1).plus(_now() // 1000)
+    else:
+        y, mo, d, _, h, mi, s = RTC.value[:7]
+        z = _Zeit(y, mo, d, h, mi, s).plus((_now() - RTC.gesetzt) // 1000)
+    return z.tupel()
 
 
 def attach_lcd(cols=20, rows=4, address=0x27, pin_map=None, backlight_active_low=False,
