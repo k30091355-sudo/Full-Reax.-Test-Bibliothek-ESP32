@@ -105,3 +105,23 @@ def test_released_and_repeat_also_consume(rig):
     assert lcdlib.button_released("ok") is True and state.buttons.queue == []
     state.buttons.inject("up")
     assert lcdlib.button_repeat("up") is True and state.buttons.queue == []
+
+
+def test_held_button_after_menu_function_does_not_restart_it(rig):
+    # Reaktionstest: Menüpunkt startet eine Funktion mit eigener Pin-Schleife.
+    # Der Reaktions-Knopf ist zugleich eine Menütaste (hier →) und ist beim
+    # Zurückkehren ins Menü noch gedrückt -> darf den Punkt NICHT neu starten.
+    calls = []
+
+    def test():
+        calls.append(1)
+        fake_machine.Pin.set_level(PINS["right"], 0)     # gedrückt und gehalten
+
+    m = lcdlib.Menu("M", Zurück=False)
+    m.add("Test", test)
+    m.add("Ende", lambda: lcdlib.EXIT)
+    rig.keys("ok", ("wait", 300),
+             lambda: fake_machine.Pin.set_level(PINS["right"], 1), ("wait", 100),
+             "down", "ok")
+    m.run()
+    assert calls == [1]
