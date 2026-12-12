@@ -14,6 +14,15 @@ Aufruf (im Hauptordner des Repositorys):
     python tools/simulator.py examples/schwer/05_tastatur.py --size 16x2
     python tools/simulator.py examples/einfach/23_oled_emojis.py --oled 2
 
+Windows ganz einfach: deine .py-Datei mit der Maus auf
+tools/simulator_windows.bat ziehen (geht auch nur mit Thonny, ohne extra Python).
+
+Unter dem LCD steht, was deine eigenen Ausgänge machen:
+    ● AN: Pin 2              – z. B. LED = Pin(2, Pin.OUT) ist an
+    ♪ Ton 1000 Hz an Pin 4   – tone(), sound oder piezo spielt gerade
+Taster, die zugleich Menütasten sind (z. B. right=14), drückst du mit der
+Menütaste (d / Pfeil rechts) – Pin(14).value() sieht den Druck dann auch.
+
 OLEDs (from lcdlib import oled) werden automatisch mit angezeigt, wenn das
 Programm sie benutzt (--oled 1 oder 2 erzwingt die Anzahl, --oled 0 keine).
 --png bild.png speichert am Ende ein Bild der OLEDs.
@@ -108,7 +117,24 @@ def render(emu):
         lines.append("│" + s + "│")
     lines.append("└" + "─" * emu.cols + "┘")
     lines.append("w/a/s/d oder Pfeile, Enter=OK, q=Ende" + ("  Licht AUS" if not emu.backlight else ""))
+    aus = ausgaenge()
+    if aus:
+        lines.append(aus)
     return "\n".join(lines)
+
+
+def ausgaenge():
+    """Zeile mit eigenen Ausgängen: LED an (Pin(2, Pin.OUT).on()) und Ton
+    (tone(), sound, piezo). Leer, wenn nichts an ist."""
+    teile = []
+    toene = {p: o._freq for p, o in fake_machine.PWM.active.items() if o._duty > 0}
+    an = sorted(p for p in fake_machine.Pin._out
+                if fake_machine.Pin._levels.get(p) == 1 and p not in fake_machine.PWM.active)
+    if an:
+        teile.append("● AN: " + ", ".join("Pin {}".format(p) for p in an))
+    for p in sorted(toene):
+        teile.append("♪ Ton {} Hz an Pin {}".format(toene[p], p))
+    return "   ".join(teile)
 
 
 def press(name):
@@ -200,6 +226,8 @@ def main():
     p.add_argument("--oled-chip", default="SSD1306", help="SSD1306 oder SH1106")
     p.add_argument("--png", default=None, help="am Ende ein Bild der OLEDs speichern")
     a = p.parse_args()
+    if os.name == "nt":
+        os.system("")       # Windows-Konsole: Steuerzeichen (Bild löschen, Farben) einschalten
     cols, rows = (int(x) for x in a.size.lower().split("x"))
     emu = fake_machine.attach_lcd(cols, rows, int(a.address, 16))
     n_oled = a.oled

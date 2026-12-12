@@ -85,6 +85,9 @@ Ohne ESP32 am PC ausprobieren (Bedienung mit w/a/s/d und Enter):
 ```
 python tools/simulator.py examples/einfach/04_menue.py
 ```
+Unter Windows noch einfacher: die eigene `.py`-Datei mit der Maus auf
+`tools\simulator_windows.bat` ziehen – das geht auch nur mit Thonny. Unter dem
+LCD zeigt der Simulator, ob eine LED (`Pin(…, Pin.OUT)`) an ist und welcher Ton läuft.
 
 ---
 
