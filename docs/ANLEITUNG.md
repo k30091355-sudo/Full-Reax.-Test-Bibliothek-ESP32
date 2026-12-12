@@ -898,6 +898,14 @@ Ordner der Bibliothek). Dann siehst du das LCD im schwarzen Fenster und
 bedienst es mit den Pfeiltasten und Enter; darunter steht, ob deine LED an ist
 und welcher Ton läuft. `q` beendet.
 
+**Oder im Browser:** Öffne `simulator.html` (liegt ganz oben im Ordner der
+Bibliothek) mit Chrome oder Edge. Links baust du deine Schaltung zusammen: mit
+„+ Bauteil“ LED, Taster, LCD usw. hinzufügen, dann auf den runden Anschluss am
+Bauteil und danach auf den Pin am ESP32 klicken. Rechts lädst du mit
+„Datei öffnen“ deinen Code und drückst ▶ Start. Fehler stehen mit Erklärung in
+der Konsole darunter. Für den Reax-Test gibt es unter „Fertiger Aufbau“ die
+Verkabelung schon fertig.
+
 **Für Fortgeschrittene:** Alles geht auch ohne Thonny mit Befehlen in der
 Eingabeaufforderung – dazu der Simulator (LCD am PC ohne ESP32), die
 kompilierte Version und die automatischen Tests:

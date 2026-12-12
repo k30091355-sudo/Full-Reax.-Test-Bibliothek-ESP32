@@ -566,6 +566,17 @@ python tools\simulator.py examples\schwer\05_tastatur.py --size 16x2
 python tools\simulator.py main.py
 ```
 
+**Simulator im Browser** (`simulator.html`): Bauteile frei an die Pins stecken,
+Code hochladen, ▶ Start. Läuft mit Python als WebAssembly (Pyodide) in Chrome/Edge.
+Die Bibliothek kommt beim Öffnen frisch von GitHub (`main`); ohne Internet nimmt
+die Seite die eingebaute Kopie. Nach Änderungen an `lcdlib/` die Datei neu
+erzeugen:
+```bat
+python tools\web_simulator.py
+```
+Der Browser-Test läuft mit einer lokalen Pyodide-Kopie:
+`set LCDLIB_PYODIDE=C:\pfad\zu\pyodide` und dann `python -m pytest tests\test_web_simulator.py`.
+
 Für Entwickler – automatische Tests (225 Stück, mit LCD-Emulator):
 ```bat
 python -m pip install pytest

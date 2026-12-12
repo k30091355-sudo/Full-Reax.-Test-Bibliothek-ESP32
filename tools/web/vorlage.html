@@ -1,0 +1,933 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lcdlib-Simulator</title>
+<!--
+  lcdlib-Simulator: ESP32-Programme im Browser ausprobieren.
+  Diese Datei wird von tools/web_simulator.py erzeugt (Vorlage: tools/web/vorlage.html).
+  Nicht von Hand ändern – sonst ist die Änderung beim nächsten Erzeugen weg.
+-->
+<style>
+:root {
+  --bg: #f4f5f7; --panel: #ffffff; --text: #1d232b; --muted: #5f6b78; --line: #d9dee4;
+  --accent: #2563eb; --accent-text: #ffffff; --danger: #dc2626; --ok: #16a34a;
+  --board: #1f3a5f; --board-text: #e8eef6; --pin: #c9a227; --code-bg: #fbfbfc;
+  --console-bg: #11161c; --console-text: #d7dee6; --warn-bg: #fff4d6; --warn-text: #6b4e00;
+  --shadow: 0 1px 2px rgba(0,0,0,.06), 0 2px 8px rgba(0,0,0,.05);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1318; --panel: #171c23; --text: #e4e9ef; --muted: #98a4b1; --line: #2a323c;
+    --accent: #3b82f6; --board: #1b3150; --code-bg: #12171d; --warn-bg: #3a2f10; --warn-text: #f3d98a;
+    --shadow: none;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1318; --panel: #171c23; --text: #e4e9ef; --muted: #98a4b1; --line: #2a323c;
+  --accent: #3b82f6; --board: #1b3150; --code-bg: #12171d; --warn-bg: #3a2f10; --warn-text: #f3d98a;
+  --shadow: none;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text);
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; border: 1px solid var(--line); background: var(--panel); border-radius: 8px;
+  padding: 6px 12px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .5; cursor: default; }
+button.haupt { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
+button.stopp { background: var(--danger); color: #fff; border-color: var(--danger); font-weight: 600; }
+select, input[type=text] { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 3px 6px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 16px;
+  background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; }
+header h1 { font-size: 18px; margin: 0; }
+#status { color: var(--muted); font-size: 13px; flex: 1 1 220px; }
+.leiste { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; padding: 16px; }
+@media (max-width: 980px) { main { grid-template-columns: minmax(0, 1fr); } }
+section.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow);
+  min-width: 0; }
+section.panel > h2 { font-size: 15px; margin: 0; padding: 10px 14px; border-bottom: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.inhalt { padding: 12px 14px; }
+#hinweisBrowser { display: none; margin: 16px 16px 0; padding: 10px 14px; border-radius: 10px;
+  background: var(--warn-bg); color: var(--warn-text); }
+
+/* ---------- Aufbau ---------- */
+#aufbau { position: relative; display: flex; gap: 22px; align-items: flex-start; flex-wrap: wrap; min-height: 360px; }
+#kabel { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; overflow: visible; }
+#brett { position: relative; z-index: 2; background: var(--board); color: var(--board-text); border-radius: 10px;
+  padding: 10px 6px; display: grid; grid-template-columns: auto 34px auto; gap: 0 4px; font-size: 11px;
+  user-select: none; flex: 0 0 auto; }
+#brett .titel { grid-column: 1 / 4; text-align: center; font-weight: 700; letter-spacing: .5px; margin-bottom: 6px; }
+#brett .spalte { display: flex; flex-direction: column; gap: 3px; }
+#brett .chip { background: #0d1b2c; border-radius: 4px; margin: 2px 0; }
+.bpin { display: flex; align-items: center; gap: 5px; height: 20px; padding: 0 3px; border-radius: 4px; }
+.links .bpin { flex-direction: row-reverse; text-align: right; }
+.bpin .punkt { width: 11px; height: 11px; border-radius: 50%; background: var(--pin); border: 2px solid #0d1b2c; flex: 0 0 auto; }
+.bpin.leer .punkt { background: #6b7a8c; }
+.bpin.gpio { cursor: pointer; }
+.bpin.gpio:hover { background: rgba(255,255,255,.12); }
+.bpin.belegt .punkt { background: #fff; }
+body.verbinden .bpin.gpio { outline: 1px dashed rgba(255,255,255,.55); }
+#teile { position: relative; z-index: 2; display: flex; flex-wrap: wrap; gap: 14px; flex: 1 1 300px; align-content: flex-start; }
+.karte { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px 10px;
+  box-shadow: var(--shadow); min-width: 170px; max-width: 100%; }
+.karte .kopf { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; margin-bottom: 6px; }
+.karte .kopf button { padding: 0 7px; line-height: 20px; font-size: 14px; }
+.karte .zeile { display: flex; align-items: center; gap: 6px; font-size: 12.5px; margin-top: 5px; flex-wrap: wrap; }
+.anschluss { display: inline-flex; align-items: center; gap: 4px; }
+.anschluss .punkt { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--muted); background: var(--panel); cursor: pointer; }
+.anschluss .punkt.aktiv { border-color: var(--accent); background: var(--accent); }
+.karte canvas { display: block; max-width: 100%; image-rendering: pixelated; border-radius: 6px; }
+.led { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(0,0,0,.25); flex: 0 0 auto;
+  transition: box-shadow .05s, background .05s; }
+.knopf { width: 50px; height: 50px; border-radius: 50%; border: 3px solid #444; background: radial-gradient(#666, #222);
+  padding: 0; flex: 0 0 auto; touch-action: none; }
+.tasterReihe { display: flex; gap: 10px; align-items: center; margin-top: 6px; }
+.tasterReihe .felder { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+.tasterReihe input[type=text] { width: 110px; }
+.knopf.gedrueckt { background: radial-gradient(#3a3a3a, #111); transform: scale(.94); border-color: var(--accent); }
+.klein { font-size: 12px; color: var(--muted); }
+.ton { font-size: 13px; text-align: center; min-height: 20px; margin-top: 6px; }
+#hinweise { margin-top: 12px; font-size: 13px; }
+#hinweise div { background: var(--warn-bg); color: var(--warn-text); border-radius: 8px; padding: 6px 10px; margin-top: 6px; }
+
+/* ---------- Code + Konsole ---------- */
+.rechts { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+@media (min-width: 981px) { .rechts { position: sticky; top: 70px; align-self: start; } }
+#editorRahmen { display: flex; border-top: 0; height: 46vh; min-height: 260px; background: var(--code-bg); border-radius: 0 0 12px 12px; overflow: hidden; }
+#zeilen { padding: 10px 6px 10px 10px; text-align: right; color: var(--muted); font: 13px/1.5 ui-monospace, Consolas, "Cascadia Mono", monospace;
+  user-select: none; overflow: hidden; white-space: pre; min-width: 44px; border-right: 1px solid var(--line); }
+#code { flex: 1; border: 0; outline: 0; resize: none; padding: 10px; background: transparent; color: var(--text);
+  font: 13px/1.5 ui-monospace, Consolas, "Cascadia Mono", monospace; white-space: pre; overflow: auto; tab-size: 4; }
+#konsole { margin: 0; background: var(--console-bg); color: var(--console-text); height: 30vh; min-height: 180px; overflow: auto;
+  padding: 10px 12px; font: 12.5px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word;
+  border-radius: 0 0 12px 12px; }
+#konsole .fehler { color: #ff8a8a; }
+#konsole .info { color: #8ab4ff; }
+#dateiname { font-weight: 400; color: var(--muted); font-size: 13px; }
+footer { color: var(--muted); font-size: 12px; padding: 0 16px 20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>lcdlib-Simulator</h1>
+  <div class="leiste">
+    <button id="start" class="haupt" disabled title="Programm starten (Strg+Enter)">▶ Start</button>
+    <button id="stopp" class="stopp" disabled>■ Stop</button>
+  </div>
+  <div id="status">Lade …</div>
+  <div class="leiste klein">
+    <label>Bibliothek
+      <select id="quelle">
+        <option value="github">neueste von GitHub</option>
+        <option value="eingebaut">eingebaute Version</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="tonAn" checked> Ton</label>
+  </div>
+</header>
+<div id="hinweisBrowser"></div>
+<main>
+  <section class="panel">
+    <h2>Aufbau – Bauteile verbinden
+      <span class="leiste">
+        <select id="neu">
+          <option value="">+ Bauteil …</option>
+          <option value="led">LED</option>
+          <option value="taster">Taster</option>
+          <option value="lcd">LCD (I²C)</option>
+          <option value="oled">OLED (I²C)</option>
+          <option value="piezo">Piezo / Lautsprecher</option>
+          <option value="poti">Poti</option>
+          <option value="uhr">Uhr (RTC)</option>
+        </select>
+        <select id="vorlage">
+          <option value="">Fertiger Aufbau …</option>
+          <option value="standard">Standard (Beispiele)</option>
+          <option value="reax">Reax-Test</option>
+          <option value="leer">Alles entfernen</option>
+        </select>
+      </span>
+    </h2>
+    <div class="inhalt">
+      <div id="aufbau">
+        <svg id="kabel"></svg>
+        <div id="brett"></div>
+        <div id="teile"></div>
+      </div>
+      <div id="hinweise"></div>
+      <p class="klein">Verbinden: auf den runden Anschluss am Bauteil klicken, dann auf einen Pin am ESP32 –
+        oder den Pin im Auswahlfeld wählen. Taster und LED gehen mit dem anderen Bein an GND
+        (im Code <code>Pin.PULL_UP</code>). Änderungen am Aufbau gelten beim nächsten Start.</p>
+    </div>
+  </section>
+  <div class="rechts">
+    <section class="panel">
+      <h2><span>Code <span id="dateiname">main.py</span></span>
+        <span class="leiste">
+          <select id="beispiel"><option value="">Beispiel …</option></select>
+          <button id="oeffnen" title="Eine .py-Datei hochladen">Datei öffnen</button>
+          <button id="speichern" title="Code als Datei herunterladen">Speichern</button>
+          <input type="file" id="datei" accept=".py,.txt,text/x-python,text/plain" hidden>
+        </span>
+      </h2>
+      <div id="editorRahmen"><div id="zeilen">1</div><textarea id="code" spellcheck="false" autocomplete="off"
+        autocapitalize="off" aria-label="Python-Code"></textarea></div>
+    </section>
+    <section class="panel">
+      <h2>Konsole
+        <span class="leiste">
+          <button id="dateien" title="Dateien anzeigen, die dein Programm gespeichert hat (z. B. speicher.json)">Dateien</button>
+          <button id="dateienWeg" title="Gespeicherte Dateien löschen">Dateien löschen</button>
+          <button id="leeren">Leeren</button>
+        </span>
+      </h2>
+      <pre id="konsole"></pre>
+    </section>
+  </div>
+</main>
+<footer>Läuft komplett im Browser (Python als WebAssembly, „Pyodide“). Die Zeiten sind nicht so genau wie auf dem
+  echten ESP32 – zum Ausprobieren des Ablaufs, nicht zum Messen. Dateien deines Programms bleiben im Browser gespeichert.</footer>
+
+<!--EINGEBAUT-->
+
+<script src="https://cdn.jsdelivr.net/npm/pyodide@0.29.5/pyodide.js"></script>
+<script>
+"use strict";
+const PYODIDE_URL = "https://cdn.jsdelivr.net/npm/pyodide@0.29.5/";
+const REPO = "k30091355-sudo/Full-Reax.-Test-Bibliothek-ESP32";
+const EINGEBAUT = JSON.parse(document.getElementById("eingebaut").textContent);
+const $ = id => document.getElementById(id);
+
+// ------------------------------------------------------------ Speicher (Browser)
+const lager = {
+  lesen(k, std) { try { const v = localStorage.getItem("lcdlibsim." + k); return v === null ? std : JSON.parse(v); } catch (e) { return std; } },
+  schreiben(k, v) { try { localStorage.setItem("lcdlibsim." + k, JSON.stringify(v)); } catch (e) { /* privat */ } }
+};
+
+// ------------------------------------------------------------ ESP32-Pins
+const GPIOS = [0, 2, 4, 5, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33, 34, 35, 36, 39];
+const NUR_LESEN = new Set([34, 35, 36, 39]);
+const ADC_PINS = new Set([0, 2, 4, 12, 13, 14, 15, 25, 26, 27, 32, 33, 34, 35, 36, 39]);
+const BRETT_LINKS = [["EN"], ["36", 36], ["39", 39], ["34", 34], ["35", 35], ["32", 32], ["33", 33], ["25", 25],
+  ["26", 26], ["27", 27], ["14", 14], ["12", 12], ["GND"], ["13", 13], ["VIN"]];
+const BRETT_RECHTS = [["23", 23], ["22", 22], ["TX"], ["RX"], ["21", 21], ["GND"], ["19", 19], ["18", 18], ["5", 5],
+  ["17", 17], ["16", 16], ["4", 4], ["0", 0], ["2", 2], ["15", 15], ["3V3"]];
+
+const ARTEN = {
+  led:   { name: "LED", felder: [["pin", "+"]], neu: () => ({ farbe: "rot", pin: 2 }) },
+  taster:{ name: "Taster", felder: [["pin", "Pin"]], neu: () => ({ name: "Taster", taste: "", pin: 14 }) },
+  lcd:   { name: "LCD (I²C)", felder: [["sda", "SDA"], ["scl", "SCL"]], neu: () => ({ cols: 20, rows: 4, adresse: 0x27, sda: 21, scl: 22, farbe: "blau" }) },
+  oled:  { name: "OLED (I²C)", felder: [["sda", "SDA"], ["scl", "SCL"]], neu: () => ({ adresse: 0x3C, chip: "SSD1306", sda: 21, scl: 22 }) },
+  piezo: { name: "Piezo / Lautsprecher", felder: [["pin", "+"]], neu: () => ({ pin: 4 }) },
+  poti:  { name: "Poti", felder: [["pin", "Mitte"]], neu: () => ({ pin: 34, wert: 50 }) },
+  uhr:   { name: "Uhr (RTC)", felder: [["sda", "SDA"], ["scl", "SCL"]], neu: () => ({ chip: "DS3231", sda: 21, scl: 22 }) },
+};
+const LED_FARBEN = { rot: "#ff3030", gruen: "#22dd44", gelb: "#ffd21f", blau: "#3a8bff", weiss: "#ffffff" };
+const KABEL_FARBEN = { sda: "#3b82f6", scl: "#eab308", led: "#ef4444", taster: "#22c55e", piezo: "#a855f7", poti: "#f97316" };
+const TASTEN = [["", "keine Taste"], ["ArrowUp", "↑"], ["ArrowDown", "↓"], ["ArrowLeft", "←"], ["ArrowRight", "→"],
+  ["Enter", "Enter"], [" ", "Leertaste"]].concat("abcdefghijklmnopqrstuvwxyz0123456789".split("").map(c => [c, c.toUpperCase()]));
+
+function tasterSatz(pins, namen, tasten) {
+  return pins.map((p, i) => ({ art: "taster", pin: p, name: namen[i], taste: tasten[i] }));
+}
+const VORLAGEN = {
+  standard: () => [
+    { art: "lcd", cols: 20, rows: 4, adresse: 0x27, sda: 21, scl: 22, farbe: "blau" },
+    ...tasterSatz([32, 33, 25, 26, 27], ["↑ up", "↓ down", "← left", "→ right", "OK"],
+      ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter"]),
+    { art: "led", pin: 2, farbe: "rot" }, { art: "piezo", pin: 4 }],
+  reax: () => [
+    { art: "lcd", cols: 20, rows: 4, adresse: 0x27, sda: 21, scl: 22, farbe: "blau" },
+    ...tasterSatz([32, 27, 25, 14, 26], ["↑ up", "↓ down / RK2", "← left", "→ right / RK", "OK"],
+      ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter"]),
+    { art: "led", pin: 2, farbe: "rot" }, { art: "piezo", pin: 4 }],
+  leer: () => [],
+};
+
+let naechsteId = 1;
+function mitId(b) { return Object.assign({ id: "b" + (naechsteId++) }, b); }
+let aufbau = lager.lesen("aufbau", null);
+if (!aufbau || !Array.isArray(aufbau.bauteile)) aufbau = { bauteile: VORLAGEN.standard().map(mitId) };
+aufbau.bauteile.forEach(b => { const n = parseInt(String(b.id).slice(1)); if (n >= naechsteId) naechsteId = n + 1; });
+
+// ------------------------------------------------------------ Verbindung zu Python
+const SIM = window.SIM = {
+  stopp: false, laeuft: false, warteschlange: [], zustand: null, neu: false,
+  warte(ms) {
+    if (ms <= 1) return new Promise(r => { const k = new MessageChannel(); k.port1.onmessage = () => r(); k.port2.postMessage(0); });
+    return new Promise(r => setTimeout(r, ms));
+  },
+  eingabe(e) { this.warteschlange.push(e); },
+  eingabenHolen() { if (!this.warteschlange.length) return ""; const s = JSON.stringify(this.warteschlange); this.warteschlange = []; return s; },
+  zeigen(text) { this.zustand = JSON.parse(text); this.neu = true; },
+};
+
+// ------------------------------------------------------------ Konsole
+const konsoleEl = $("konsole");
+function konsole(text, art) {
+  const unten = konsoleEl.scrollHeight - konsoleEl.scrollTop - konsoleEl.clientHeight < 40;
+  const s = document.createElement("span");
+  if (art) s.className = art;
+  s.textContent = text + "\n";
+  konsoleEl.appendChild(s);
+  while (konsoleEl.childNodes.length > 3000) konsoleEl.removeChild(konsoleEl.firstChild);
+  if (unten) konsoleEl.scrollTop = konsoleEl.scrollHeight;
+}
+function status(t) { $("status").textContent = t; }
+
+// ------------------------------------------------------------ Brett zeichnen
+function brettBauen() {
+  const el = $("brett");
+  el.innerHTML = '<div class="titel">ESP32</div>';
+  const spalte = (liste, seite) => {
+    const s = document.createElement("div");
+    s.className = "spalte " + seite;
+    for (const [name, gpio] of liste) {
+      const p = document.createElement("div");
+      p.className = "bpin " + (gpio === undefined ? "leer" : "gpio");
+      p.innerHTML = '<span class="punkt"></span><span></span>';
+      p.lastChild.textContent = gpio === undefined ? name : "GPIO " + name;
+      if (gpio !== undefined) {
+        p.dataset.gpio = gpio;
+        p.title = NUR_LESEN.has(gpio) ? "GPIO " + gpio + " (nur Eingang)" : "GPIO " + gpio;
+        p.addEventListener("click", () => pinGeklickt(gpio));
+      }
+      s.appendChild(p);
+    }
+    return s;
+  };
+  el.appendChild(spalte(BRETT_LINKS, "links"));
+  const chip = document.createElement("div"); chip.className = "chip"; el.appendChild(chip);
+  el.appendChild(spalte(BRETT_RECHTS, "rechts"));
+}
+
+// ------------------------------------------------------------ Bauteile
+let verbinden = null;      // {id, feld}
+function speichernAufbau() { lager.schreiben("aufbau", aufbau); }
+
+function pinAuswahl(b, feld) {
+  const s = document.createElement("select");
+  s.innerHTML = '<option value="">–</option>' + GPIOS.map(g => `<option value="${g}">GPIO ${g}</option>`).join("");
+  s.value = b[feld] == null ? "" : String(b[feld]);
+  s.addEventListener("change", () => { b[feld] = s.value === "" ? null : parseInt(s.value); geaendert(); });
+  return s;
+}
+function auswahl(werte, aktuell, aendern) {
+  const s = document.createElement("select");
+  for (const [w, t] of werte) { const o = document.createElement("option"); o.value = w; o.textContent = t; s.appendChild(o); }
+  s.value = String(aktuell);
+  s.addEventListener("change", () => aendern(s.value));
+  return s;
+}
+function zeile(...kinder) {
+  const z = document.createElement("div"); z.className = "zeile";
+  for (const k of kinder) z.append(k);
+  return z;
+}
+
+function karteBauen(b) {
+  const art = ARTEN[b.art];
+  const k = document.createElement("div");
+  k.className = "karte"; k.dataset.id = b.id;
+  const kopf = document.createElement("div"); kopf.className = "kopf";
+  const titel = document.createElement("span"); titel.textContent = art.name;
+  const weg = document.createElement("button"); weg.textContent = "×"; weg.title = "Bauteil entfernen";
+  weg.addEventListener("click", () => { aufbau.bauteile = aufbau.bauteile.filter(x => x !== b); geaendert(); });
+  kopf.append(titel, weg); k.appendChild(kopf);
+
+  for (const [feld, text] of art.felder) {
+    const a = document.createElement("span"); a.className = "anschluss";
+    const punkt = document.createElement("span"); punkt.className = "punkt"; punkt.dataset.feld = feld;
+    punkt.title = "Klicken, dann einen Pin am ESP32 anklicken";
+    if (verbinden && verbinden.id === b.id && verbinden.feld === feld) punkt.classList.add("aktiv");
+    punkt.addEventListener("click", ev => { ev.stopPropagation(); verbindenStarten(b.id, feld); });
+    const t = document.createElement("span"); t.textContent = text;
+    a.append(punkt, t, pinAuswahl(b, feld));
+    k.appendChild(zeile(a));
+  }
+
+  if (b.art === "led") {
+    const led = document.createElement("div"); led.className = "led"; led.dataset.led = b.id;
+    k.appendChild(zeile("Farbe", auswahl([["rot", "rot"], ["gruen", "grün"], ["gelb", "gelb"], ["blau", "blau"], ["weiss", "weiß"]],
+      b.farbe, v => { b.farbe = v; geaendert(); }), led));
+  } else if (b.art === "taster") {
+    const name = document.createElement("input"); name.type = "text"; name.value = b.name || ""; name.size = 12;
+    name.addEventListener("change", () => { b.name = name.value; speichernAufbau(); });
+    name.title = "Name (nur zur Übersicht)";
+    const taste = auswahl(TASTEN, b.taste || "", v => { b.taste = v; speichernAufbau(); });
+    taste.title = "Taste auf der Tastatur, die diesen Taster drückt";
+    const knopf = document.createElement("button"); knopf.className = "knopf"; knopf.dataset.taster = b.id;
+    knopf.title = "Gedrückt halten = Taster gedrückt";
+    const runter = ev => { ev.preventDefault(); tasterSetzen(b, true); knopf.setPointerCapture && ev.pointerId !== undefined && knopf.setPointerCapture(ev.pointerId); };
+    const hoch = () => tasterSetzen(b, false);
+    knopf.addEventListener("pointerdown", runter);
+    knopf.addEventListener("pointerup", hoch);
+    knopf.addEventListener("pointercancel", hoch);
+    knopf.addEventListener("lostpointercapture", hoch);
+    knopf.addEventListener("contextmenu", ev => ev.preventDefault());
+    const reihe = document.createElement("div"); reihe.className = "tasterReihe";
+    const felder = document.createElement("div"); felder.className = "felder";
+    felder.append(name, taste); reihe.append(knopf, felder); k.appendChild(reihe);
+  } else if (b.art === "lcd") {
+    k.appendChild(zeile("Größe", auswahl([["20x4", "20×4"], ["16x2", "16×2"]], b.cols + "x" + b.rows, v => {
+      const [c, r] = v.split("x").map(Number); b.cols = c; b.rows = r; geaendert(); }),
+      "Adresse", auswahl([["39", "0x27"], ["63", "0x3F"]], b.adresse, v => { b.adresse = parseInt(v); geaendert(); }),
+      auswahl([["blau", "blau"], ["gruen", "grün"]], b.farbe || "blau", v => { b.farbe = v; geaendert(); })));
+    const c = document.createElement("canvas"); c.dataset.lcd = b.id; k.appendChild(c);
+    lcdGroesse(c, b);
+  } else if (b.art === "oled") {
+    k.appendChild(zeile("Adresse", auswahl([["60", "0x3C"], ["61", "0x3D"]], b.adresse, v => { b.adresse = parseInt(v); geaendert(); }),
+      "Chip", auswahl([["SSD1306", "SSD1306"], ["SH1106", "SH1106"]], b.chip, v => { b.chip = v; geaendert(); })));
+    const c = document.createElement("canvas"); c.dataset.oled = b.id; c.width = 256; c.height = 128; k.appendChild(c);
+    oledLeer(c);
+  } else if (b.art === "piezo") {
+    const t = document.createElement("div"); t.className = "ton"; t.dataset.piezo = b.id; t.textContent = "🔈 still";
+    k.appendChild(t);
+  } else if (b.art === "poti") {
+    const r = document.createElement("input"); r.type = "range"; r.min = 0; r.max = 100; r.value = b.wert;
+    const w = document.createElement("span"); w.textContent = b.wert + " %";
+    r.addEventListener("input", () => {
+      b.wert = parseInt(r.value); w.textContent = b.wert + " %";
+      if (SIM.laeuft && b.pin != null) SIM.eingabe({ t: "adc", pin: b.pin, wert: Math.round(b.wert / 100 * 65535) });
+      speichernAufbau();
+    });
+    k.appendChild(zeile(r, w));
+  } else if (b.art === "uhr") {
+    k.appendChild(zeile("Chip", auswahl([["DS3231", "DS3231"], ["DS1307", "DS1307"], ["PCF8563", "PCF8563"]], b.chip,
+      v => { b.chip = v; geaendert(); })));
+    const t = document.createElement("div"); t.className = "klein"; t.textContent = "startet mit der Uhrzeit des PCs";
+    k.appendChild(t);
+  }
+  return k;
+}
+
+function tasterSetzen(b, gedrueckt) {
+  const el = document.querySelector(`[data-taster="${b.id}"]`);
+  if (el) el.classList.toggle("gedrueckt", gedrueckt);
+  if (b._gedrueckt === gedrueckt) return;
+  b._gedrueckt = gedrueckt;
+  if (SIM.laeuft && b.pin != null) SIM.eingabe({ t: "pin", pin: b.pin, wert: gedrueckt ? 0 : 1 });
+}
+
+function verbindenStarten(id, feld) {
+  verbinden = (verbinden && verbinden.id === id && verbinden.feld === feld) ? null : { id, feld };
+  document.body.classList.toggle("verbinden", !!verbinden);
+  teileZeichnen();
+}
+function pinGeklickt(gpio) {
+  if (!verbinden) return;
+  const b = aufbau.bauteile.find(x => x.id === verbinden.id);
+  if (b) b[verbinden.feld] = gpio;
+  verbinden = null; document.body.classList.remove("verbinden");
+  geaendert();
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape" && verbinden) { verbinden = null; document.body.classList.remove("verbinden"); teileZeichnen(); } });
+
+function geaendert() { speichernAufbau(); teileZeichnen(); }
+
+function teileZeichnen() {
+  const t = $("teile"); t.innerHTML = "";
+  for (const b of aufbau.bauteile) t.appendChild(karteBauen(b));
+  document.querySelectorAll(".bpin.gpio").forEach(p => p.classList.toggle("belegt", aufbau.bauteile.some(b =>
+    ARTEN[b.art].felder.some(([f]) => b[f] === parseInt(p.dataset.gpio)))));
+  hinweiseZeigen();
+  SIM.neu = true;
+  requestAnimationFrame(kabelZeichnen);
+}
+
+function hinweiseZeigen() {
+  const out = [];
+  const nutzer = {};
+  for (const b of aufbau.bauteile) {
+    for (const [f, text] of ARTEN[b.art].felder) {
+      const g = b[f];
+      if (g == null) { out.push(`${ARTEN[b.art].name}: Anschluss „${text}“ ist noch nicht verbunden.`); continue; }
+      const i2c = f === "sda" || f === "scl";
+      (nutzer[g] = nutzer[g] || []).push({ b, i2c, f });
+      if ((b.art === "led" || b.art === "piezo") && NUR_LESEN.has(g))
+        out.push(`GPIO ${g} kann nur lesen (Eingang) – ${ARTEN[b.art].name} geht dort nicht. Nimm z. B. GPIO 2, 4 oder 5.`);
+      if (b.art === "poti" && !ADC_PINS.has(g))
+        out.push(`GPIO ${g} kann keine Spannung messen – Poti an GPIO 32–39 anschließen.`);
+    }
+    if ((b.art === "lcd" || b.art === "oled" || b.art === "uhr") && b.sda != null && b.sda === b.scl)
+      out.push(`${ARTEN[b.art].name}: SDA und SCL brauchen zwei verschiedene Pins.`);
+  }
+  for (const [g, liste] of Object.entries(nutzer)) {
+    const ohneI2c = liste.filter(x => !x.i2c);
+    if (ohneI2c.length > 1 || (ohneI2c.length && liste.some(x => x.i2c)))
+      out.push(`GPIO ${g} ist mehrfach belegt (${liste.map(x => ARTEN[x.b.art].name).join(", ")}).`);
+    const sda = liste.filter(x => x.f === "sda").length, scl = liste.filter(x => x.f === "scl").length;
+    if (sda && scl) out.push(`GPIO ${g} ist gleichzeitig SDA und SCL – vertauscht?`);
+  }
+  const adressen = {};
+  for (const b of aufbau.bauteile) if (b.art === "lcd" || b.art === "oled" || b.art === "uhr") {
+    const a = b.art === "uhr" ? (b.chip === "PCF8563" ? 0x51 : 0x68) : b.adresse;
+    const k = b.sda + "/" + b.scl + "/" + a;
+    if (adressen[k]) out.push(`Zwei Geräte mit derselben Adresse 0x${a.toString(16).toUpperCase()} am selben I²C-Bus – ändere eine Adresse.`);
+    adressen[k] = true;
+  }
+  $("hinweise").innerHTML = "";
+  for (const t of out) { const d = document.createElement("div"); d.textContent = "⚠ " + t; $("hinweise").appendChild(d); }
+}
+
+function kabelZeichnen() {
+  const svg = $("kabel"), box = $("aufbau").getBoundingClientRect();
+  let html = "";
+  for (const b of aufbau.bauteile) {
+    const karte = document.querySelector(`.karte[data-id="${b.id}"]`);
+    if (!karte) continue;
+    for (const [f] of ARTEN[b.art].felder) {
+      if (b[f] == null) continue;
+      const pin = document.querySelector(`.bpin[data-gpio="${b[f]}"] .punkt`);
+      const ende = karte.querySelector(`.punkt[data-feld="${f}"]`);
+      if (!pin || !ende) continue;
+      const a = pin.getBoundingClientRect(), e = ende.getBoundingClientRect();
+      const x1 = a.left + a.width / 2 - box.left, y1 = a.top + a.height / 2 - box.top;
+      const x2 = e.left + e.width / 2 - box.left, y2 = e.top + e.height / 2 - box.top;
+      const dx = Math.max(40, Math.abs(x2 - x1) / 2);
+      const links = pin.closest(".links") !== null;
+      const c1 = links ? x1 - dx : x1 + dx;
+      const farbe = KABEL_FARBEN[f] || KABEL_FARBEN[b.art] || "#22c55e";
+      html += `<path d="M${x1},${y1} C${c1},${y1} ${x2 - dx},${y2} ${x2},${y2}" fill="none" stroke="${farbe}" stroke-width="3" stroke-linecap="round" opacity=".85"/>`;
+    }
+  }
+  svg.innerHTML = html;
+}
+window.addEventListener("resize", () => requestAnimationFrame(kabelZeichnen));
+
+$("neu").addEventListener("change", e => {
+  const art = e.target.value; e.target.value = "";
+  if (!art) return;
+  aufbau.bauteile.push(mitId(Object.assign({ art }, ARTEN[art].neu())));
+  geaendert();
+});
+$("vorlage").addEventListener("change", e => {
+  const v = e.target.value; e.target.value = "";
+  if (!v) return;
+  if (aufbau.bauteile.length && !confirm("Den jetzigen Aufbau ersetzen?")) return;
+  aufbau.bauteile = VORLAGEN[v]().map(mitId);
+  geaendert();
+});
+
+// Tastatur steuert Taster (nicht beim Tippen im Code)
+function tippen(ev) { const t = ev.target; return t && (t.tagName === "TEXTAREA" || t.tagName === "INPUT" || t.tagName === "SELECT"); }
+document.addEventListener("keydown", ev => {
+  if (tippen(ev) || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  const k = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
+  const passend = aufbau.bauteile.filter(b => b.art === "taster" && b.taste && b.taste === k);
+  if (!passend.length) return;
+  ev.preventDefault();
+  if (!ev.repeat) passend.forEach(b => tasterSetzen(b, true));
+});
+document.addEventListener("keyup", ev => {
+  const k = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
+  aufbau.bauteile.filter(b => b.art === "taster" && b.taste === k).forEach(b => tasterSetzen(b, false));
+});
+window.addEventListener("blur", () => aufbau.bauteile.filter(b => b._gedrueckt).forEach(b => tasterSetzen(b, false)));
+
+// ------------------------------------------------------------ LCD / OLED zeichnen
+let SCHRIFT = {};
+const P = 3, LUECKE = 1, ZELLE_B = 5 * (P + LUECKE) + 3, ZELLE_H = 8 * (P + LUECKE) + 3, RAND = 10;
+const LCD_FARBEN = {
+  blau: { an: "#2f5bff", aus: "#0b1a52", punktAus: "rgba(255,255,255,.08)", punkt: "#eef3ff", dunkel: "#0a1230" },
+  gruen: { an: "#9bc53d", aus: "#3d5016", punktAus: "rgba(0,0,0,.07)", punkt: "#1c2a10", dunkel: "#283510" },
+};
+function lcdGroesse(c, b) {
+  c.width = RAND * 2 + b.cols * ZELLE_B; c.height = RAND * 2 + b.rows * ZELLE_H;
+  lcdZeichnen(c, b, null);
+}
+function lcdZeichnen(c, b, z) {
+  const g = c.getContext("2d"), f = LCD_FARBEN[b.farbe] || LCD_FARBEN.blau;
+  const licht = z ? z.licht : false;
+  g.fillStyle = licht ? f.an : f.dunkel; g.fillRect(0, 0, c.width, c.height);
+  const blinkAn = Math.floor(performance.now() / 530) % 2 === 0;
+  for (let r = 0; r < b.rows; r++) for (let s = 0; s < b.cols; s++) {
+    const code = z && z.an && z.zeilen[r] ? z.zeilen[r][s] : 32;
+    let muster = null;      // 8 Zeilen à 5 Bit
+    if (code < 16) { const i = (code & 7) * 8; muster = z.cg.slice(i, i + 8); }
+    else if (SCHRIFT[code]) {
+      const sp = SCHRIFT[code]; muster = [];
+      for (let y = 0; y < 8; y++) { let w = 0; for (let x = 0; x < 5; x++) if ((sp[x] >> y) & 1 && y < 7) w |= 16 >> x; muster.push(w); }
+    } else if (code !== 32) muster = [31, 31, 31, 31, 31, 31, 31, 31];
+    const cur = z && z.an && z.cursor && z.cursor[0] === s && z.cursor[1] === r;
+    if (cur && z.blink && blinkAn) muster = [31, 31, 31, 31, 31, 31, 31, 31];
+    else if (cur && !z.blink) { muster = (muster || [0, 0, 0, 0, 0, 0, 0, 0]).slice(); muster[7] = 31; }
+    const x0 = RAND + s * ZELLE_B, y0 = RAND + r * ZELLE_H;
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 5; x++) {
+      const an = muster && (muster[y] >> (4 - x)) & 1;
+      g.fillStyle = an ? (licht ? f.punkt : "rgba(255,255,255,.35)") : f.punktAus;
+      g.fillRect(x0 + x * (P + LUECKE), y0 + y * (P + LUECKE), P, P);
+    }
+  }
+}
+function oledLeer(c) { const g = c.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, c.width, c.height); }
+function oledZeichnen(c, z) {
+  const g = c.getContext("2d");
+  g.fillStyle = "#000"; g.fillRect(0, 0, c.width, c.height);
+  if (!z || !z.an) return;
+  const ramW = z.chip === "SH1106" ? 132 : 128, off = z.chip === "SH1106" ? 2 : 0;
+  const ram = new Uint8Array(z.ram.length / 2);
+  for (let i = 0; i < ram.length; i++) ram[i] = parseInt(z.ram.substr(i * 2, 2), 16);
+  const hell = 0.55 + 0.45 * (z.kontrast / 255);
+  g.fillStyle = `rgba(200,235,255,${hell})`;
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 128; x++) {
+    const col = z.remap ? x + off : ramW - 1 - off - x;
+    const row = z.comdec ? y : 63 - y;
+    let v = (ram[(row >> 3) * ramW + col] >> (row & 7)) & 1;
+    if (z.inv) v ^= 1;
+    if (v) g.fillRect(x * 2, y * 2, 2, 2);
+  }
+}
+
+// ------------------------------------------------------------ Ton
+let audio = null;
+const toene = {};          // Bauteil-id -> {osc, gain}
+function tonStellen(id, hz, an) {
+  const t = toene[id];
+  if (!an || !$("tonAn").checked || !audio) { if (t) { t.osc.stop(); delete toene[id]; } return; }
+  if (!t) {
+    const osc = audio.createOscillator(), gain = audio.createGain();
+    osc.type = "square"; gain.gain.value = 0.04; osc.connect(gain); gain.connect(audio.destination);
+    osc.frequency.value = hz; osc.start(); toene[id] = { osc, gain, hz };
+  } else if (t.hz !== hz) { t.osc.frequency.setValueAtTime(hz, audio.currentTime); t.hz = hz; }
+}
+function alleToeneAus() { for (const id of Object.keys(toene)) tonStellen(id, 0, false); }
+
+// ------------------------------------------------------------ Bild
+function bild() {
+  const z = SIM.zustand;
+  for (const b of aufbau.bauteile) {
+    if (b.art === "lcd") {
+      const c = document.querySelector(`canvas[data-lcd="${b.id}"]`);
+      if (c) lcdZeichnen(c, b, z && z.lcd[b.id]);
+    } else if (b.art === "oled" && SIM.neu) {
+      const c = document.querySelector(`canvas[data-oled="${b.id}"]`);
+      if (c) oledZeichnen(c, z && z.oled[b.id]);
+    } else if (b.art === "led") {
+      const el = document.querySelector(`[data-led="${b.id}"]`);
+      if (!el) continue;
+      let hell = 0;
+      if (z && b.pin != null) {
+        const pwm = z.pwm[b.pin];
+        hell = pwm ? pwm[1] / 65535 : (z.pins[b.pin] ? 1 : 0);
+      }
+      const farbe = LED_FARBEN[b.farbe] || LED_FARBEN.rot;
+      el.style.background = hell > 0 ? farbe : "#3a3a3a";
+      el.style.opacity = hell > 0 ? String(0.45 + 0.55 * hell) : "1";
+      el.style.boxShadow = hell > 0 ? `0 0 ${8 + 18 * hell}px ${farbe}` : "none";
+    } else if (b.art === "piezo") {
+      const el = document.querySelector(`[data-piezo="${b.id}"]`);
+      const pwm = z && b.pin != null ? z.pwm[b.pin] : null;
+      const an = SIM.laeuft && pwm && pwm[1] > 0;
+      if (el) el.textContent = an ? `🔊 ${pwm[0]} Hz` : "🔈 still";
+      tonStellen(b.id, an ? pwm[0] : 0, an);
+    }
+  }
+  SIM.neu = false;
+  requestAnimationFrame(bild);
+}
+
+// ------------------------------------------------------------ Editor
+const codeEl = $("code"), zeilenEl = $("zeilen");
+const BEISPIELE = {
+  "Hallo LCD": `import lcdlib
+
+lcdlib.init(cols=20, rows=4, address=0x27, sda=21, scl=22)
+lcdlib.print_center(1, "Hallo Welt!")
+lcdlib.print_center(2, "lcdlib im Browser")
+`,
+  "Taster + LED": `from machine import Pin
+from time import sleep_ms
+import lcdlib
+
+lcdlib.init(cols=20, rows=4, address=0x27, sda=21, scl=22)
+taster = Pin(27, Pin.IN, Pin.PULL_UP)   # Taster "OK" im Standard-Aufbau
+led = Pin(2, Pin.OUT)
+
+lcdlib.print_center(0, "Taster druecken")
+zaehler = 0
+while True:
+    if taster.value() == 0:
+        led.on()
+        zaehler = zaehler + 1
+        lcdlib.print_center(2, "Gedrueckt: " + str(zaehler))
+        while taster.value() == 0:      # warten bis losgelassen
+            sleep_ms(10)
+        led.off()
+    sleep_ms(10)
+`,
+  "Menü mit Ton": `import lcdlib
+from lcdlib import tone, noTone
+from time import sleep_ms
+
+lcdlib.init(cols=20, rows=4, address=0x27, sda=21, scl=22)
+lcdlib.buttons(up=32, down=33, left=25, right=26, ok=27)
+
+def piep():
+    tone(4, 1000)
+    sleep_ms(200)
+    noTone(4)
+
+def hallo():
+    lcdlib.message("Hallo!", seconds=2)
+
+menu = lcdlib.Menu("HAUPTMENÜ")
+menu.add("Piep", piep)
+menu.add("Hallo", hallo)
+menu.run()
+`,
+  "Fehler (mit Erklärung)": `import lcdlib
+
+lcdlib.init(cols=20, rows=4, address=0x27, sda=21, scl=22)
+lcdlib.print_centre(1, "Tippfehler!")
+`,
+};
+for (const name of Object.keys(BEISPIELE)) { const o = document.createElement("option"); o.value = name; o.textContent = name; $("beispiel").appendChild(o); }
+
+function zeilenNummern() {
+  const n = codeEl.value.split("\n").length;
+  let s = ""; for (let i = 1; i <= n; i++) s += i + "\n";
+  zeilenEl.textContent = s;
+  zeilenEl.scrollTop = codeEl.scrollTop;
+}
+function codeSetzen(text, name) {
+  codeEl.value = text; $("dateiname").textContent = name || "main.py";
+  lager.schreiben("code", text); lager.schreiben("dateiname", name || "main.py");
+  zeilenNummern();
+}
+codeEl.addEventListener("input", () => { lager.schreiben("code", codeEl.value); zeilenNummern(); });
+codeEl.addEventListener("scroll", () => { zeilenEl.scrollTop = codeEl.scrollTop; });
+codeEl.addEventListener("keydown", e => {
+  if (e.key === "Tab") {
+    e.preventDefault();
+    const a = codeEl.selectionStart, b = codeEl.selectionEnd;
+    codeEl.setRangeText("    ", a, b, "end");
+    codeEl.dispatchEvent(new Event("input"));
+  } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+    e.preventDefault(); starten();
+  } else if (e.key === "Enter") {      // Einrückung der Zeile übernehmen
+    const a = codeEl.selectionStart, anfang = codeEl.value.lastIndexOf("\n", a - 1) + 1;
+    const zeileText = codeEl.value.slice(anfang, a);
+    let einr = zeileText.match(/^\s*/)[0];
+    if (/:\s*$/.test(zeileText)) einr += "    ";
+    e.preventDefault();
+    codeEl.setRangeText("\n" + einr, a, codeEl.selectionEnd, "end");
+    codeEl.dispatchEvent(new Event("input"));
+  }
+});
+$("beispiel").addEventListener("change", e => {
+  const n = e.target.value; e.target.value = "";
+  if (!n) return;
+  if (codeEl.value.trim() && !confirm("Deinen Code durch das Beispiel ersetzen?")) return;
+  codeSetzen(BEISPIELE[n], "main.py");
+});
+$("oeffnen").addEventListener("click", () => $("datei").click());
+function dateiLesen(f) {
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { codeSetzen(String(r.result).replace(/\r\n/g, "\n"), f.name); konsole("Datei geladen: " + f.name, "info"); };
+  r.readAsText(f, "utf-8");
+}
+$("datei").addEventListener("change", e => { dateiLesen(e.target.files[0]); e.target.value = ""; });
+codeEl.addEventListener("dragover", e => e.preventDefault());
+codeEl.addEventListener("drop", e => { e.preventDefault(); dateiLesen(e.dataTransfer.files[0]); });
+$("speichern").addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([codeEl.value], { type: "text/x-python" }));
+  a.download = $("dateiname").textContent || "main.py";
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+$("leeren").addEventListener("click", () => { konsoleEl.textContent = ""; });
+
+// ------------------------------------------------------------ Python
+let py = null, bereit = false, libNr = 0, mitDateispeicher = false;
+const PROJEKT = "/home/pyodide/projekt";
+
+async function bibliothekHolen(quelle) {
+  if (quelle === "github") {
+    try {
+      const antwort = await fetch(`https://api.github.com/repos/${REPO}/git/trees/main?recursive=1`);
+      if (!antwort.ok) throw new Error("GitHub antwortet " + antwort.status);
+      const baum = await antwort.json();
+      const pfade = baum.tree.filter(e => e.type === "blob" && /^lcdlib\/.*\.py$/.test(e.path)).map(e => e.path);
+      if (!pfade.length) throw new Error("keine lcdlib-Dateien gefunden");
+      pfade.push("tools/fake_machine.py");
+      const dateien = {};
+      await Promise.all(pfade.map(async p => {
+        const r = await fetch(`https://raw.githubusercontent.com/${REPO}/main/${p}?v=${baum.sha}`);
+        if (!r.ok) throw new Error(p + ": " + r.status);
+        dateien[p] = await r.text();
+      }));
+      return { dateien, text: "neueste von GitHub (" + baum.sha.slice(0, 7) + ")" };
+    } catch (e) {
+      konsole("Bibliothek von GitHub nicht geladen (" + e.message + ") – nehme die eingebaute Version.", "info");
+    }
+  }
+  return { dateien: EINGEBAUT.dateien, text: "eingebaute Version (" + EINGEBAUT.version + ")" };
+}
+
+function dateienSchreiben(ordner, dateien) {
+  for (const [pfad, text] of Object.entries(dateien)) {
+    const ziel = ordner + "/" + (pfad === "tools/fake_machine.py" ? "fake_machine.py" : pfad);
+    py.FS.mkdirTree(ziel.slice(0, ziel.lastIndexOf("/")));
+    py.FS.writeFile(ziel, text);
+  }
+  py.FS.writeFile(ordner + "/lauf.py", EINGEBAUT.lauf);
+}
+
+async function bibliothekEinbauen(quelle) {
+  status("Lade Bibliothek …");
+  let lib = await bibliothekHolen(quelle);
+  for (let versuch = 0; versuch < 2; versuch++) {
+    const ordner = "/home/pyodide/sim" + (++libNr);
+    dateienSchreiben(ordner, lib.dateien);
+    try {
+      const schrift = py.runPython(`
+import sys, importlib
+for _k in [k for k in sys.modules if k in ("lauf", "fake_machine", "machine") or k == "lcdlib" or k.startswith("lcdlib.")]:
+    del sys.modules[_k]
+sys.path[:] = [p for p in sys.path if not p.startswith("/home/pyodide/sim")]
+sys.path.insert(0, ${JSON.stringify(ordner)})
+importlib.invalidate_caches()
+import lauf
+lauf.schrift()`);
+      SCHRIFT = JSON.parse(schrift);
+      return lib.text;
+    } catch (e) {
+      if (lib.dateien === EINGEBAUT.dateien) throw e;
+      konsole("Die Bibliothek von GitHub passt nicht zu diesem Simulator (" + String(e).split("\n").slice(-2).join(" ") +
+        ") – nehme die eingebaute Version.", "info");
+      lib = { dateien: EINGEBAUT.dateien, text: "eingebaute Version (" + EINGEBAUT.version + ")" };
+    }
+  }
+}
+
+async function dateispeicher(laden) {
+  if (!mitDateispeicher) return;
+  await new Promise(r => py.FS.syncfs(laden, () => r()));
+}
+
+async function vorbereiten() {
+  if (typeof WebAssembly.Suspending !== "function") {
+    const h = $("hinweisBrowser");
+    h.style.display = "block";
+    h.textContent = "Dein Browser kann Programme mit Warteschleifen (sleep, Taster abfragen) noch nicht im Simulator ausführen. " +
+      "Bitte ein aktuelles Google Chrome oder Microsoft Edge benutzen.";
+  }
+  status("Lade Python … (beim ersten Mal ca. 12 MB, danach schneller)");
+  try {
+    py = await loadPyodide({ indexURL: PYODIDE_URL });
+  } catch (e) {
+    status("Python konnte nicht geladen werden – Internetverbindung prüfen und Seite neu laden.");
+    konsole(String(e), "fehler");
+    return;
+  }
+  py.setStdout({ batched: s => konsole(s) });
+  py.setStderr({ batched: s => konsole(s, "fehler") });
+  py.setStdin({ stdin: () => prompt("Eingabe für input():") });
+  py.FS.mkdirTree(PROJEKT);
+  try {
+    py.FS.mount(py.FS.filesystems.IDBFS, {}, PROJEKT);
+    mitDateispeicher = true;
+    await dateispeicher(true);
+  } catch (e) { mitDateispeicher = false; }
+  py.runPython(`import os; os.chdir(${JSON.stringify(PROJEKT)})`);
+  try {
+    const text = await bibliothekEinbauen($("quelle").value);
+    status("Bereit – Bibliothek: " + text);
+    bereit = true;
+    $("start").disabled = false;
+  } catch (e) {
+    status("Fehler beim Laden der Bibliothek.");
+    konsole(String(e), "fehler");
+  }
+}
+
+function aufbauFuerPython() {
+  const d = new Date();
+  return {
+    jetzt: [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()],
+    bauteile: aufbau.bauteile.map(b => {
+      const x = Object.assign({}, b);
+      delete x._gedrueckt;
+      if (b.art === "poti") x.wert = Math.round(b.wert / 100 * 65535);
+      return x;
+    }),
+  };
+}
+
+async function starten() {
+  if (!bereit || SIM.laeuft) return;
+  if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audio = null; } }
+  if (audio && audio.state === "suspended") audio.resume();
+  SIM.laeuft = true; SIM.stopp = false; SIM.warteschlange = []; SIM.zustand = null;
+  aufbau.bauteile.forEach(b => { if (b.art === "taster") { b._gedrueckt = false; tasterSetzen(b, false); } });
+  $("start").disabled = true; $("stopp").disabled = false; $("quelle").disabled = true;
+  konsole("▶ Start: " + ($("dateiname").textContent || "main.py"), "info");
+  status("Programm läuft …");
+  py.globals.set("_sim_code", codeEl.value);
+  py.globals.set("_sim_aufbau", JSON.stringify(aufbauFuerPython()));
+  let ergebnis = "fehler";
+  try {
+    ergebnis = await py.runPythonAsync("import lauf\nlauf.browser_starten(_sim_code, _sim_aufbau)");
+  } catch (e) {
+    konsole(String(e), "fehler");
+  }
+  SIM.laeuft = false; alleToeneAus();
+  await dateispeicher(false);
+  $("start").disabled = false; $("stopp").disabled = true; $("quelle").disabled = false;
+  status(ergebnis === "fertig" ? "Programm beendet." : ergebnis === "gestoppt" ? "Gestoppt." : "Programm mit Fehler beendet – siehe Konsole.");
+  SIM.neu = true;
+}
+$("start").addEventListener("click", starten);
+$("stopp").addEventListener("click", () => { SIM.stopp = true; });
+$("tonAn").addEventListener("change", () => { if (!$("tonAn").checked) alleToeneAus(); });
+$("quelle").value = lager.lesen("quelle", "github");
+$("quelle").addEventListener("change", async () => {
+  lager.schreiben("quelle", $("quelle").value);
+  if (!py || SIM.laeuft) return;
+  bereit = false; $("start").disabled = true;
+  try { status("Bereit – Bibliothek: " + await bibliothekEinbauen($("quelle").value)); bereit = true; $("start").disabled = false; }
+  catch (e) { status("Fehler beim Laden der Bibliothek."); konsole(String(e), "fehler"); }
+});
+$("dateien").addEventListener("click", () => {
+  if (!py) return;
+  py.runPython(`
+import os
+_n = sorted(f for f in os.listdir(".") if f != "main.py")
+if not _n:
+    print("(Noch keine Dateien gespeichert.)")
+for _f in _n:
+    print("── " + _f + " (" + str(os.path.getsize(_f)) + " Bytes)")
+    try:
+        print(open(_f, encoding="utf-8").read()[:2000])
+    except Exception:
+        print("(keine Textdatei)")`);
+});
+$("dateienWeg").addEventListener("click", async () => {
+  if (!py || SIM.laeuft) return;
+  if (!confirm("Alle Dateien löschen, die deine Programme gespeichert haben (z. B. speicher.json)?")) return;
+  py.runPython(`
+import os
+for _f in os.listdir("."):
+    if os.path.isfile(_f):
+        os.remove(_f)`);
+  await dateispeicher(false);
+  konsole("Dateien gelöscht.", "info");
+});
+
+// ------------------------------------------------------------ Los
+brettBauen();
+teileZeichnen();
+codeSetzen(lager.lesen("code", BEISPIELE["Hallo LCD"]), lager.lesen("dateiname", "main.py"));
+requestAnimationFrame(bild);
+if (typeof loadPyodide === "function") vorbereiten();
+else status("Python konnte nicht geladen werden – Internetverbindung prüfen und Seite neu laden.");
+</script>
+</body>
+</html>
