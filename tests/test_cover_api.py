@@ -41,7 +41,7 @@ def test_text_forwarders(rig):
 
 def test_inputs_and_pages(rig):
     rig.keys("down", "down", "ok")             # "<--" = Abbruch
-    assert lcdlib.input_password() is None
+    assert lcdlib.input_password(back=True) is None
     rig.keys("ok")
     assert lcdlib.input_option("WAHL", ["A", "B", "C"], value="B") == "B"
     p = lcdlib.Page("S")

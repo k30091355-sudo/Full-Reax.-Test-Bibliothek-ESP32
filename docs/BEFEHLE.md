@@ -213,7 +213,11 @@ UVWXYZÄÖÜß- ␣ ⌫
 `ABCDEFGHIJKLMNOP` / `QRSTUVWXYZÄÖÜß-␣` / `<--  ⌫      -->`
 
 - `␣` = Leerzeichen, `⌫` = Löschen (Rücktaste aus Strichen, 2 Zellen)
-- `<--` = vorheriger Eingabeschritt (einzeln: Abbruch), `-->` = nächster Schritt (einzeln: fertig)
+- `<--` = zurück zum vorherigen Tastatur-Bildschirm (die Eingabe des verlassenen
+  Bildschirms wird zurückgesetzt). Gibt es keinen davor, fehlt `<--`
+  (`input_text`/`input_number` einzeln, 1. Schritt im `Form`). `back=True` zeigt es trotzdem: dann Abbruch.
+- `-->` = nächster Schritt (einzeln: fertig)
+- ← / → am Rand: weiter in **derselben Zeile** auf der anderen Seite.
 - Eigenes Layout: Zeichen = Taste, Leerzeichen = leer (nicht auswählbar),
   `{SP}` Leertaste, `{DEL}` Löschen, `{<}` zurück, `{>}` weiter.
 

@@ -89,6 +89,15 @@ Unter Windows noch einfacher: die eigene `.py`-Datei mit der Maus auf
 `tools\simulator_windows.bat` ziehen – das geht auch nur mit Thonny. Unter dem
 LCD zeigt der Simulator, ob eine LED (`Pin(…, Pin.OUT)`) an ist und welcher Ton läuft.
 
+**Simulator im Browser:** `simulator.html` herunterladen und in Chrome oder Edge
+öffnen. Dort verbindest du LED, Taster, LCD, OLED, Piezo, Poti und Uhr selbst mit
+den Pins des ESP32 (anklicken oder Pin auswählen), lädst deinen Code hoch
+(„Datei öffnen“) und drückst ▶ Start. Taster drückst du mit der Maus oder mit
+einer Taste auf der Tastatur. Die Seite holt sich bei jedem Öffnen die neueste
+Bibliothek von GitHub (ohne Internet nimmt sie die eingebaute Kopie). Beim ersten
+Mal lädt sie Python (ca. 12 MB). Die Zeiten sind nicht ganz so genau wie auf dem
+echten ESP32.
+
 ---
 
 ## A) Normale LCD-Programmierung
@@ -441,6 +450,7 @@ support/               KI-Support-Webseite (server.py, index.html, wissen.md)
 examples/              Beispielprogramme: einfach/, mittel/ und schwer/
 docs/                  ANLEITUNG, ANLEITUNG_CMD, SKIZZEN, BEFEHLE, FEHLER, HARDWARE, CODE, VERGLEICH
 tests/                 automatische Tests (pytest) mit LCD-Emulator
+simulator.html         Simulator im Browser (erzeugt von tools/web_simulator.py)
 tools/                 simulator, fake_machine (Emulator), fake_network, benchmark, skizzen, anleitung_bilder, fehler_doku,
                        build_mpy, install_windows.bat, install.sh
 ```

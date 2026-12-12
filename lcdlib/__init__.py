@@ -541,31 +541,35 @@ def _step_value(res):
 
 
 def input_text(title="TEXT", max_length=None, value="", min_length=0,
-               allow_empty=True, space=True, password=False):
-    """Text mit der Buchstabentastatur eingeben.
-    Rückgabe: Text, oder None wenn mit <-- abgebrochen."""
+               allow_empty=True, space=True, password=False, back=False):
+    """Text mit der Buchstabentastatur eingeben. Rückgabe: Text.
+    Es gibt keinen Bildschirm davor, darum hat die Tastatur kein <--.
+    back=True: <-- anzeigen, dann Rückgabe None bei <-- (z. B. Abbrechen).
+    Mehrere Eingaben mit <-- dazwischen: lcdlib.Form."""
     kb = Keyboard(title, value, max_length=max_length, min_length=min_length,
-                  allow_empty=allow_empty, space=space, password=password)
+                  allow_empty=allow_empty, space=space, password=password, back=back)
     return _step_value(run(kb))
 
 
-def input_password(title="PASSWORT", max_length=None, min_length=1):
-    return input_text(title, max_length, "", min_length, False, True, True)
+def input_password(title="PASSWORT", max_length=None, min_length=1, back=False):
+    return input_text(title, max_length, "", min_length, False, True, True, back)
 
 
 def input_number(title="ZAHL", min_value=None, max_value=None, max_length=None,
-                 value=None, decimal=False, allow_empty=False):
+                 value=None, decimal=False, allow_empty=False, back=False):
     """Zahl mit der Zahlentastatur eingeben.
-    Rückgabe: int (bzw. float bei decimal=True), None bei Abbruch (<--)."""
+    Rückgabe: int (bzw. float bei decimal=True). Kein <-- (kein Bildschirm davor);
+    back=True: <-- anzeigen, dann Rückgabe None bei <--."""
     nk = NumberKeyboard(title, value, min_value=min_value, max_value=max_value,
-                        max_length=max_length, decimal=decimal, allow_empty=allow_empty)
+                        max_length=max_length, decimal=decimal, allow_empty=allow_empty,
+                        back=back)
     return _step_value(run(nk))
 
 
-def input_pin(title="PIN", length=4):
+def input_pin(title="PIN", length=4, back=False):
     """PIN eingeben (verdeckt). Rückgabe als Text, z. B. "0815"."""
     nk = NumberKeyboard(title, None, max_length=length, min_length=length,
-                        as_string=True, password=True)
+                        as_string=True, password=True, back=back)
     return _step_value(run(nk))
 
 

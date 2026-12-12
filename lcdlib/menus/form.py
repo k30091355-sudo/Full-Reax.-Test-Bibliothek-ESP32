@@ -8,9 +8,11 @@
 #   werte = form.run()          # {"NAME": "MAX", "ALTER": 12, "FARBE": "ROT"}
 #
 # Navigation zwischen den Schritten:
-#   <--  vorheriger Schritt (beim ersten Schritt: Abbruch -> None)
+#   <--  zurück zum vorherigen Bildschirm. Die Eingabe auf dem Bildschirm,
+#        den man verlässt, wird dabei zurückgesetzt.
+#        Beim ersten Schritt gibt es kein <-- (kein Bildschirm davor).
 #   -->  nächster Schritt   (beim letzten Schritt: fertig)
-# Bei Auswahlfeldern: ↑/↓ wählen, ← zurück, → oder OK weiter.
+# Bei Auswahlfeldern: ↑/↓ wählen, ← zurück (nicht im ersten Schritt), → oder OK weiter.
 
 from .screen import Screen
 from .keyboard import Keyboard, NumberKeyboard
@@ -23,8 +25,9 @@ ARROW = 0x7E
 class OptionStep(Screen):
     """Auswahl aus mehreren Optionen als Formularschritt."""
 
-    def __init__(self, title, options, index=0, labels=None):
+    def __init__(self, title, options, index=0, labels=None, back=True):
         Screen.__init__(self)
+        self.back = back                # False: ← tut nichts (kein Schritt davor)
         self.title = title
         self.options = list(options)
         self.labels = labels or [str(o) for o in self.options]
@@ -63,6 +66,8 @@ class OptionStep(Screen):
             self.index = (self.index + 1) % len(self.options)
             return True
         if name == "left" and kind == "press":
+            if not self.back:
+                return False
             self.close(("prev", self.options[self.index]))
             return True
         if name in ("right", "ok") and kind == "press":
@@ -129,33 +134,43 @@ class Form:
         return self
 
     # ------------------------------------------------ Ablauf
-    def _screen(self, f):
+    def _has_prev(self, i):
+        """Gibt es vor Schritt i einen Schritt, der gezeigt wird?"""
+        for j in range(i):
+            f = self.fields[j]
+            if f.skip_if is None or not f.skip_if(self.values):
+                return True
+        return False
+
+    def _screen(self, f, back=True):
         cur = self.values.get(f.name, f.default)
         o = f.opts
         if f.kind == "text":
             return Keyboard(f.label, cur or "", max_length=o["max_length"],
                             min_length=o["min_length"], allow_empty=not f.required,
-                            password=o["password"], space=o["space"])
+                            password=o["password"], space=o["space"], back=back)
         if f.kind == "number":
             return NumberKeyboard(f.label, cur, min_value=o["min_value"],
                                   max_value=o["max_value"], max_length=o["max_length"],
-                                  allow_empty=not f.required, decimal=o["decimal"])
+                                  allow_empty=not f.required, decimal=o["decimal"],
+                                  back=back)
         if f.kind == "pin":
             return NumberKeyboard(f.label, cur, max_length=o["length"],
-                                  min_length=o["length"], as_string=True, password=True)
+                                  min_length=o["length"], as_string=True, password=True,
+                                  back=back)
         if f.kind == "option":
             opts = o["options"]
             idx = opts.index(cur) if cur in opts else 0
-            return OptionStep(f.label, opts, idx)
+            return OptionStep(f.label, opts, idx, back=back)
         if f.kind == "yesno":
             idx = 0 if (cur is None or cur) else 1
-            step = OptionStep(f.label, [True, False], idx, [o["yes"], o["no"]])
+            step = OptionStep(f.label, [True, False], idx, [o["yes"], o["no"]], back=back)
             return step
         raise ValueError(f.kind)
 
     def run(self):
-        """Formular ausführen. Gibt ein Dictionary mit allen Werten zurück
-        oder None, wenn im ersten Schritt <-- gewählt wurde (Abbruch)."""
+        """Formular ausführen. Gibt ein Dictionary mit allen Werten zurück.
+        Der erste Schritt hat kein <--, darum gibt es keinen Abbruch."""
         nav = state.require_nav()
         self.cancelled = False
         i = 0
@@ -178,14 +193,18 @@ class Form:
                 self.values.pop(f.name, None)     # kein veralteter Wert
                 i += direction
                 continue
-            res = nav.run(self._screen(f), clear_after=False)
+            res = nav.run(self._screen(f, self._has_prev(i)), clear_after=False)
             if res is None:
                 self.cancelled = True
                 self._finish(nav)
                 return None
             how, value = res
-            self.values[f.name] = value
-            direction = 1 if how == "next" else -1
+            if how == "next":
+                self.values[f.name] = value
+                direction = 1
+            else:
+                self.values.pop(f.name, None)     # zurück: Eingabe zurücksetzen
+                direction = -1
             i += direction
 
     def _finish(self, nav):
