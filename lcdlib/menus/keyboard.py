@@ -15,6 +15,9 @@
 # Bibliothek eigene Zeichen. Pfeile und Löschen werden komplett markiert.
 #
 # Ergebnis bei Abschluss:  ("next", wert) bei -->,  ("prev", wert) bei <--
+# Mit back=False fehlt <-- (z. B. wenn es keinen Bildschirm davor gibt).
+#
+# ←/→ am Rand springen in DERSELBEN Zeile auf die andere Seite.
 
 from .screen import Screen
 from ..input.cursor import (GridCursor, parse_layout, CHAR, SPACE, DELETE,
@@ -68,8 +71,9 @@ def _pick(cols, l20, l16, l8):
 class _GridInput(Screen):
     """Gemeinsame Logik beider Tastaturen."""
 
-    def __init__(self, title, value, max_length, cursor, wrap):
+    def __init__(self, title, value, max_length, cursor, wrap, back=True):
         Screen.__init__(self)
+        self.back = back                # False: keine <-- Taste
         self.title = title
         self.value = value
         self.max_length = max_length
@@ -93,13 +97,24 @@ class _GridInput(Screen):
     def removed_keys(self):
         return ()
 
+    def _removed(self):
+        out = tuple(self.removed_keys())
+        if not self.back:
+            out += (PREV,)
+        return out
+
+    def set_back(self, on=True):
+        """<-- Taste ein-/ausblenden."""
+        self.back = on
+        self.grid = None
+
     def build(self):
         lcd = state.require_lcd()
         if lcd.rows < 2:
             raise LCDError("Tastaturen brauchen ein LCD mit mindestens 2 Zeilen.")
         rows = self.layout_rows or self.default_layout(lcd.cols)
         try:
-            self.grid = parse_layout(rows, self.removed_keys())
+            self.grid = parse_layout(rows, self._removed())
         except ValueError as e:
             raise LCDError("Tastatur-Layout fehlerhaft: {}".format(e))
         for line in self.grid:
@@ -289,9 +304,9 @@ class Keyboard(_GridInput):
 
     def __init__(self, title="TEXT", value="", max_length=None, min_length=0,
                  allow_empty=True, space=True, delete=True, password=False,
-                 cursor="invert", wrap=True, layout=None):
+                 cursor="invert", wrap=True, layout=None, back=True):
         _GridInput.__init__(self, title, "" if value is None else str(value),
-                            max_length, cursor, wrap)
+                            max_length, cursor, wrap, back)
         self.min_length = min_length
         self.allow_empty = allow_empty
         self.space = space
@@ -348,9 +363,9 @@ class NumberKeyboard(_GridInput):
     def __init__(self, title="ZAHL", value=None, min_value=None, max_value=None,
                  max_length=None, decimal=False, allow_empty=False, as_string=False,
                  password=False, cursor="invert", wrap=True, layout=None, delete=True,
-                 min_length=0):
+                 min_length=0, back=True):
         _GridInput.__init__(self, title, "" if value is None else str(value),
-                            max_length, cursor, wrap)
+                            max_length, cursor, wrap, back)
         self.min_value = min_value
         self.max_value = max_value
         self.decimal = decimal

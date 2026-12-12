@@ -35,12 +35,35 @@ def test_form_back_arrow_goes_to_previous_step_and_keeps_value(rig):
     assert shots[0].startswith("NAME:O_")
 
 
-def test_form_cancel_on_first_step(rig):
+def test_form_first_step_has_no_back(rig):
+    form = lcdlib.Form()
+    form.add_option("G", ["A", "B"])
+    form.add_text("NAME")
+    rig.keys("left", "down", "ok",                     # ← tut im 1. Schritt nichts
+             sel("X"), "ok", sel(None, NEXT), "ok")
+    assert form.run() == {"G": "B", "NAME": "X"}
+    form2 = lcdlib.Form()
+    form2.add_text("NAME")
+    shots2 = []
+    rig.keys(lambda: shots2.append(rig.screen()), sel("A"), "ok", sel(None, NEXT), "ok")
+    assert form2.run() == {"NAME": "A"}
+    assert "<--" not in shots2[0][3]
+
+
+def test_form_back_resets_value(rig):
     form = lcdlib.Form()
     form.add_text("NAME")
-    rig.keys(sel(None, PREV), "ok")
-    assert form.run() is None
-    assert form.cancelled
+    form.add_number("ALTER")
+    shots = []
+    rig.keys(sel("M"), "ok", sel(None, NEXT), "ok",           # NAME = M
+             sel("1"), "ok", sel(None, PREV), "ok",           # ALTER 1, dann <--
+             lambda: shots.append(rig.screen()[0]),
+             sel(None, NEXT), "ok",
+             lambda: shots.append(rig.screen()[0]),
+             sel("2"), "ok", sel(None, NEXT), "ok")
+    assert form.run() == {"NAME": "M", "ALTER": 2}
+    assert shots[0].startswith("NAME:M_")                    # zurück beim Namen
+    assert shots[1].startswith("ALTER:_")                    # Alter wurde zurückgesetzt
 
 
 def test_form_option_left_goes_back(rig):

@@ -344,7 +344,9 @@ md("""
 - **OK** tippt ihn. Oben steht der Text, rechts daneben z. B. `3/10`
   (3 von höchstens 10 Zeichen).
 - `␣` = Leerzeichen, `◄×` = letztes Zeichen löschen.
-- **`-->`** und OK = **fertig**, **`<--`** und OK = **abbrechen**.
+- **`-->`** und OK = **fertig**. Ein `<--` gibt es hier nicht, weil kein
+  Tastatur-Bildschirm davor kommt. Mit `back=True` ist `<--` da und bricht ab.
+- Am linken Rand springt **←** in **derselben Zeile** nach rechts (und **→** umgekehrt).
 
 **Was im Code passiert:**
 
@@ -353,7 +355,7 @@ md("""
 | `name = ""` | Hier wird der Name gespeichert (am Anfang leer) |
 | `global name` | Die Funktion darf die Variable `name` von außen **ändern**. Ohne diese Zeile bleibt `name` leer! |
 | `lcdlib.input_text("NAME", max_length=10, value=name)` | Tastatur mit Überschrift „NAME“, höchstens 10 Zeichen, der bisherige Name steht schon drin |
-| `if text is not None:` | Bei Abbruch mit `<--` kommt `None` zurück – dann bleibt der alte Name |
+| `if text is not None:` | Nur nötig mit `back=True`: Abbruch mit `<--` gibt `None` – dann bleibt der alte Name |
 | `status=name_anzeigen` | Das Menü zeigt rechts, was `name_anzeigen()` zurückgibt – also den Namen |
 
 Weitere Möglichkeiten bei `input_text`:
@@ -385,7 +387,7 @@ md("""
 - `min_value=1, max_value=99` – nur 1 bis 99 erlaubt. Tippst du z. B. 120
   und drückst `-->`, erscheint eine Meldung, und du kannst korrigieren.
   Das Programm bekommt **nie** einen falschen Wert.
-- Rückgabe: eine Zahl (`int`), bei Abbruch mit `<--` `None`.
+- Rückgabe: eine Zahl (`int`). `None` nur mit `back=True` und Abbruch mit `<--`.
 - `alter_anzeigen` macht aus der Zahl mit `str(alter)` einen Text, weil das
   Menü rechts Text anzeigt.
 - Mit der Zahl kannst du rechnen, z. B. `alter + 1`.
@@ -486,7 +488,7 @@ Damit der ESP32 dein Programm **beim Einschalten von selbst** startet:
 | `SyntaxError` bei `def` | Doppelpunkt vergessen | `def start():` – mit `:` am Ende |
 | `NameError: name 'einstellungen' isn't defined` | Untermenü steht **unter** dem Hauptmenü | Untermenü **vor** `menu = lcdlib.Menu(...)` schreiben |
 | Name bleibt leer | `global name` fehlt in der Funktion | `global name` als erste Zeile der Funktion |
-| `TypeError` bei `"HALLO " + name` | `name` ist `None` (Abbruch mit `<--`) | vorher `if text is not None:` prüfen (wie in Schritt 6) |
+| `TypeError` bei `"HALLO " + name` | `name` ist `None` (Abbruch mit `<--`, nur bei `back=True`) | vorher `if text is not None:` prüfen (wie in Schritt 6) |
 | `TypeError` bei `"ALTER: " + alter` | Zahl und Text verbunden | `"ALTER: " + str(alter)` |
 | Menü erscheint nicht | `menu.run()` vergessen | `menu.run()` ans Ende |
 | Tasten reagieren nicht | falsche GPIO-Nummern | Pins in `lcdlib.buttons(...)` prüfen, Beispiel `03_tasten.py` testen |

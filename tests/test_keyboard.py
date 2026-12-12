@@ -43,9 +43,11 @@ def test_all_letters_reachable_by_navigation():
     grid = parse_layout(LETTERS_20)
     c = GridCursor(grid)
     seen = set()
-    for _ in range(100):
-        seen.add((c.current().kind, c.current().value))
-        c.right()
+    for _ in range(4):
+        for _ in range(30):
+            seen.add((c.current().kind, c.current().value))
+            c.right()
+        c.down()
     for ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜß-":
         assert (CHAR, ch) in seen
     # hoch/runter in derselben Spalte
@@ -121,7 +123,29 @@ def test_max_length_and_min_length(rig):
 
 def test_input_text_cancel_returns_none(rig):
     rig.keys("down", "down", "ok")          # auf <-- und OK
-    assert lcdlib.input_text("NAME") is None
+    assert lcdlib.input_text("NAME", back=True) is None
+
+
+def test_input_text_has_no_back_arrow(rig):
+    shots = []
+    rig.keys(lambda: shots.append(rig.screen()), "down", "down", "ok")   # --> mit leerem Text
+    assert lcdlib.input_text("NAME") == ""
+    assert "<--" not in shots[0][3] and shots[0][3].endswith("-->")
+
+
+def test_left_right_wrap_in_same_row():
+    grid = parse_layout(LETTERS_20)
+    c = GridCursor(grid)
+    c.select("A")
+    c.left()
+    assert c.row == 0 and c.current().value == "T"
+    c.right()
+    assert c.row == 0 and c.current().value == "A"
+    c.select("U")
+    c.left()
+    assert c.row == 1 and c.current().kind == DELETE
+    c.right()
+    assert c.row == 1 and c.current().value == "U"
 
 
 def test_password_masked(rig):
@@ -242,4 +266,4 @@ def test_number_keyboard_16x2(rig):
              lambda: shots.append(rig.screen()), "right", "ok")
     assert lcdlib.input_number("ANZAHL") == 1
     assert shots[0][1].startswith("0123456789")
-    assert shots[1][1].startswith("<--          -->")
+    assert shots[1][1].strip() == "-->"

@@ -21,7 +21,8 @@ def spielen():
     geheim = randint(1, grenze)
     versuche = 0
     while True:
-        tipp = lcdlib.input_number("TIPP 1-{}".format(grenze), min_value=1, max_value=grenze)
+        tipp = lcdlib.input_number("TIPP 1-{}".format(grenze), min_value=1, max_value=grenze,
+                                   back=True)             # back=True: <-- zum Aufgeben
         if tipp is None:                                  # mit <-- abgebrochen
             if lcdlib.confirm("Aufgeben?", default=False):
                 lcdlib.info("Die Zahl war\n{}".format(geheim), button="OK", center=True)

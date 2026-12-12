@@ -356,7 +356,7 @@ Benutzung: `menu = lcdlib.Menu(…)`, dann:
 - `menu.set_value(key, value)` – Wert eines Schalters/einer Liste/Zahl lesen/setzen
 - `menu.values()` – Alle Inline-Werte als Liste von (Name, Wert).
 
-### lcdlib.Keyboard(title="TEXT", value="", max_length=None, min_length=0, allow_empty=True, space=True, delete=True, password=False, cursor="invert", wrap=True, layout=None)
+### lcdlib.Keyboard(title="TEXT", value="", max_length=None, min_length=0, allow_empty=True, space=True, delete=True, password=False, cursor="invert", wrap=True, layout=None, back=True)
 
 Buchstabentastatur: A-Z, Ä Ö Ü ß, -, Leerzeichen, Löschen, <-- -->.
 
@@ -370,6 +370,7 @@ Benutzung: `kb = lcdlib.Keyboard(…)`, dann:
 - `kb.refresh()` – Neu zeichnen
 - `kb.result_value()`
 - `kb.run()` – Tastatur anzeigen. Gibt ("next", wert) oder ("prev", wert) zurück.
+- `kb.set_back(on=True)` – <-- Taste ein-/ausblenden.
 - `kb.set_cursor(key)` – Startauswahl: Zeichen (z. B. "A"), "delete", "space", "prev", "next" oder (zeile, spalte).
 - `kb.set_delete(on=True)` – Löschtaste ein/aus
 - `kb.set_layout(rows)` – Eigenes Raster festlegen (Liste von Textzeilen, siehe Doku). None = Standardlayout.
@@ -378,7 +379,7 @@ Benutzung: `kb = lcdlib.Keyboard(…)`, dann:
 - `kb.set_value(value)` – Anfangstext / Text abfragen
 - `kb.validate()`
 
-### lcdlib.NumberKeyboard(title="ZAHL", value=None, min_value=None, max_value=None, max_length=None, decimal=False, allow_empty=False, as_string=False, password=False, cursor="invert", wrap=True, layout=None, delete=True, min_length=0)
+### lcdlib.NumberKeyboard(title="ZAHL", value=None, min_value=None, max_value=None, max_length=None, decimal=False, allow_empty=False, as_string=False, password=False, cursor="invert", wrap=True, layout=None, delete=True, min_length=0, back=True)
 
 Zahlentastatur mit eigenem Raster: 0-9, Löschen, optional - und .
 
@@ -394,6 +395,7 @@ Benutzung: `kb = lcdlib.NumberKeyboard(…)`, dann:
 - `kb.refresh()`
 - `kb.result_value()`
 - `kb.run()` – Tastatur anzeigen. Gibt ("next", wert) oder ("prev", wert) zurück.
+- `kb.set_back(on=True)` – <-- Taste ein-/ausblenden.
 - `kb.set_cursor(key)` – Startauswahl: Zeichen (z. B. "A"), "delete", "space", "prev", "next" oder (zeile, spalte).
 - `kb.set_delete(on=True)`
 - `kb.set_layout(rows)` – Eigenes Raster festlegen (Liste von Textzeilen, siehe Doku). None = Standardlayout.
@@ -416,7 +418,7 @@ Benutzung: `form = lcdlib.Form(…)`, dann:
 - `form.add_yes_no(name, default=True, label=None, yes="JA", no="NEIN", skip_if=None)` – Ja/Nein-Feld. Ergebnis True/False.
 - `form.get_values()` – Ergebnisse
 - `form.reset()` – Alle eingegebenen Werte löschen.
-- `form.run()` – Formular ausführen. Gibt ein Dictionary mit allen Werten zurück oder None, wenn im ersten Schritt <-- gewählt wurde (Abbruch).
+- `form.run()` – Formular ausführen. Gibt ein Dictionary mit allen Werten zurück. Der erste Schritt hat kein <--, darum gibt es keinen Abbruch.
 - `form.set_value(name, value)` – Wert vorgeben
 
 ### lcdlib.Page(title="", draw=None, refresh_ms=0, show_title=True, lines=None, on_open=None, on_close=None, back_on_left=True)
@@ -439,19 +441,19 @@ Zwei Verwendungen: lcdlib.run(ansicht) Ansicht (Screen) blockierend ausführen, 
 
 ## lcdlib – Eingaben
 
-### lcdlib.input_text(title="TEXT", max_length=None, value="", min_length=0, allow_empty=True, space=True, password=False)
+### lcdlib.input_text(title="TEXT", max_length=None, value="", min_length=0, allow_empty=True, space=True, password=False, back=False)
 
-Text mit der Buchstabentastatur eingeben. Rückgabe: Text, oder None wenn mit <-- abgebrochen.
+Text mit der Buchstabentastatur eingeben. Rückgabe: Text. Es gibt keinen Bildschirm davor, darum hat die Tastatur kein <--. back=True: <-- anzeigen, dann Rückgabe None bei <-- (z. B. Abbrechen). Mehrere Eingaben mit <-- dazwischen: lcdlib.Form.
 
-### lcdlib.input_password(title="PASSWORT", max_length=None, min_length=1)
+### lcdlib.input_password(title="PASSWORT", max_length=None, min_length=1, back=False)
 
 Verdeckte Eingabe
 
-### lcdlib.input_number(title="ZAHL", min_value=None, max_value=None, max_length=None, value=None, decimal=False, allow_empty=False)
+### lcdlib.input_number(title="ZAHL", min_value=None, max_value=None, max_length=None, value=None, decimal=False, allow_empty=False, back=False)
 
-Zahl mit der Zahlentastatur eingeben. Rückgabe: int (bzw. float bei decimal=True), None bei Abbruch (<--).
+Zahl mit der Zahlentastatur eingeben. Rückgabe: int (bzw. float bei decimal=True). Kein <-- (kein Bildschirm davor); back=True: <-- anzeigen, dann Rückgabe None bei <--.
 
-### lcdlib.input_pin(title="PIN", length=4)
+### lcdlib.input_pin(title="PIN", length=4, back=False)
 
 PIN eingeben (verdeckt). Rückgabe als Text, z. B. "0815".
 
@@ -1312,4 +1314,4 @@ Fertige Smiley-Animation abspielen (wartet, bis sie fertig ist). Namen: oled.ani
 
 ---
 
-436 Befehle insgesamt.
+438 Befehle insgesamt.

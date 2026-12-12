@@ -83,7 +83,7 @@ class GridCursor:
 
     def __init__(self, grid, wrap=True):
         self.grid = grid
-        self.wrap = wrap            # am Rand weiterspringen
+        self.wrap = wrap            # am Rand weiterspringen (←/→: in derselben Zeile)
         self.row = 0
         self.col = 0
         self.pref_x = None          # gemerkte Spalte für ↑/↓
@@ -125,10 +125,7 @@ class GridCursor:
             return True
         if not self.wrap:
             return False
-        rows = self._rows_with_keys()
-        i = rows.index(self.row)
-        self.row = rows[i - 1]                # vorherige Zeile (zyklisch)
-        self.col = len(self.grid[self.row]) - 1
+        self.col = len(self.grid[self.row]) - 1     # rechts in derselben Zeile
         return True
 
     def right(self):
@@ -140,10 +137,7 @@ class GridCursor:
             return True
         if not self.wrap:
             return False
-        rows = self._rows_with_keys()
-        i = rows.index(self.row)
-        self.row = rows[(i + 1) % len(rows)]
-        self.col = 0
+        self.col = 0                                # links in derselben Zeile
         return True
 
     def _vertical(self, step):
