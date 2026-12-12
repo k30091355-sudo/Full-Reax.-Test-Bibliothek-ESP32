@@ -162,12 +162,19 @@ class Pin:
     IRQ_FALLING = 2
     IRQ_RISING = 1
     _levels = {}
+    _out = set()                # Pins, die als Ausgang (Pin.OUT) angelegt wurden
 
     def __init__(self, num, mode=None, pull=None, value=None):
         self.num = num
         self.pull = pull
+        if mode == Pin.OUT:
+            Pin._out.add(num)
+        elif mode is not None:
+            Pin._out.discard(num)
         if num not in Pin._levels:
-            Pin._levels[num] = 0 if pull == Pin.PULL_DOWN else 1
+            # Ausgang startet wie auf dem ESP32 mit 0 (LED aus), Eingang mit
+            # Pull-up auf 1 (Taster nicht gedrückt)
+            Pin._levels[num] = 0 if (pull == Pin.PULL_DOWN or mode == Pin.OUT) else 1
         if value is not None:
             Pin._levels[num] = value
 
@@ -591,6 +598,7 @@ def attach_lcd(cols=20, rows=4, address=0x27, pin_map=None, backlight_active_low
 def reset():
     _I2CBase.devices = {}
     Pin._levels = {}
+    Pin._out = set()
     ADC.values = {}
     PWM.log = []
     PWM.active = {}

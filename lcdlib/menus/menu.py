@@ -533,6 +533,12 @@ class Menu(Screen):
             return True
         if callable(t):
             res = t()
+            # Taste, die nach der Funktion noch gedrückt ist (z. B. der
+            # Reaktions-Knopf aus einer eigenen Pin-Schleife, der zugleich
+            # Menütaste ist), startet den Punkt nicht gleich noch einmal
+            btn = getattr(self.nav, "buttons", None)
+            if btn is not None:
+                btn.ignore_held()
             if res == EXIT:
                 self.close(it.value)
             elif res is not None and not it.stay and isinstance(res, Screen):

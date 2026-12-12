@@ -892,6 +892,12 @@ Fehlermeldungen von lcdlib beginnen mit `LCD ERROR:` (beim Ton mit
 
 ---
 
+**Ohne ESP32 ausprobieren:** Speichere dein Programm auf dem PC und ziehe die
+`.py`-Datei im Explorer mit der Maus auf `tools\simulator_windows.bat` (im
+Ordner der Bibliothek). Dann siehst du das LCD im schwarzen Fenster und
+bedienst es mit den Pfeiltasten und Enter; darunter steht, ob deine LED an ist
+und welcher Ton läuft. `q` beendet.
+
 **Für Fortgeschrittene:** Alles geht auch ohne Thonny mit Befehlen in der
 Eingabeaufforderung – dazu der Simulator (LCD am PC ohne ESP32), die
 kompilierte Version und die automatischen Tests:

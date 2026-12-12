@@ -546,6 +546,20 @@ python receiver.py --add-new-columns
 Der Simulator zeigt das LCD im schwarzen Fenster. Tasten: Pfeiltasten (oder
 w/a/s/d) und Enter, beenden mit `q`.
 
+**Am einfachsten:** deine `.py`-Datei im Explorer mit der Maus auf
+`tools\simulator_windows.bat` ziehen. Das benutzt das Python von Thonny – ein
+extra Python ist dafür nicht nötig.
+
+Unter dem LCD steht, was deine eigenen Ausgänge machen:
+
+| Anzeige | Bedeutung |
+|---|---|
+| `● AN: Pin 2` | ein Ausgang ist an, z. B. `LED = Pin(2, Pin.OUT)` nach `LED.on()` |
+| `♪ Ton 1000 Hz an Pin 4` | `tone()`, `sound` oder `piezo` spielt gerade |
+
+Eigene Taster, die zugleich Menütasten sind (z. B. `right=14` und
+`Pin(14).value()`), drückst du mit der Menütaste (hier `d` / Pfeil rechts).
+
 ```bat
 python tools\simulator.py examples\einfach\04_menue.py
 python tools\simulator.py examples\schwer\05_tastatur.py --size 16x2
